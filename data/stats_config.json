@@ -1,0 +1,35 @@
+{
+  "saveVersion": 1,
+  "baseStatsLv1": {
+    "maxHp": 80,
+    "maxMp": 50,
+    "ap": 2,
+    "atk": 18,
+    "calc": 20,
+    "agi": 12,
+    "def": 8
+  },
+  "levelGrowth": {
+    "maxHp": 7,
+    "maxMp": 4,
+    "atk": 2,
+    "calc": 2,
+    "agi": 1,
+    "def": 1
+  },
+  "combatConstants": {
+    "mpRegenPerTurn": 5,
+    "mpPostCombatRegen": 8,
+    "baseCritChance": 0.05,
+    "critPerCalc": 0.005,
+    "critMultiplier": 1.5,
+    "dodgePerAgi": 0.005,
+    "calcThresholdHigh": 50,
+    "calcHighSpellBonus": 0.2,
+    "calcOverclockAt": 100,
+    "overclockMultiplier": 1.6,
+    "concentrationBreakPenalty": 30,
+    "maxTriggerDepth": 5,
+    "minEffectiveDef": -40
+  }
+}

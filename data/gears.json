@@ -1,0 +1,1024 @@
+{
+  "gears": [
+    {
+      "id": "staff_novice",
+      "slot": "weapon",
+      "name": "견습생의 낡은 지팡이",
+      "rarity": "일반",
+      "stats": {
+        "atk": 4,
+        "calc": 0,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": "기본 마력 지팡이"
+    },
+    {
+      "id": "staff_crystal",
+      "slot": "weapon",
+      "name": "수정 도관 지팡이",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 10,
+        "calc": 4,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "staff_crystal_calc",
+      "passive": "연산 게이지 획득량 +25%"
+    },
+    {
+      "id": "dagger_mana",
+      "slot": "weapon",
+      "name": "마력 전도 단검",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 8,
+        "calc": 2,
+        "agi": 8,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "dagger_mana_crit",
+      "passive": "물리 스킬 치명타율 +15%"
+    },
+    {
+      "id": "wand_venom",
+      "slot": "weapon",
+      "name": "독액 응축 완드",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 9,
+        "calc": 10,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "wand_venom_bonus",
+      "passive": "상태이상(독) 부여 시 출력 30% 추가 피해"
+    },
+    {
+      "id": "hammer_rebel",
+      "slot": "weapon",
+      "name": "반역자의 파쇄망치",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 11,
+        "calc": 0,
+        "agi": 0,
+        "def": 4,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "hammer_rebel_breaker",
+      "passive": "적 보호막·반사 결계 피해 2.0배"
+    },
+    {
+      "id": "tome_overload",
+      "slot": "weapon",
+      "name": "과부하 마도서",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 6,
+        "calc": 12,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 15
+      },
+      "slots": 2,
+      "passiveId": "tome_overload_mp_pen",
+      "passive": "매 턴 MP +3 추가 회복, 치명타 시 방관 15%"
+    },
+    {
+      "id": "staff_astra",
+      "slot": "weapon",
+      "name": "고대 포격 지팡이 '아스트라'",
+      "rarity": "영웅",
+      "stats": {
+        "atk": 18,
+        "calc": 4,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "staff_astra_overclock",
+      "passive": "오버클럭 피해 배율 1.6배 → 2.0배 증폭"
+    },
+    {
+      "id": "rapier_flash",
+      "slot": "weapon",
+      "name": "섬광의 마검사 세검",
+      "rarity": "영웅",
+      "stats": {
+        "atk": 12,
+        "calc": 4,
+        "agi": 14,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "rapier_flash_crit_ap",
+      "passive": "치명타 발동 시 턴당 1회 AP +1"
+    },
+    {
+      "id": "staff_abyss",
+      "slot": "weapon",
+      "name": "심연의 저주 보주",
+      "rarity": "영웅",
+      "stats": {
+        "atk": 12,
+        "calc": 10,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 10
+      },
+      "slots": 3,
+      "passiveId": "staff_abyss_curse_atk",
+      "passive": "활성 저주 1개당 마력 출력 +6"
+    },
+    {
+      "id": "book_bug_notes",
+      "slot": "weapon",
+      "name": "금서: 결함의 주석서",
+      "rarity": "전설",
+      "stats": {
+        "atk": 14,
+        "calc": 18,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 10
+      },
+      "slots": 3,
+      "passiveId": "book_bug_double_trigger",
+      "passive": "치명타 추가타·각인 추가 피해 25% 확률 2회 발동"
+    },
+    {
+      "id": "staff_hourglass",
+      "slot": "weapon",
+      "name": "시간 역행의 모래지팡이",
+      "rarity": "전설",
+      "stats": {
+        "atk": 15,
+        "calc": 6,
+        "agi": 12,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 3,
+      "passiveId": "staff_hourglass_ap_bank",
+      "passive": "턴 종료 잔여 AP 1당 다음 턴 연산 +25, 보호막 +14 (최대 2단위 저장)"
+    },
+    {
+      "id": "grimoire_blank",
+      "slot": "weapon",
+      "name": "디버거의 백지 마도서",
+      "rarity": "전설",
+      "stats": {
+        "atk": 16,
+        "calc": 16,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 10
+      },
+      "slots": 3,
+      "passiveId": "grimoire_first_turn_free",
+      "passive": "첫 턴 모든 스킬 MP 0 + 적 방어 25% 약점 노출"
+    },
+    {
+      "id": "robe_academy",
+      "slot": "armor",
+      "name": "아카데미 제복 로브",
+      "rarity": "일반",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 4,
+        "maxHp": 0,
+        "maxMp": 5
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": "실내파 천재 마법사의 기본 교복"
+    },
+    {
+      "id": "coat_phase",
+      "slot": "armor",
+      "name": "위상 섬유 외투",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 2,
+        "def": 8,
+        "maxHp": 15,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "coat_phase_shield",
+      "passive": "전투 시작 시 보호막 18 생성"
+    },
+    {
+      "id": "cloak_shadow",
+      "slot": "armor",
+      "name": "그림자 춤꾼의 망토",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 12,
+        "def": 3,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "cloak_shadow_dodge",
+      "passive": "회피 성공 시 연산 +15, MP +6"
+    },
+    {
+      "id": "cape_alchemist",
+      "slot": "armor",
+      "name": "연금술사의 방독 케이프",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 10,
+        "maxHp": 10,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "cape_alchemist_dot_resist",
+      "passive": "지속 피해(독·화상·과전류) 50% 감쇄"
+    },
+    {
+      "id": "coat_cryo",
+      "slot": "armor",
+      "name": "냉동 서고의 외투",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 0,
+        "calc": 8,
+        "agi": 0,
+        "def": 9,
+        "maxHp": 10,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "coat_cryo_immune",
+      "passive": "냉기·동결 완전 면역, 턴 종료 잔여 MP 10당 보호막 +2"
+    },
+    {
+      "id": "vestment_blood",
+      "slot": "armor",
+      "name": "피의 계약 예복",
+      "rarity": "영웅",
+      "stats": {
+        "atk": 8,
+        "calc": 0,
+        "agi": 0,
+        "def": 6,
+        "maxHp": 25,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "vestment_blood_shield",
+      "passive": "자해(self_curse) 피해의 150%만큼 보호막 획득"
+    },
+    {
+      "id": "plate_mirror",
+      "slot": "armor",
+      "name": "거울 파편 흉갑",
+      "rarity": "영웅",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 16,
+        "maxHp": 20,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "plate_mirror_reflect",
+      "passive": "보호막으로 막은 피해의 50% 고정 반사"
+    },
+    {
+      "id": "cloak_silence",
+      "slot": "armor",
+      "name": "무음의 결계 망토",
+      "rarity": "영웅",
+      "stats": {
+        "atk": 0,
+        "calc": 4,
+        "agi": 10,
+        "def": 12,
+        "maxHp": 15,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "cloak_silence_resist",
+      "passive": "침묵 면역 + 상태이상 부여 50% 저항 (B8F 핵심!)"
+    },
+    {
+      "id": "restraint_runaway",
+      "slot": "armor",
+      "name": "폭주 마력 구속구",
+      "rarity": "전설",
+      "stats": {
+        "atk": 12,
+        "calc": 4,
+        "agi": 0,
+        "def": 14,
+        "maxHp": 20,
+        "maxMp": 0
+      },
+      "slots": 3,
+      "passiveId": "restraint_focus_guard",
+      "passive": "맨몸 피격 시 연산 하락 -50%, 전투당 흐트러짐 1회 무효"
+    },
+    {
+      "id": "robe_scales",
+      "slot": "armor",
+      "name": "황금 천칭의 법의",
+      "rarity": "전설",
+      "stats": {
+        "atk": 0,
+        "calc": 10,
+        "agi": 0,
+        "def": 15,
+        "maxHp": 30,
+        "maxMp": 0
+      },
+      "slots": 3,
+      "passiveId": "robe_scales_cap",
+      "passive": "단일 외부 피격 최대 HP 35% 상한 캡"
+    },
+    {
+      "id": "watch_broken",
+      "slot": "acc",
+      "name": "깨진 마력 회중시계",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 0,
+        "calc": 2,
+        "agi": 6,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": "watch_broken_ap",
+      "passive": "전투 첫 턴 AP +1"
+    },
+    {
+      "id": "ring_pain",
+      "slot": "acc",
+      "name": "고통의 마석 반지",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 2,
+        "calc": 6,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": "ring_pain_low_hp_crit",
+      "passive": "HP 50% 이하일 때 치명타율 +25%"
+    },
+    {
+      "id": "necklace_taboo",
+      "slot": "acc",
+      "name": "금기의 저주 목걸이",
+      "rarity": "영웅",
+      "stats": {
+        "atk": 6,
+        "calc": 4,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "necklace_taboo_curse_mult",
+      "passive": "활성 저주 1개당 모든 피해 +12%"
+    },
+    {
+      "id": "spring_perpetual",
+      "slot": "acc",
+      "name": "역류하는 영구 태엽",
+      "rarity": "영웅",
+      "stats": {
+        "atk": 0,
+        "calc": 4,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 15
+      },
+      "slots": 1,
+      "passiveId": "spring_perpetual_heavy_mp",
+      "passive": "단일 스킬 MP 14 이상 소모 시 연산 +20"
+    },
+    {
+      "id": "brooch_spellblade",
+      "slot": "acc",
+      "name": "마검사의 칼집 브로치",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 2,
+        "calc": 0,
+        "agi": 8,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": "brooch_spellblade_weave",
+      "passive": "물리 스킬 사용 직후 다음 마법 위력 +25%"
+    },
+    {
+      "id": "charm_phase",
+      "slot": "acc",
+      "name": "응급 위상 부적",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 2,
+        "maxHp": 12,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": "charm_phase_revive",
+      "passive": "전투당 1회 치명 피해 시 HP 1 생존 + 보호막 25"
+    },
+    {
+      "id": "locket_purifier",
+      "slot": "acc",
+      "name": "정화사의 백은 로켓",
+      "rarity": "영웅",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 8,
+        "maxHp": 10,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "locket_overcome_allstats",
+      "passive": "해저주 완료·변이 각인 1개당 올스탯(ATK·CALC·AGI·DEF) +3"
+    },
+    {
+      "id": "bracelet_leech",
+      "slot": "acc",
+      "name": "흡혈 가시 팔찌",
+      "rarity": "영웅",
+      "stats": {
+        "atk": 5,
+        "calc": 2,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": "bracelet_leech_poison",
+      "passive": "독·화상 상태 적 공격 시 피해의 10% 흡혈"
+    },
+    {
+      "id": "capacitor_overvolt",
+      "slot": "acc",
+      "name": "과전류 축전기",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 0,
+        "calc": 8,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": "capacitor_overclock_bolt",
+      "passive": "오버클럭 발동 시 출력 60% 번개 추가타"
+    },
+    {
+      "id": "dice_gambler",
+      "slot": "acc",
+      "name": "도박사의 쌍두 주사위",
+      "rarity": "영웅",
+      "stats": {
+        "atk": 0,
+        "calc": 5,
+        "agi": 5,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": "dice_gambler_roll",
+      "passive": "피해 75~140% 변동 · 120% 이상 굴림 시 AP +1 (턴당 1회)"
+    },
+    {
+      "id": "flask_alchemist",
+      "slot": "acc",
+      "name": "연금술사의 휴대 플라스크",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 10,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": "flask_free_potion",
+      "passive": "전투 중 포션·해독제 사용 AP 0 (턴당 1회)"
+    },
+    {
+      "id": "glasses_researcher",
+      "slot": "acc",
+      "name": "고대 연구원의 안경",
+      "rarity": "희귀",
+      "stats": {
+        "atk": 0,
+        "calc": 10,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": "glasses_telegraph_bonus",
+      "passive": "예고 시전 중인 적 공격 시 피해 +15%"
+    },
+    {
+      "id": "ring_abyss_seal",
+      "slot": "acc",
+      "name": "심연의 인장 반지",
+      "rarity": "전설",
+      "stats": {
+        "atk": 10,
+        "calc": 10,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": "ring_abyss_null_curse",
+      "passive": "무기 → 방어구 → 장신구 순으로 첫 활성 저주 1개의 페널티를 모두 무효화한다. 옵션과 활성 저주 수는 유지된다."
+    },
+    {
+      "id": "ribbon_gemchan",
+      "slot": "acc",
+      "name": "젬쨩의 예비 리본",
+      "rarity": "전설",
+      "stats": {
+        "atk": 5,
+        "calc": 5,
+        "agi": 5,
+        "def": 5,
+        "maxHp": 15,
+        "maxMp": 10
+      },
+      "slots": 2,
+      "passiveId": "ribbon_overclock_keep",
+      "passive": "전투당 1회 오버클럭 시전 후 연산 게이지 100 유지!"
+    },
+    {
+      "id": "staff_oak",
+      "slot": "weapon",
+      "name": "참나무 지팡이",
+      "rarity": "일반",
+      "stats": {
+        "atk": 5,
+        "calc": 0,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 0,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "wand_copper",
+      "slot": "weapon",
+      "name": "구리 마력 완드",
+      "rarity": "일반",
+      "stats": {
+        "atk": 4,
+        "calc": 3,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 0,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "dagger_iron",
+      "slot": "weapon",
+      "name": "철제 단검",
+      "rarity": "일반",
+      "stats": {
+        "atk": 3,
+        "calc": 0,
+        "agi": 5,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 0,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "tome_worn",
+      "slot": "weapon",
+      "name": "낡은 연습용 마도서",
+      "rarity": "일반",
+      "stats": {
+        "atk": 0,
+        "calc": 6,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 6
+      },
+      "slots": 0,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "staff_silver",
+      "slot": "weapon",
+      "name": "은도금 지팡이",
+      "rarity": "고급",
+      "stats": {
+        "atk": 8,
+        "calc": 2,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "blade_steel",
+      "slot": "weapon",
+      "name": "강철 마력검",
+      "rarity": "고급",
+      "stats": {
+        "atk": 7,
+        "calc": 0,
+        "agi": 6,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "rod_quartz",
+      "slot": "weapon",
+      "name": "석영 마력봉",
+      "rarity": "고급",
+      "stats": {
+        "atk": 6,
+        "calc": 7,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 5
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "mace_ironwood",
+      "slot": "weapon",
+      "name": "철목 파쇄봉",
+      "rarity": "고급",
+      "stats": {
+        "atk": 8,
+        "calc": 0,
+        "agi": 0,
+        "def": 3,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "robe_linen",
+      "slot": "armor",
+      "name": "리넨 여행 로브",
+      "rarity": "일반",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 5,
+        "maxHp": 0,
+        "maxMp": 4
+      },
+      "slots": 0,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "vest_leather",
+      "slot": "armor",
+      "name": "가죽 보호 조끼",
+      "rarity": "일반",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 6,
+        "maxHp": 8,
+        "maxMp": 0
+      },
+      "slots": 0,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "cloak_traveler",
+      "slot": "armor",
+      "name": "여행자의 망토",
+      "rarity": "일반",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 5,
+        "def": 3,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 0,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "coat_padded",
+      "slot": "armor",
+      "name": "누빔 방한 외투",
+      "rarity": "일반",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 7,
+        "maxHp": 10,
+        "maxMp": 0
+      },
+      "slots": 0,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "robe_mage",
+      "slot": "armor",
+      "name": "정식 마도사 로브",
+      "rarity": "고급",
+      "stats": {
+        "atk": 2,
+        "calc": 0,
+        "agi": 0,
+        "def": 6,
+        "maxHp": 0,
+        "maxMp": 12
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "armor_brigandine",
+      "slot": "armor",
+      "name": "경량 브리간딘",
+      "rarity": "고급",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 9,
+        "maxHp": 9,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "cloak_scout",
+      "slot": "armor",
+      "name": "척후병의 케이프",
+      "rarity": "고급",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 8,
+        "def": 5,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "coat_reinforced",
+      "slot": "armor",
+      "name": "강화 마력 코트",
+      "rarity": "고급",
+      "stats": {
+        "atk": 0,
+        "calc": 3,
+        "agi": 0,
+        "def": 8,
+        "maxHp": 9,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "ring_glass",
+      "slot": "acc",
+      "name": "유리 마석 반지",
+      "rarity": "일반",
+      "stats": {
+        "atk": 2,
+        "calc": 0,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 4
+      },
+      "slots": 0,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "charm_wood",
+      "slot": "acc",
+      "name": "나무 행운 부적",
+      "rarity": "일반",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 3,
+        "def": 2,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 0,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "pin_brass",
+      "slot": "acc",
+      "name": "황동 연산 핀",
+      "rarity": "일반",
+      "stats": {
+        "atk": 0,
+        "calc": 4,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 0,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "band_cloth",
+      "slot": "acc",
+      "name": "튼튼한 손목 붕대",
+      "rarity": "일반",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 8,
+        "maxMp": 0
+      },
+      "slots": 0,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "ring_silver_atk",
+      "slot": "acc",
+      "name": "은제 출력 반지",
+      "rarity": "고급",
+      "stats": {
+        "atk": 4,
+        "calc": 2,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "pendant_mana",
+      "slot": "acc",
+      "name": "마력 결정 목걸이",
+      "rarity": "고급",
+      "stats": {
+        "atk": 0,
+        "calc": 3,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 10
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "boots_feather",
+      "slot": "acc",
+      "name": "깃털 발목 장식",
+      "rarity": "고급",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 6,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": ""
+    },
+    {
+      "id": "brooch_iron",
+      "slot": "acc",
+      "name": "강철 수호 브로치",
+      "rarity": "고급",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 2,
+        "maxHp": 9,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": ""
+    }
+  ]
+}

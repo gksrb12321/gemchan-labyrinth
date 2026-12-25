@@ -1,0 +1,108 @@
+{
+  "floorId": "B9F",
+  "name": "황금 비율의 심판정",
+  "subtitle": "전투마다 황금 공리(규칙) 적용 · 물리/마법 면역 스위칭 & 집행자 '액시엄'",
+  "theme": "tribunal",
+  "width": 15,
+  "height": 13,
+  "fieldGimmick": {
+    "id": "golden_axioms",
+    "name": "황금 공리 심판",
+    "desc": "전투마다 3대 공리 중 1개 적용 (치명타 증폭 / 3행동 MP+3 / 무방어 피격 +15%)"
+  },
+  "monsters": [
+    {
+      "id": "scale_knight",
+      "name": "심판의 천칭 기사",
+      "tier": "일반",
+      "maxHp": 510,
+      "def": 24,
+      "gold": 148,
+      "shards": 60,
+      "exp": 145,
+      "passive": "ap_exhaust_counter",
+      "passiveDesc": "플레이어가 연속 2턴 AP 0으로 종료하면 즉시 천칭 반격(16)!",
+      "relicDropChance": 0.65,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 40,
+          "label": "황금 천칭 참격 (40)"
+        },
+        {
+          "type": "guard",
+          "dmg": 23,
+          "shield": 55,
+          "label": "균형의 방벽 (보호막 55 + 23)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 61,
+          "label": "심판의 추 낙하! (61!)"
+        }
+      ]
+    },
+    {
+      "id": "gold_automaton",
+      "name": "황금 자동인형",
+      "tier": "정예",
+      "maxHp": 1443,
+      "def": 28,
+      "gold": 310,
+      "shards": 125,
+      "exp": 240,
+      "passive": "immunity_switch",
+      "passiveDesc": "홀수 턴 순수 마법 피해 -85% ↔ 짝수 턴 물리 피해 -85% 스위칭! 속성 맞춰 공략!",
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 40,
+          "label": "황금 톱니 연격 (40)"
+        },
+        {
+          "type": "guard",
+          "dmg": 25,
+          "shield": 65,
+          "label": "합금 위상 전환 (보호막 65 + 25)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 67,
+          "label": "황금 비율 파쇄포!! (67!)"
+        }
+      ]
+    },
+    {
+      "id": "boss_axiom",
+      "name": "황금률의 집행자 '액시엄'",
+      "tier": "수문장",
+      "maxHp": 3280,
+      "def": 30,
+      "gold": 780,
+      "shards": 300,
+      "exp": 500,
+      "passive": "axiom_decrees",
+      "passiveDesc": "HP 구간마다 공리 선포! (1P: 3행동째 반격 18 (턴당 1회) / 2P: 보호막 관통 강습 / 3P: 비치명타 -50% · 치명타 +40%)",
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 43,
+          "label": "공리 집행 광선 (43)"
+        },
+        {
+          "type": "axiom_judgment",
+          "dmg": 52,
+          "shield": 60,
+          "label": "황금률 심판 (52 + 보호막 60 · 2P 관통!)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 74,
+          "label": "절대 비례의 단죄!! (74!)"
+        }
+      ]
+    }
+  ]
+}

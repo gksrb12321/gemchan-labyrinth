@@ -1,0 +1,147 @@
+{
+  "floorId": "B2F",
+  "name": "부식된 연금 온실",
+  "subtitle": "독안개 심부(매 턴 독 +2) · 상태이상 역이용 & 환기 기믹",
+  "theme": "greenhouse",
+  "width": 15,
+  "height": 13,
+  "fieldGimmick": {
+    "id": "toxic_mist_deep",
+    "name": "독안개 심부",
+    "poisonPerTurn": 2,
+    "desc": "심부(~) 타일에서 전투 시 매 턴 종료마다 플레이어에게 독 2중첩 부여 (dot 피해, 연산 집중 미파괴)"
+  },
+  "monsters": [
+    {
+      "id": "spore_vine",
+      "name": "포자 뿜는 덩굴",
+      "tier": "일반",
+      "maxHp": 131,
+      "def": 8,
+      "gold": 36,
+      "shards": 15,
+      "exp": 32,
+      "passive": "spore_reflect_poison",
+      "passiveDesc": "피격 시 플레이어에게 독 1중첩 반사",
+      "relicDropChance": 0.35,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 17,
+          "poison": 1,
+          "label": "가시 채찍 후려치기 (17 + 독 1)"
+        },
+        {
+          "type": "guard",
+          "dmg": 0,
+          "shield": 18,
+          "label": "덩굴 껍질 응축 (보호막 18)"
+        },
+        {
+          "type": "attack",
+          "dmg": 22,
+          "poison": 2,
+          "label": "포자 산탄 분사 (22 + 독 2)"
+        }
+      ]
+    },
+    {
+      "id": "corroded_homunculus",
+      "name": "부식된 연금 호문쿨루스",
+      "tier": "일반",
+      "maxHp": 142,
+      "def": 10,
+      "gold": 44,
+      "shards": 18,
+      "exp": 38,
+      "passive": "poison_detonate",
+      "passiveDesc": "예고 기폭 시 플레이어 독 중첩당 추가 피해 +6",
+      "relicDropChance": 0.4,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 18,
+          "poison": 2,
+          "label": "산성 플라스크 투척 (18 + 독 2)"
+        },
+        {
+          "type": "charge",
+          "dmg": 0,
+          "label": "연금 촉매 과열! (다음 턴 독 기폭 폭딜 예고)"
+        },
+        {
+          "type": "poison_detonate",
+          "dmg": 27,
+          "perPoisonDmg": 6,
+          "label": "부식 맹독 기폭! (27 + 내 독×6)"
+        }
+      ]
+    },
+    {
+      "id": "vial_chimera",
+      "name": "시험관 키메라",
+      "tier": "정예",
+      "maxHp": 328,
+      "def": 15,
+      "gold": 125,
+      "shards": 48,
+      "exp": 95,
+      "passive": "chimera_berserk",
+      "passiveDesc": "HP 50% 이하 시 독을 흡수해 공격력 1.75배 폭주",
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 0,
+          "shield": 32,
+          "label": "강화 유리 외피 (보호막 32)"
+        },
+        {
+          "type": "attack",
+          "dmg": 25,
+          "poison": 2,
+          "label": "변이 촉수 연타 (25 + 독 2)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 48,
+          "label": "시약 폭주 돌진! (48)"
+        }
+      ]
+    },
+    {
+      "id": "boss_venoma",
+      "name": "온실의 여왕 '베노마'",
+      "tier": "수문장",
+      "maxHp": 512,
+      "def": 15,
+      "gold": 210,
+      "shards": 85,
+      "exp": 140,
+      "passive": "venoma_mist",
+      "passiveDesc": "매 턴 독안개 농도 +1 (3단계 시 맹독 개화!). 베노마의 결계 파괴 시 환기(농도 초기화)",
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 22,
+          "poison": 2,
+          "label": "여왕의 가시 세례 (22 + 독 2)"
+        },
+        {
+          "type": "reflect_stance",
+          "dmg": 14,
+          "shield": 34,
+          "reflect": true,
+          "label": "포자 유리 결계(보호막 34+반사) — 파쇄 시 환기!"
+        },
+        {
+          "type": "venoma_bloom",
+          "dmg": 32,
+          "bloomDmg": 78,
+          "label": "맹독 개화 (농도 3단계 시 78 극딜 / 미만 시 32)"
+        }
+      ]
+    }
+  ]
+}

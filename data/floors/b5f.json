@@ -1,0 +1,102 @@
+{
+  "floorId": "B5F",
+  "name": "뒤틀린 중력 관측실",
+  "subtitle": "홀수 턴 보호막 효율 -50% ↔ 짝수 턴 회피율 2배 · 중력 반전 스위칭",
+  "theme": "gravity",
+  "width": 15,
+  "height": 13,
+  "fieldGimmick": {
+    "id": "gravity_flip",
+    "name": "중력 주기 반전",
+    "desc": "홀수 턴: 보호막 생성량 -50% / 짝수 턴: 플레이어 회피율 2배 (상한 85%)"
+  },
+  "monsters": [
+    {
+      "id": "gravity_eye",
+      "name": "중력 왜곡 눈알",
+      "tier": "일반",
+      "maxHp": 315,
+      "def": 15,
+      "gold": 78,
+      "shards": 32,
+      "exp": 72,
+      "passive": "shield_pierce_beam",
+      "passiveDesc": "예고 중력 빔은 보호막 100% 관통 고정 피해! 회피나 선제 처치 필수!",
+      "relicDropChance": 0.45,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 25,
+          "label": "중력 파동 (25)"
+        },
+        {
+          "type": "charge",
+          "dmg": 0,
+          "label": "특이점 초점 조준! (다음 턴 보호막 관통 빔 40 예고!)"
+        },
+        {
+          "type": "pierce_beam",
+          "dmg": 40,
+          "pierceShield": true,
+          "label": "중력 특이점 관통 빔!! (40 보호막 무시!)"
+        }
+      ]
+    },
+    {
+      "id": "rift_hound",
+      "name": "차원 도약 사냥개",
+      "tier": "일반",
+      "maxHp": 285,
+      "def": 14,
+      "gold": 82,
+      "shards": 34,
+      "exp": 76,
+      "passive": "even_turn_evasion",
+      "passiveDesc": "짝수 턴 적 회피율 +60%! 홀수 턴에 폭딜을 꽂거나 확정 치명·도트로 공략!",
+      "relicDropChance": 0.45,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 29,
+          "label": "차원 이빨 물어뜯기 (29)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 43,
+          "label": "공간 도약 강습! (43)"
+        }
+      ]
+    },
+    {
+      "id": "boss_gravion",
+      "name": "중력 사령관 '그라비온'",
+      "tier": "수문장",
+      "maxHp": 1296,
+      "def": 22,
+      "gold": 400,
+      "shards": 155,
+      "exp": 260,
+      "passive": "gravion_inversion",
+      "passiveDesc": "홀수 턴 보호막 무효(관통) ↔ 짝수 턴 회피 무효(필중) 스위칭 연타!",
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "gravity_strike",
+          "dmg": 38,
+          "label": "중력 반전 강습 (38 · 홀수 턴 보호막 관통 / 짝수 턴 필중)"
+        },
+        {
+          "type": "guard",
+          "dmg": 22,
+          "shield": 48,
+          "label": "궤도 장갑 전개 (보호막 48 + 22)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 58,
+          "label": "블랙홀 압착 낙하!! (58!)"
+        }
+      ]
+    }
+  ]
+}

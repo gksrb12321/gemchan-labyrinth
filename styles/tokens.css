@@ -1,0 +1,37 @@
+/* Design tokens: Gilded Obsidian & Alchemical Brass palette for Gem-chan's Labyrinth */
+
+:root {
+  --bg-canvas: #121114;
+  --bg-shell: #17151b;
+  --surface-1: #1e1c23;
+  --surface-2: #27242e;
+  --surface-inset: #131117;
+  --border-subtle: #332f3d;
+  --border-strong: #474154;
+
+  --text-primary: #f3eee3;
+  --text-secondary: #b1a99c;
+  --text-dim: #7f786d;
+
+  --gold: #e8be5a;
+  --gold-soft: rgba(232, 190, 90, 0.14);
+  --crimson: #e55b6d;
+  --crimson-soft: rgba(229, 91, 109, 0.16);
+  --teal: #4cc9c9;
+  --teal-soft: rgba(76, 201, 201, 0.15);
+  --emerald: #52cf8e;
+  --emerald-soft: rgba(82, 207, 142, 0.15);
+  --curse: #df6b8f;
+  --curse-bg: #2e1822;
+  --amber: #eea243;
+  --amber-soft: rgba(238, 162, 67, 0.16);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-panel: 0 8px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 246, 224, 0.05);
+  --shadow-inset: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+
+  --font-sans: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

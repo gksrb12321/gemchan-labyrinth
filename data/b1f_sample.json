@@ -1,0 +1,110 @@
+{
+  "floorId": "B1F",
+  "name": "무너진 외곽 회랑",
+  "fieldGimmick": null,
+  "monsters": [
+    {
+      "id": "goblin_raider",
+      "name": "고블린 돌격병",
+      "tier": "normal",
+      "maxHp": 92,
+      "def": 4,
+      "rewardGold": 22,
+      "rewardShards": 8,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 17,
+          "label": "녹슨 단검 베기 (17)"
+        },
+        {
+          "type": "charge",
+          "dmg": 0,
+          "label": "기 모으기 (다음 턴 강타!)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 38,
+          "label": "무모한 돌격 강타 (38)"
+        }
+      ]
+    },
+    {
+      "id": "mirror_slime",
+      "name": "거울 슬라임",
+      "tier": "normal",
+      "maxHp": 86,
+      "def": 6,
+      "rewardGold": 28,
+      "rewardShards": 12,
+      "pattern": [
+        {
+          "type": "reflect_stance",
+          "dmg": 10,
+          "reflect": true,
+          "label": "마법 반사 결계 전개 + 독 침 (10)"
+        },
+        {
+          "type": "attack",
+          "dmg": 16,
+          "poison": 1,
+          "label": "부식 점액 (16 + 독)"
+        }
+      ]
+    },
+    {
+      "id": "rust_sentinel",
+      "name": "녹슨 심층 파수병",
+      "tier": "elite",
+      "maxHp": 240,
+      "def": 14,
+      "rewardGold": 85,
+      "rewardShards": 35,
+      "pattern": [
+        {
+          "type": "guard",
+          "shield": 25,
+          "label": "중갑 방어 자세 (보호막 25)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 55,
+          "label": "심층 파쇄 강타 (55!)"
+        },
+        {
+          "type": "attack",
+          "dmg": 24,
+          "label": "철퇴 휘두르기 (24)"
+        }
+      ]
+    },
+    {
+      "id": "mirror_warden",
+      "name": "거울 결계 파수꾼",
+      "tier": "boss",
+      "maxHp": 220,
+      "def": 10,
+      "rewardGold": 120,
+      "rewardShards": 50,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 20,
+          "label": "결정 창 투척 (20)"
+        },
+        {
+          "type": "reflect_stance",
+          "dmg": 14,
+          "reflect": true,
+          "shield": 22,
+          "label": "거울 결계(마법 반사+보호막 22) + 파동 (14)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 46,
+          "label": "굴절 마력포 (46!)"
+        }
+      ]
+    }
+  ]
+}

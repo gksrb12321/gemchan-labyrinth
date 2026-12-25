@@ -1,0 +1,632 @@
+{
+  "engravings": [
+    {
+      "id": "overload",
+      "name": "과부하 마력",
+      "mutated": false,
+      "optDesc": "주문 위력 +35%",
+      "curseDesc": "턴 종료 시 최대 HP 6% 자해 (연산 집중 미파괴)",
+      "overcomeDesc": "자해 15회 누적 달성",
+      "target": 15,
+      "hooks": [
+        "onHit",
+        "onTurnEnd"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "runaway_chant",
+      "name": "폭주의 영창",
+      "mutated": false,
+      "optDesc": "오버클럭 스킬 위력 +40%",
+      "curseDesc": "오버클럭 발동 다음 턴 AP -1",
+      "overcomeDesc": "오버클럭 마무리 처치 5회",
+      "target": 5,
+      "hooks": [
+        "onSkillCast",
+        "onTurnStart",
+        "onKill"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "glass_cannon",
+      "name": "유리대포의 극의",
+      "mutated": false,
+      "optDesc": "모든 피해 +30%",
+      "curseDesc": "받는 모든 공격 피해 +25%",
+      "overcomeDesc": "무피해 전투 승리 3회",
+      "target": 3,
+      "hooks": [
+        "onHit",
+        "onKill"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "mana_compress",
+      "name": "마력 압축",
+      "mutated": false,
+      "optDesc": "AP 2 이상 스킬 위력 +45%",
+      "curseDesc": "모든 스킬 MP 소모 +3",
+      "overcomeDesc": "한 전투 MP 40+ 소모 승리",
+      "target": 1,
+      "hooks": [
+        "onSkillCast",
+        "onKill"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "executioner_verdict",
+      "name": "처형자의 선고",
+      "mutated": false,
+      "optDesc": "HP 40% 이하 적 피해 +50%",
+      "curseDesc": "HP 80% 이상 적 피해 -20%",
+      "overcomeDesc": "정예 또는 수문장 2회 격파",
+      "target": 2,
+      "hooks": [
+        "onHit",
+        "onKill"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "unstable_amp",
+      "name": "불안정한 증폭",
+      "mutated": false,
+      "optDesc": "치명타 피해 +60% (배율 2.1배)",
+      "curseDesc": "비치명타 적중 시 MP -4",
+      "overcomeDesc": "한 전투에서 치명타 6회 달성",
+      "target": 6,
+      "hooks": [
+        "onHit",
+        "onCrit"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "pain_circuit",
+      "name": "고통의 회로",
+      "mutated": false,
+      "optDesc": "HP 감소(자해 포함) 시 MP +8, 연산 +15",
+      "curseDesc": "회복·포션 효율 -50%",
+      "overcomeDesc": "HP 30 이하 상태로 전투 3회 승리",
+      "target": 3,
+      "hooks": [
+        "onTakeDamage",
+        "onSelfDamage",
+        "onKill"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "blade_flash",
+      "name": "칼날의 섬광",
+      "mutated": false,
+      "optDesc": "치명타 시 출력 45% 번개 추가타",
+      "curseDesc": "매 턴 시작 시 MP -4",
+      "overcomeDesc": "번개 추가타·치명타 6회 누적",
+      "target": 6,
+      "hooks": [
+        "onTurnStart",
+        "onCrit"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "counter_barrier",
+      "name": "역류의 방벽",
+      "mutated": false,
+      "optDesc": "내 보호막 파괴 시 출력 80% 반격 + 연산 +20",
+      "curseDesc": "내구(DEF) -6 고정 감소",
+      "overcomeDesc": "보호막 파괴 반격 5회 발동",
+      "target": 5,
+      "hooks": [
+        "onShieldBreak"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "mana_siphon",
+      "name": "마나 착취",
+      "mutated": false,
+      "optDesc": "적 처치 시 MP +15, HP +8",
+      "curseDesc": "턴당 MP 자연 회복 불가",
+      "overcomeDesc": "휴식 없이 3연전 승리",
+      "target": 3,
+      "hooks": [
+        "onTurnStart",
+        "onKill"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "status_converter",
+      "name": "상태이상 변환기",
+      "mutated": false,
+      "optDesc": "본인 디버프(독·화상·냉기) 1중첩당 피해 +12% (최대 +60%)",
+      "curseDesc": "전투 시작 시 본인에게 독 2중첩 부여",
+      "overcomeDesc": "독 상태로 5턴 생존 후 전투 승리",
+      "target": 5,
+      "hooks": [
+        "onTurnStart",
+        "onHit",
+        "onTurnEnd"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "mad_chain",
+      "name": "광기의 연쇄",
+      "mutated": false,
+      "optDesc": "유료 스킬 2회 시전 후 3번째 원가 AP 1 스킬 AP 0 (턴당 1회)",
+      "curseDesc": "턴 종료 시 MP 12 미만이면 HP -6 (자해 저주)",
+      "overcomeDesc": "한 턴 3회 이상 시전 3회 달성",
+      "target": 3,
+      "hooks": [
+        "onSkillCast",
+        "onTurnEnd"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "breaker_wedge",
+      "name": "결계 파쇄의 쐐기",
+      "mutated": false,
+      "optDesc": "적 보호막·반사 결계 피해 2.5배",
+      "curseDesc": "받는 모든 공격 피해 +20%",
+      "overcomeDesc": "적 결계/보호막 4회 파괴",
+      "target": 4,
+      "hooks": [
+        "onHit",
+        "onShieldBreak"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "phys_convert",
+      "name": "물리 변환 술식",
+      "mutated": false,
+      "optDesc": "마법 스킬을 물리 관통으로 전환 (반사·무음 무시!) + 방관 20%",
+      "curseDesc": "연산 게이지 획득량 -25%",
+      "overcomeDesc": "반사·무음 구역 몹 3회 처치",
+      "target": 3,
+      "hooks": [
+        "onHit",
+        "onKill"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "weakness_sight",
+      "name": "약점 간파",
+      "mutated": false,
+      "optDesc": "강타·특수 예고 시전 중인 적 공격 시 100% 확정 치명타",
+      "curseDesc": "일반 턴 공격 피해 -15%",
+      "overcomeDesc": "강타 예고 적중 5회",
+      "target": 5,
+      "hooks": [
+        "onHit"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "toxin_inject",
+      "name": "독소 주입",
+      "mutated": false,
+      "optDesc": "모든 직접 공격에 적 독 +2중첩 부여",
+      "curseDesc": "즉시 타격 피해 -25%",
+      "overcomeDesc": "독 지속 피해로 적 처치 3회",
+      "target": 3,
+      "hooks": [
+        "onHit",
+        "onKill"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "flame_engrave",
+      "name": "화염 각인",
+      "mutated": false,
+      "optDesc": "치명타 시 적에게 화상 +3중첩 (턴당 5×중첩 피해)",
+      "curseDesc": "2턴마다 본인 화상 +1중첩 (dot)",
+      "overcomeDesc": "화상 5중첩 이상 적 격파 2회",
+      "target": 2,
+      "hooks": [
+        "onCrit",
+        "onTurnEnd",
+        "onKill"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "frost_shackle",
+      "name": "서리의 족쇄",
+      "mutated": false,
+      "optDesc": "적중 시 30% 확률 적 다음 턴 공격력 -30% 약화",
+      "curseDesc": "민첩(AGI) -6 고정 감소",
+      "overcomeDesc": "약화된 적 공격 방어 4회",
+      "target": 4,
+      "hooks": [
+        "onHit"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "wraith_step",
+      "name": "망령의 발걸음",
+      "mutated": false,
+      "optDesc": "회피율 +25%, 회피 시 출력 80% 반격",
+      "curseDesc": "최대 HP -20%",
+      "overcomeDesc": "회피 반격 5회 달성",
+      "target": 5,
+      "hooks": [
+        "onDodge"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "iron_price",
+      "name": "철벽의 대가",
+      "mutated": false,
+      "optDesc": "보호막 생성량 +45%",
+      "curseDesc": "마력 출력(ATK) -15%",
+      "overcomeDesc": "한 전투 보호막 누적 80 방어",
+      "target": 1,
+      "hooks": [
+        "onSkillCast",
+        "onTakeDamage"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "taboo_greed",
+      "name": "금기의 탐욕",
+      "mutated": false,
+      "optDesc": "활성 저주 1개당 피해 +15%, 골드 +30%",
+      "curseDesc": "도주 불가 + 피격 치명타율 +15%",
+      "overcomeDesc": "활성 저주 2개+ 상태로 전투 3회 승리",
+      "target": 3,
+      "hooks": [
+        "onHit",
+        "onKill"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "blitz_tempo",
+      "name": "속전속결",
+      "mutated": false,
+      "optDesc": "1~2턴 피해 +25%, 첫 턴 AP +1",
+      "curseDesc": "4턴부터 외부 피격 +10%씩 누적 (최대 +30%)",
+      "overcomeDesc": "2턴 이내 승리 4회",
+      "target": 4,
+      "hooks": [
+        "onTurnStart",
+        "onHit",
+        "onKill"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "deaths_edge",
+      "name": "죽음의 경계",
+      "mutated": false,
+      "optDesc": "HP 25% 이하 시 모든 스킬 MP 0 + 최종 위력 1.8배!",
+      "curseDesc": "포션·회복 샘 회복 효율 -50%",
+      "overcomeDesc": "HP 25% 이하 정예/보스 격파 1회",
+      "target": 1,
+      "hooks": [
+        "onHit",
+        "onKill"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "relic_eye",
+      "name": "유물 수집가의 눈",
+      "mutated": false,
+      "optDesc": "처치 유물·촉매 드랍 확률 상대 +40% (×1.40, 일반·난입 각인 상한 5%)",
+      "curseDesc": "최대 MP -15 고정 감소",
+      "overcomeDesc": "미감정 유물 5회 획득",
+      "target": 5,
+      "hooks": [
+        "onKill"
+      ],
+      "tier": "rare"
+    },
+    {
+      "id": "mut_perpetual",
+      "name": "★ 폭주하는 영구기관",
+      "mutated": true,
+      "optDesc": "주문 위력 +45%, 턴 종료 HP 4% 소모 → MP +12, 연산 +25",
+      "curseDesc": "저주 승화 (페널티 없음)",
+      "overcomeDesc": "변이 완성",
+      "target": 1,
+      "hooks": [
+        "onHit",
+        "onTurnEnd"
+      ]
+    },
+    {
+      "id": "mut_flash_break",
+      "name": "★ 섬광 파쇄식",
+      "mutated": true,
+      "optDesc": "결계 피해 2.5배 + 결계 파괴 시 확정 치명 번개 2연타 & AP +1",
+      "curseDesc": "저주 소멸",
+      "overcomeDesc": "변이 완성",
+      "target": 1,
+      "hooks": [
+        "onHit",
+        "onShieldBreak"
+      ]
+    },
+    {
+      "id": "mut_abyss_phantom",
+      "name": "★ 심연의 환영",
+      "mutated": true,
+      "optDesc": "회피 +28%, 회피 시 활성 저주 수 × 출력 45% 반격",
+      "curseDesc": "최대 HP -8% (완화)",
+      "overcomeDesc": "변이 완성",
+      "target": 1,
+      "hooks": [
+        "onDodge"
+      ]
+    },
+    {
+      "id": "mut_plague_alchemist",
+      "name": "★ 역병의 연금술사",
+      "mutated": true,
+      "optDesc": "본인 독 피해 1 고정! 매 턴 종료 시 본인 독 중첩만큼 적에게 독 전염",
+      "curseDesc": "독 저주 완벽 제어",
+      "overcomeDesc": "변이 완성",
+      "target": 1,
+      "hooks": [
+        "onTurnEnd"
+      ]
+    },
+    {
+      "id": "mut_infinite_core",
+      "name": "★ 무한 루프 코어",
+      "mutated": true,
+      "optDesc": "오버클럭 위력 +40%, 탈진 소멸! 처치 시 MP 100% 환급 + 연산 50 유지",
+      "curseDesc": "저주 소멸",
+      "overcomeDesc": "변이 완성",
+      "target": 1,
+      "hooks": [
+        "onSkillCast",
+        "onKill"
+      ]
+    },
+    {
+      "id": "mut_reflect_citadel",
+      "name": "★ 반사 성채",
+      "mutated": true,
+      "optDesc": "보호막 생성량 +45% (출력 저하 소멸!) · 보호막으로 막은 피해 100% 고정 반사",
+      "curseDesc": "저주 소멸",
+      "overcomeDesc": "변이 완성",
+      "target": 1,
+      "hooks": [
+        "onTakeDamage",
+        "onShieldBreak"
+      ]
+    },
+    {
+      "id": "mut_akashic_accel",
+      "name": "★ 아카식 가속",
+      "mutated": true,
+      "optDesc": "1~2턴 피해 +30% & AP +1 · 한 턴 3회 시전 시 다음 턴 AP +1 예약 (연속 재예약 불가)",
+      "curseDesc": "MP 자해 소멸",
+      "overcomeDesc": "변이 완성",
+      "target": 1,
+      "hooks": [
+        "onTurnStart",
+        "onSkillCast"
+      ]
+    },
+    {
+      "id": "mut_zero_point",
+      "name": "★ 제로 포인트 버스트",
+      "mutated": true,
+      "optDesc": "HP 1% 감소당 최종 피해 +1.5%! HP 15 이하 시 턴 시작 100% 오버클럭!",
+      "curseDesc": "극한 유리대포 승화",
+      "overcomeDesc": "변이 완성",
+      "target": 1,
+      "hooks": [
+        "onTurnStart",
+        "onHit"
+      ]
+    },
+    {
+      "id": "c_atk_1",
+      "name": "기초 출력 각인",
+      "mutated": false,
+      "optDesc": "출력 +2",
+      "curseDesc": "",
+      "overcomeDesc": "",
+      "target": 0,
+      "hooks": [],
+      "tier": "common"
+    },
+    {
+      "id": "c_atk_2",
+      "name": "정밀 출력 각인",
+      "mutated": false,
+      "optDesc": "출력 +4",
+      "curseDesc": "",
+      "overcomeDesc": "",
+      "target": 0,
+      "hooks": [],
+      "tier": "common"
+    },
+    {
+      "id": "c_calc_1",
+      "name": "기초 연산 각인",
+      "mutated": false,
+      "optDesc": "연산 +3",
+      "curseDesc": "",
+      "overcomeDesc": "",
+      "target": 0,
+      "hooks": [],
+      "tier": "common"
+    },
+    {
+      "id": "c_calc_2",
+      "name": "정밀 연산 각인",
+      "mutated": false,
+      "optDesc": "연산 +6",
+      "curseDesc": "",
+      "overcomeDesc": "",
+      "target": 0,
+      "hooks": [],
+      "tier": "common"
+    },
+    {
+      "id": "c_agi_1",
+      "name": "기초 민첩 각인",
+      "mutated": false,
+      "optDesc": "민첩 +3",
+      "curseDesc": "",
+      "overcomeDesc": "",
+      "target": 0,
+      "hooks": [],
+      "tier": "common"
+    },
+    {
+      "id": "c_def_1",
+      "name": "기초 내구 각인",
+      "mutated": false,
+      "optDesc": "내구 +2, HP +5",
+      "curseDesc": "",
+      "overcomeDesc": "",
+      "target": 0,
+      "hooks": [],
+      "tier": "common"
+    },
+    {
+      "id": "c_hp_1",
+      "name": "활력의 각인",
+      "mutated": false,
+      "optDesc": "최대 HP +12",
+      "curseDesc": "",
+      "overcomeDesc": "",
+      "target": 0,
+      "hooks": [],
+      "tier": "common"
+    },
+    {
+      "id": "c_mp_1",
+      "name": "마력통 각인",
+      "mutated": false,
+      "optDesc": "최대 MP +8",
+      "curseDesc": "",
+      "overcomeDesc": "",
+      "target": 0,
+      "hooks": [],
+      "tier": "common"
+    },
+    {
+      "id": "c_crit_1",
+      "name": "예리한 시선",
+      "mutated": false,
+      "optDesc": "치명타율 +4%",
+      "curseDesc": "",
+      "overcomeDesc": "",
+      "target": 0,
+      "hooks": [
+        "onHit"
+      ],
+      "tier": "common"
+    },
+    {
+      "id": "c_dodge_1",
+      "name": "가벼운 발놀림",
+      "mutated": false,
+      "optDesc": "회피율 +4%",
+      "curseDesc": "",
+      "overcomeDesc": "",
+      "target": 0,
+      "hooks": [
+        "onDodge"
+      ],
+      "tier": "common"
+    },
+    {
+      "id": "c_shield_1",
+      "name": "단단한 결계",
+      "mutated": false,
+      "optDesc": "보호막 생성량 +10%",
+      "curseDesc": "",
+      "overcomeDesc": "",
+      "target": 0,
+      "hooks": [
+        "onSkillCast"
+      ],
+      "tier": "common"
+    },
+    {
+      "id": "c_gold_1",
+      "name": "동전 수집가",
+      "mutated": false,
+      "optDesc": "전투 골드 획득 +10%",
+      "curseDesc": "",
+      "overcomeDesc": "",
+      "target": 0,
+      "hooks": [
+        "onKill"
+      ],
+      "tier": "common"
+    }
+  ],
+  "mutationRecipes": [
+    {
+      "id": "rec_perpetual",
+      "a": "overload",
+      "b": "pain_circuit",
+      "result": "mut_perpetual"
+    },
+    {
+      "id": "rec_flash_break",
+      "a": "breaker_wedge",
+      "b": "blade_flash",
+      "result": "mut_flash_break"
+    },
+    {
+      "id": "rec_abyss_phantom",
+      "a": "wraith_step",
+      "b": "taboo_greed",
+      "result": "mut_abyss_phantom"
+    },
+    {
+      "id": "rec_plague_alchemist",
+      "a": "status_converter",
+      "b": "toxin_inject",
+      "result": "mut_plague_alchemist"
+    },
+    {
+      "id": "rec_infinite_core",
+      "a": "mana_siphon",
+      "b": "runaway_chant",
+      "result": "mut_infinite_core"
+    },
+    {
+      "id": "rec_reflect_citadel",
+      "a": "counter_barrier",
+      "b": "iron_price",
+      "result": "mut_reflect_citadel"
+    },
+    {
+      "id": "rec_akashic_accel",
+      "a": "blitz_tempo",
+      "b": "mad_chain",
+      "result": "mut_akashic_accel"
+    },
+    {
+      "id": "rec_zero_point",
+      "a": "deaths_edge",
+      "b": "glass_cannon",
+      "result": "mut_zero_point"
+    }
+  ]
+}

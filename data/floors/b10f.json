@@ -1,0 +1,78 @@
+{
+  "floorId": "B10F",
+  "name": "근원 술식 코어 '디버그 제로'",
+  "subtitle": "앞선 층 기믹 3턴 순환 · 최종 보스 '오메가 버그' 3페이즈 결전!",
+  "theme": "core",
+  "width": 15,
+  "height": 13,
+  "fieldGimmick": {
+    "id": "core_cycle",
+    "name": "근원 기믹 순환",
+    "desc": "매 턴 앞선 심층 기믹 순환 (1: 독안개+2 / 2: 마력 증발 MP-8 / 3: 순수 마법 -40%)"
+  },
+  "monsters": [
+    {
+      "id": "bug_apostle",
+      "name": "결함의 사도",
+      "tier": "일반",
+      "maxHp": 570,
+      "def": 25,
+      "gold": 175,
+      "shards": 72,
+      "exp": 170,
+      "passive": "temp_bug_curse",
+      "passiveDesc": "매 턴 1턴간 [임시 결함 저주] 부여 (받는 피해 +20% · 해소 불가, 연산 집중 미파괴)",
+      "relicDropChance": 0.72,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 43,
+          "tempCurse": true,
+          "label": "결함 코드 주입 (43 + 임시 저주)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 65,
+          "burn": 2,
+          "label": "스택 오버플로우 강타! (65 + 화상 2)"
+        }
+      ]
+    },
+    {
+      "id": "boss_omega_bug",
+      "name": "근원 술식 '오메가 버그'",
+      "tier": "최종 보스",
+      "maxHp": 4160,
+      "def": 30,
+      "gold": 1200,
+      "shards": 450,
+      "exp": 800,
+      "passive": "omega_3phase",
+      "passiveDesc": "3페이즈 최종 결전! 1P(반사+독) → 2P(보스 오버클럭+임시저주) → 3P(플레이어 활성 저주 복사 증폭!)",
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "omega_p1",
+          "dmg": 47,
+          "poison": 2,
+          "shield": 65,
+          "reflect": true,
+          "label": "오메가 반사 결계 (47 + 독 2 + 보호막 65 + 반사)"
+        },
+        {
+          "type": "omega_beam",
+          "dmg": 50,
+          "overclockDmg": 96,
+          "bossCalcGain": 45,
+          "tempCurse": true,
+          "label": "근원 오버클럭 연산포 (50 / 보스연산100 시 96!)"
+        },
+        {
+          "type": "omega_mirror",
+          "dmg": 76,
+          "label": "저주 복제 붕괴파!! (76 + 3P 활성저주×15%!)"
+        }
+      ]
+    }
+  ]
+}

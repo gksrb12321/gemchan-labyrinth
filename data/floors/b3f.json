@@ -1,0 +1,143 @@
+{
+  "floorId": "B3F",
+  "name": "폭주한 마력 기관실",
+  "subtitle": "3턴마다 피아 MP 10 증발 + 과전류 · 보스 연산 게이지 거울전",
+  "theme": "reactor",
+  "width": 15,
+  "height": 13,
+  "fieldGimmick": {
+    "id": "mp_evaporation",
+    "name": "과전류 마력 증발",
+    "intervalTurns": 3,
+    "mpDrain": 10,
+    "overvoltDmg": 10,
+    "desc": "3턴마다 MP 10 증발 + 과전류 피해 10 (dot 태그, 연산 집중 미파괴)"
+  },
+  "monsters": [
+    {
+      "id": "mana_leech",
+      "name": "마력 거머리",
+      "tier": "일반",
+      "maxHp": 225,
+      "def": 12,
+      "gold": 52,
+      "shards": 22,
+      "exp": 46,
+      "passive": "mana_steal_on_hit",
+      "passiveDesc": "명중 시 플레이어 MP 10 강탈 + 자기 보호막 +14",
+      "relicDropChance": 0.4,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 20,
+          "mpDrain": 10,
+          "selfShield": 14,
+          "label": "마력 흡혈 촉수 (20 + MP -10 + 적 보호막 14)"
+        },
+        {
+          "type": "attack",
+          "dmg": 23,
+          "label": "전격 몸통 박치기 (23)"
+        }
+      ]
+    },
+    {
+      "id": "overvolt_drone",
+      "name": "과전압 톱니 드론",
+      "tier": "일반",
+      "maxHp": 199,
+      "def": 10,
+      "gold": 56,
+      "shards": 24,
+      "exp": 48,
+      "passive": "countdown_self_destruct",
+      "passiveDesc": "3턴 카운트다운 후 60 광역 자폭! (자폭 전에 처치하거나 결계로 방어)",
+      "relicDropChance": 0.4,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 16,
+          "label": "스파크 절단 (16) [자폭까지 2턴]"
+        },
+        {
+          "type": "charge",
+          "dmg": 0,
+          "shield": 16,
+          "label": "코어 임계 가열! (보호막 16) [다음 턴 54 자폭!!]"
+        },
+        {
+          "type": "self_destruct",
+          "dmg": 54,
+          "label": "과전압 코어 자폭!! (54!)"
+        }
+      ]
+    },
+    {
+      "id": "reactor_overseer",
+      "name": "폭주 동력 감독관",
+      "tier": "정예",
+      "maxHp": 499,
+      "def": 18,
+      "gold": 145,
+      "shards": 58,
+      "exp": 115,
+      "passive": "overseer_surge",
+      "passiveDesc": "보호막 보유 중 공격력 +30%",
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 0,
+          "shield": 38,
+          "label": "고압 전자 방벽 전개 (보호막 38)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 42,
+          "label": "고전압 아크 강타! (42)"
+        },
+        {
+          "type": "attack",
+          "dmg": 25,
+          "mpDrain": 8,
+          "label": "방전 채찍 (25 + MP -8)"
+        }
+      ]
+    },
+    {
+      "id": "boss_proto03",
+      "name": "폭주 동력핵 '프로토타입-03'",
+      "tier": "수문장",
+      "maxHp": 864,
+      "def": 18,
+      "gold": 260,
+      "shards": 105,
+      "exp": 175,
+      "passive": "boss_overclock_mirror",
+      "passiveDesc": "보스 전용 연산 게이지(0~100)! 100 도달 시 68 오버클럭 광선! 치명타·결계 파쇄·술식 교란으로 집중 붕괴(-30)",
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 23,
+          "bossCalcGain": 35,
+          "label": "가속 플라즈마탄 (23 / 보스 연산 +35)"
+        },
+        {
+          "type": "guard",
+          "dmg": 16,
+          "shield": 36,
+          "bossCalcGain": 35,
+          "label": "위상 과충전 (보호막 36 + 16 / 보스 연산 +35)"
+        },
+        {
+          "type": "proto_beam",
+          "dmg": 31,
+          "overclockDmg": 68,
+          "bossCalcGain": 35,
+          "label": "프로토 광선 (보스 연산 100 시 68 오버클럭!)"
+        }
+      ]
+    }
+  ]
+}

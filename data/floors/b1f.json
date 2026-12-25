@@ -1,0 +1,195 @@
+{
+  "floorId": "B1F",
+  "name": "무너진 외곽 회랑",
+  "subtitle": "결함 술식 폐기장 입구 · 기본기 & 마법 반사 파쇄 입문",
+  "fieldGimmick": null,
+  "spawnPos": {
+    "x": 9,
+    "y": 9
+  },
+  "map": [
+    "#############",
+    "#P.E..#..B..#",
+    "###.###..#..#",
+    "#C..m.#.H#..#",
+    "#.#.###..T..#",
+    "#.#.D....#L.#",
+    "#.#.###.###G#",
+    "#s..A.#..m..#",
+    "#.###.#.###.#",
+    "#...N....W..#",
+    "#############"
+  ],
+  "tileLegend": [
+    {
+      "tile": "W",
+      "icon": "🌀",
+      "label": "입구 워프진"
+    },
+    {
+      "tile": "N",
+      "icon": "⚡",
+      "label": "스파크 안내판"
+    },
+    {
+      "tile": "C",
+      "icon": "🧱",
+      "label": "금 간 벽"
+    },
+    {
+      "tile": "D",
+      "icon": "🎰",
+      "label": "자동 배급기"
+    },
+    {
+      "tile": "A",
+      "icon": "🤕",
+      "label": "선배 모험가"
+    },
+    {
+      "tile": "T",
+      "icon": "💠",
+      "label": "룬 압력판"
+    },
+    {
+      "tile": "L",
+      "icon": "🕹️",
+      "label": "숏컷 레버"
+    },
+    {
+      "tile": "H",
+      "icon": "💧",
+      "label": "마력 샘"
+    },
+    {
+      "tile": "E",
+      "icon": "👹",
+      "label": "2층급 정예"
+    },
+    {
+      "tile": "P",
+      "icon": "💜",
+      "label": "보라 상자"
+    },
+    {
+      "tile": "B",
+      "icon": "👑",
+      "label": "1층 수문장"
+    }
+  ],
+  "monsters": [
+    {
+      "id": "goblin_raider",
+      "name": "고블린 돌격병",
+      "tier": "일반",
+      "maxHp": 69,
+      "def": 4,
+      "gold": 22,
+      "shards": 9,
+      "exp": 18,
+      "relicDropChance": 0.4,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 15,
+          "label": "녹슨 단검 베기 (15)"
+        },
+        {
+          "type": "charge",
+          "dmg": 0,
+          "label": "기 모으기! (다음 턴 강타 34 예고)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 34,
+          "label": "무모한 돌격 강타! (34)"
+        }
+      ]
+    },
+    {
+      "id": "mirror_slime",
+      "name": "거울 슬라임",
+      "tier": "일반",
+      "maxHp": 64,
+      "def": 6,
+      "gold": 28,
+      "shards": 12,
+      "exp": 22,
+      "relicDropChance": 0.45,
+      "pattern": [
+        {
+          "type": "reflect_stance",
+          "dmg": 9,
+          "shield": 14,
+          "reflect": true,
+          "label": "마법 반사 결계(보호막 14) + 독 침 (9)"
+        },
+        {
+          "type": "attack",
+          "dmg": 14,
+          "poison": 1,
+          "label": "부식 점액 투척 (14 + 독 1)"
+        }
+      ]
+    },
+    {
+      "id": "rust_sentinel",
+      "name": "녹슨 심층 파수병 (2층급)",
+      "tier": "정예",
+      "maxHp": 176,
+      "def": 12,
+      "gold": 90,
+      "shards": 35,
+      "exp": 65,
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 0,
+          "shield": 28,
+          "label": "중갑 방어 자세 (보호막 28)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 46,
+          "label": "심층 파쇄 강타! (46)"
+        },
+        {
+          "type": "attack",
+          "dmg": 19,
+          "label": "철퇴 휘두르기 (19)"
+        }
+      ]
+    },
+    {
+      "id": "mirror_warden",
+      "name": "거울 결계 파수꾼",
+      "tier": "수문장",
+      "maxHp": 168,
+      "def": 10,
+      "gold": 130,
+      "shards": 55,
+      "exp": 90,
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 18,
+          "label": "결정 창 투척 (18)"
+        },
+        {
+          "type": "reflect_stance",
+          "dmg": 13,
+          "shield": 24,
+          "reflect": true,
+          "label": "거울 반사 결계(보호막 24) + 마력 파동 (13)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 41,
+          "label": "굴절 마력포! (41)"
+        }
+      ]
+    }
+  ]
+}

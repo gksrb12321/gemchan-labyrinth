@@ -1,0 +1,293 @@
+/**
+ * Focused 11-Zone Dungeon Screen (B1F~B10F + EX Eternal Corridor), node-link edition:
+ * - Cross-shaped stone rooms with coloured orbs, joined by straight passages
+ * - Tap a linked room to move one room, or an entered room to fast-travel (D-pad also works)
+ * - Rooms keep `data-action="tap-tile"` + data-x/data-y, so the click handling is unchanged
+ */
+
+import {
+  canEnterRoom,
+  ensureNodeFloor,
+  findPathAStar,
+  getFloorExplorationStats,
+  getLinkState,
+  getRoomOrb,
+  getTileChar,
+  isRoomEntered,
+  isZoneTile,
+} from '../engine/dungeon.js';
+
+const FLOOR_TABS = [
+  { id: 'B1F', short: 'B1F', sub: '외곽 회랑', theme: 'ruins', flag: 'b1fCleared' },
+  { id: 'B2F', short: 'B2F', sub: '연금 온실', theme: 'greenhouse', flag: 'b2fCleared' },
+  { id: 'B3F', short: 'B3F', sub: '마력 기관', theme: 'reactor', flag: 'b3fCleared' },
+  { id: 'B4F', short: 'B4F', sub: '영창 서고', theme: 'cryo', flag: 'b4fCleared' },
+  { id: 'B5F', short: 'B5F', sub: '중력 관측', theme: 'gravity', flag: 'b5fCleared' },
+  { id: 'B6F', short: 'B6F', sub: '기억 수조', theme: 'reservoir', flag: 'b6fCleared' },
+  { id: 'B7F', short: 'B7F', sub: '소각 폐기', theme: 'furnace', flag: 'b7fCleared' },
+  { id: 'B8F', short: 'B8F', sub: '무음 회랑', theme: 'silence', flag: 'b8fCleared' },
+  { id: 'B9F', short: 'B9F', sub: '황금 심판', theme: 'tribunal', flag: 'b9fCleared' },
+  { id: 'B10F', short: 'B10F', sub: '디버그코어', theme: 'core', flag: 'b10fCleared' },
+  { id: 'EX', short: 'EX', sub: '영원 균열', theme: 'eternal', flag: null },
+];
+
+export function renderDungeonView(container, state, data, { isWalking = false } = {}) {
+  const floorId = state.currentFloor || 'B1F';
+  const floorMeta = data.floors[floorId];
+  const fState = ensureNodeFloor(state, floorId);
+  const layout = fState.layout;
+  const theme = floorMeta.theme || 'ruins';
+  const expStats = getFloorExplorationStats(state, floorId);
+  const exDepth = state.exDepth || 1;
+
+  const eliteIcons = {
+    B1F: '👹',
+    B2F: '🧬',
+    B3F: '🤖',
+    B4F: '🧊',
+    B5F: '👁️',
+    B6F: '👯',
+    B7F: '🛡️',
+    B8F: '✂️',
+    B9F: '🤖',
+    B10F: '👾',
+    EX: '🌌',
+  };
+  const bossIcons = {
+    B1F: '👑',
+    B2F: '🌺',
+    B3F: '⚙️',
+    B4F: '❄️',
+    B5F: '🪐',
+    B6F: '🌊',
+    B7F: '🌋',
+    B8F: '⚖️',
+    B9F: '⚖️',
+    B10F: '🧬',
+    EX: '🏛️',
+  };
+
+  const iconMap = {
+    W: '🌀',
+    N: '⚡',
+    L: '🕹️',
+    C: '🧱',
+    D: '🎰',
+    A: '🤕',
+    T: '💠',
+    H: '💧',
+    E: eliteIcons[floorId] || '👹',
+    P: '💜',
+    B: bossIcons[floorId] || '👑',
+    '?': '❓',
+    m: '👺',
+    s: '🟢',
+    v: '🌿',
+    h: '🧪',
+    l: '🦑',
+    d: '💣',
+    f: '💀',
+    g: '👁️',
+    r: '🐺',
+    w: '👻',
+    i: '🪞',
+    p: '🔥',
+    k: '🔔',
+    q: '✂️',
+    n: '⚖️',
+    b: '👾',
+    x: '🌌',
+  };
+
+  const { x: px, y: py } = fState.playerPos;
+  const orbNames = {
+    normal: '일반 방',
+    danger: '위험한 방',
+    reward: '보물 방',
+    event: '이벤트 방',
+    safe: '안전한 방',
+    cleared: '정리된 방',
+  };
+
+  // Rooms sit on odd grid tracks, links on the even tracks between them
+  let gridHtml = '';
+  for (const link of layout.links) {
+    const [ax, ay] = link.a.split(',').map(Number);
+    const [bx, by] = link.b.split(',').map(Number);
+    const isLocked = getLinkState(state, layout, ax, ay, bx, by) === 'locked';
+    const isLit = isRoomEntered(state, layout, ax, ay) || isRoomEntered(state, layout, bx, by);
+    const cls = `${ay === by ? 'link-h' : 'link-v'}${isLocked ? ' is-locked' : ''}${isLit ? ' is-lit' : ''}`;
+    gridHtml += `<div class="map-link ${cls}" style="grid-column:${ax + bx + 1};grid-row:${ay + by + 1};" aria-hidden="true">${isLocked ? '🚧' : ''}</div>`;
+  }
+
+  const nearEntered = (x, y) =>
+    [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ].some(
+      ([dx, dy]) =>
+        getLinkState(state, layout, x, y, x + dx, y + dy) === 'open' &&
+        isRoomEntered(state, layout, x + dx, y + dy)
+    );
+
+  for (let y = 0; y < layout.height; y += 1) {
+    for (let x = 0; x < layout.width; x += 1) {
+      const ch = getTileChar(state, layout, x, y);
+      if (ch === '#') continue;
+      const isPlayer = px === x && py === y;
+      const orb = getRoomOrb(state, layout, x, y);
+      const isFar = !isRoomEntered(state, layout, x, y) && !nearEntered(x, y);
+      const canGo = !isPlayer && findPathAStar(state, layout, px, py, x, y) !== null;
+      const cls = [
+        'map-node',
+        `orb-${orb}`,
+        isZoneTile(fState, x, y) ? 'is-zone' : '',
+        isFar ? 'is-far' : '',
+        isPlayer ? 'is-player' : '',
+        canGo ? 'can-go' : '',
+        !isPlayer && canEnterRoom(state, layout, px, py, x, y) ? 'is-next' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const icon = isPlayer ? '🧙‍♀️' : isFar ? '' : iconMap[ch] || '';
+      const label = `${isPlayer ? '현재 위치, ' : ''}${orbNames[orb]} (${x},${y})${canGo ? ', 이동 가능' : ''}`;
+      gridHtml += `<button type="button" class="${cls}" style="grid-column:${x * 2 + 1};grid-row:${y * 2 + 1};" data-action="tap-tile" data-x="${x}" data-y="${y}" aria-label="${label}"><span class="node-orb">${icon}</span></button>`;
+    }
+  }
+
+  const dpadBtn = (id, dx, dy, icon, label) => {
+    const canGo = canEnterRoom(state, layout, px, py, px + dx, py + dy);
+    return `<button type="button" class="btn btn-sm dpad-btn" id="btn-step-${id}" data-action="step-dir" data-dx="${dx}" data-dy="${dy}" aria-label="${label}" ${canGo ? '' : 'disabled'}>${icon}</button>`;
+  };
+
+  const gimmickIcons = {
+    B2F: '☠️',
+    B3F: '⚡',
+    B4F: '❄️',
+    B5F: '🪐',
+    B6F: '🌊',
+    B7F: '🔥',
+    B8F: '🔕',
+    B9F: '⚖️',
+    B10F: '🧬',
+    EX: '🌌',
+  };
+
+  const gimmickHtml = floorMeta.fieldGimmick
+    ? `<div class="gimmick-banner theme-${theme}">
+        ${gimmickIcons[floorId] || '✦'}
+        <strong>${floorMeta.fieldGimmick.name}</strong>${floorId === 'EX' ? ` (현재 심도 ${exDepth})` : ''}: ${floorMeta.fieldGimmick.desc}
+      </div>`
+    : '';
+
+  const floorSpecificLegend = {
+    B1F: '<span>👺고블린</span><span>🟢거울슬라임</span><span>👹파수병(정예)</span><span>👑파수꾼(보스)</span>',
+    B2F: '<span>🟩독안개 방</span><span>🌿포자덩굴</span><span>🧪호문쿨루스</span><span>🧬키메라(정예)</span><span>🌺베노마(보스)</span>',
+    B3F: '<span>🟧과전류 방</span><span>🦑마력거머리</span><span>💣톱니드론</span><span>🤖감독관(정예)</span><span>⚙️프로토03(보스)</span>',
+    B4F: '<span>🟦혹한 방</span><span>💀서리해골</span><span>🧊얼음골렘(정예)</span><span>❄️글라시아(보스)</span>',
+    B5F: '<span>🟪중력궤도 방</span><span>👁️중력눈알</span><span>🐺차원사냥개</span><span>🪐그라비온(보스)</span>',
+    B6F: '<span>🟦기억수로 방</span><span>👻저주망령</span><span>🪞수면거울</span><span>👯도플갱어(정예)</span><span>🌊미라주(보스)</span>',
+    B7F: '<span>🟥용광로 방</span><span>🔥방화마</span><span>🛡️용광로수호병(정예)</span><span>🌋인페르노(보스)</span>',
+    B8F: '<span>⬜무음결계 방</span><span>🔔침묵종지기</span><span>✂️술식절단자</span><span>⚖️대심문관(보스)</span>',
+    B9F: '<span>🟨황금공리 방</span><span>⚖️천칭기사</span><span>🤖황금자동인형(정예)</span><span>⚖️액시엄(보스)</span>',
+    B10F: '<span>🟪코어 방</span><span>👾결함의사도</span><span>🧬오메가버그(최종보스)</span>',
+    EX: '<span>🌌영원균열</span><span>🌌균열추적자(정예)</span><span>🏛️파수기둥(심도보스)</span>',
+  }[floorId];
+
+  const legendHtml = state.showLegend
+    ? `<div class="legend-panel">
+        <span class="legend-orb orb-normal">일반·전투</span><span class="legend-orb orb-danger">정예·보스</span><span class="legend-orb orb-reward">보물</span><span class="legend-orb orb-event">이벤트·레버</span><span class="legend-orb orb-safe">회복·안전</span><span class="legend-orb orb-cleared">정리 완료</span>
+        <span>🧙‍♀️젬쨩</span><span>🌀입구</span><span>❓이벤트</span><span>🕹️레버</span><span>🚧잠긴 숏컷</span><span>💧샘</span><span>💜상자</span>
+        ${floorSpecificLegend || ''}
+      </div>`
+    : '';
+
+  const switcherHtml = FLOOR_TABS.map((ft) => {
+    const fExp = getFloorExplorationStats(state, ft.id);
+    const cleared = ft.flag ? Boolean(state[ft.flag]) : Boolean(state.exMaxDepth > 1);
+    const subText = ft.id === 'EX' ? `심도 ${exDepth} · ${fExp.pct}%` : `${ft.sub} · ${fExp.pct}%`;
+    return `
+      <button type="button" class="floor-pill theme-${ft.theme} ${floorId === ft.id ? 'active' : ''}" id="btn-floor-${ft.id.toLowerCase()}" data-action="switch-floor" data-floor="${ft.id}">
+        <div class="floor-pill-top"><span>${ft.short}</span>${cleared ? '<span style="color:var(--gold)">★</span>' : ''}</div>
+        <div class="floor-pill-sub">${subText}</div>
+      </button>
+    `;
+  }).join('');
+
+  const feedEntries = (state.stepFeed || []).slice(0, 4);
+  const stepFeedHtml =
+    feedEntries.length === 0
+      ? `<div class="step-feed-item muted">👣 빛나는 테두리의 방을 누르거나 방향 버튼으로 이동해 봐! 새 방에 들어갈 때마다 사건이 기록돼♡</div>`
+      : feedEntries
+          .map(
+            (ev, idx) => `
+          <div class="step-feed-item kind-${ev.kind || 'ambient'} ${idx === 0 ? 'latest' : ''}">
+            <span class="step-feed-ico">${ev.icon || '👣'}</span>
+            <span class="step-feed-txt">${ev.text}</span>
+            <span class="step-feed-coord mono">${ev.floorId} (${ev.x},${ev.y})</span>
+          </div>
+        `
+          )
+          .join('');
+
+  const exAdvanceBtn =
+    floorId === 'EX'
+      ? `<button type="button" class="btn btn-sm btn-primary" id="btn-next-ex-depth" data-action="next-ex-depth">🌌 EX 심도 ${exDepth} 재입장</button>`
+      : '';
+
+  const endingBtn = state.endingCleared
+    ? `<button type="button" class="btn btn-sm btn-gold" id="btn-open-ending" data-action="open-ending">🏆 엔딩 기록</button>`
+    : '';
+
+  container.innerHTML = `
+    <div class="floor-switcher" role="tablist" aria-label="던전 층 선택 (B1F~B10F + EX)">
+      ${switcherHtml}
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <span>${floorId}: ${floorMeta.name}</span>
+        <div class="row-gap">
+          <span class="badge b-overclock mono" id="ui-floor-exp">탐사 ${expStats.pct}%</span>
+          <span class="badge mono">${layout.layoutLabel}</span>
+        </div>
+      </div>
+      ${gimmickHtml}
+      <div class="map-wrap">
+        <div class="map-grid theme-${theme}" id="dungeon-map-grid" style="--links: ${layout.width - 1};">
+          ${gridHtml}
+        </div>
+      </div>
+
+      <div class="dpad-bar" aria-label="방 이동 조작">
+        <span class="muted" style="font-size: 11px;">${isWalking ? '👣 방 이동 중...' : '👣 옆방 이동 / 지나온 방은 빠른 이동'}</span>
+        <div class="dpad-btns">
+          ${dpadBtn('left', -1, 0, '⬅️', '왼쪽 방')}
+          ${dpadBtn('up', 0, -1, '⬆️', '위쪽 방')}
+          ${dpadBtn('down', 0, 1, '⬇️', '아래쪽 방')}
+          ${dpadBtn('right', 1, 0, '➡️', '오른쪽 방')}
+        </div>
+      </div>
+
+      <div class="step-feed" id="step-feed" aria-label="탐사 현장 피드">
+        <div class="step-feed-head">
+          <span>📜 탐사 현장 피드</span>
+          <span class="muted mono">위치 (${fState.playerPos.x},${fState.playerPos.y})</span>
+        </div>
+        ${stepFeedHtml}
+      </div>
+
+      <div class="row-gap" style="margin-top: 9px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-primary" style="flex: 1;" data-action="open-view" data-view="town">🏛️ 도시</button>
+        <button type="button" class="btn btn-gold" data-action="open-facility" data-facility="codex">📖 도감</button>
+        <button type="button" class="btn" data-action="regen-floor" title="새로운 구조의 맵으로 재탐색">🔄 구조</button>
+        <button type="button" class="btn" data-action="toggle-legend">${state.showLegend ? '닫기' : '❓ 범례'}</button>
+        ${exAdvanceBtn}
+        ${endingBtn}
+      </div>
+      ${legendHtml}
+    </section>
+  `;
+}

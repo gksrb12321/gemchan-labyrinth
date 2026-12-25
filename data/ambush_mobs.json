@@ -1,0 +1,149 @@
+{
+  "ambushMonsters": [
+    {
+      "id": "mimic_greed",
+      "name": "탐욕의 미믹",
+      "tier": "특수 난입",
+      "maxHp": 105,
+      "def": 8,
+      "gold": 95,
+      "shards": 32,
+      "exp": 55,
+      "passive": "mimic_ambush",
+      "passiveDesc": "기습 물기 선제 패턴 · 처치 시 고급 각인 + 미감정 유물 100%",
+      "pattern": [
+        {
+          "type": "heavy",
+          "dmg": 30,
+          "label": "기습 턱 물기! (30)"
+        },
+        {
+          "type": "guard",
+          "dmg": 0,
+          "shield": 22,
+          "label": "보물상자 뚜껑 닫기 (보호막 22)"
+        },
+        {
+          "type": "attack",
+          "dmg": 19,
+          "label": "탐욕의 혀 후려치기 (19)"
+        }
+      ]
+    },
+    {
+      "id": "gremlin_thief",
+      "name": "술식 도둑 그렘린",
+      "tier": "특수 난입",
+      "maxHp": 84,
+      "def": 5,
+      "gold": 45,
+      "shards": 20,
+      "exp": 45,
+      "passive": "gremlin_loot_flee",
+      "passiveDesc": "피격마다 골드+8 · 파편+3 드랍! 3턴 종료 시 도주 (처치 시 촉매 확률)",
+      "escapeTurn": 3,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 11,
+          "label": "주머니 뒤지기 (11)"
+        },
+        {
+          "type": "charge",
+          "dmg": 0,
+          "label": "도주 경로 확보 중! (다음 턴 도주!)"
+        },
+        {
+          "type": "escape",
+          "dmg": 0,
+          "label": "연막탄 투척 후 도주!"
+        }
+      ]
+    },
+    {
+      "id": "curse_mass",
+      "name": "폭주한 저주 덩어리",
+      "tier": "특수 난입",
+      "maxHp": 129,
+      "def": 9,
+      "gold": 65,
+      "shards": 35,
+      "exp": 70,
+      "passive": "curse_overcome_reward",
+      "passiveDesc": "활성 저주 2개+ 시 난입 · 처치 시 장착 중인 활성 저주 1개 즉시 실전 극복!",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 19,
+          "poison": 1,
+          "label": "저주 점액 휩쓸기 (19 + 독 1)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 37,
+          "label": "원념 폭발! (37)"
+        }
+      ]
+    },
+    {
+      "id": "gold_slime",
+      "name": "황금 마력 슬라임",
+      "tier": "특수 난입",
+      "maxHp": 4,
+      "def": 0,
+      "gold": 240,
+      "shards": 65,
+      "exp": 80,
+      "passive": "gold_slime_fixed1",
+      "passiveDesc": "모든 피해 1 고정 (HP 4)! 3턴 내 4타(기본 AP 2 또는 다단·추가타)로 처치 시 거액 골드 + 유물 보따리!",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 7,
+          "label": "반짝이는 몸통 박치기 (7)"
+        },
+        {
+          "type": "charge",
+          "dmg": 0,
+          "label": "황금 액체화! (다음 턴 도주!)"
+        },
+        {
+          "type": "escape",
+          "dmg": 0,
+          "label": "틈새로 쏙 도망쳤다!"
+        }
+      ]
+    },
+    {
+      "id": "gemchan_doppel",
+      "name": "거울 속 젬쨩 (도플갱어)",
+      "tier": "특수 난입",
+      "maxHp": 562,
+      "def": 16,
+      "gold": 280,
+      "shards": 110,
+      "exp": 190,
+      "passive": "doppel_mirror_gem",
+      "passiveDesc": "6층 이하 희귀 난입! 내 출력과 연산을 모방하는 쌍둥이 환영! 처치 시 심연의 촉매 +1!",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 30,
+          "label": "\"푸흡~ 네 마력탄보다 내 게 더 아프지?\" (30)"
+        },
+        {
+          "type": "reflect_stance",
+          "dmg": 18,
+          "shield": 45,
+          "reflect": true,
+          "label": "\"위상 결계 정도는 나도 쓰거든♡\" (보호막 45+반사+18)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 55,
+          "label": "\"오버클럭 아케인 버스트!! 짭퉁은 비켜!\" (55!)"
+        }
+      ]
+    }
+  ]
+}

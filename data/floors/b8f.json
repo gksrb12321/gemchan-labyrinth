@@ -1,0 +1,98 @@
+{
+  "floorId": "B8F",
+  "name": "무음의 결계 회랑",
+  "subtitle": "2턴마다 주문 봉인 파동 (순수 마법 반감 / 물리·추가타 100%) · 대심문관 결전",
+  "theme": "silence",
+  "width": 15,
+  "height": 13,
+  "fieldGimmick": {
+    "id": "silence_pulse",
+    "name": "무음 주문 봉인 파동",
+    "desc": "짝수 턴마다 순수 마법 피해 -50% 감쇄! 물리 스킬·추가타·[물리 변환 술식]은 100% 관통!"
+  },
+  "monsters": [
+    {
+      "id": "bell_silencer",
+      "name": "침묵의 종지기",
+      "tier": "일반",
+      "maxHp": 435,
+      "def": 20,
+      "gold": 124,
+      "shards": 50,
+      "exp": 120,
+      "passive": "silence_bell_pulse",
+      "passiveDesc": "2턴마다 1턴간 순수 마법 침묵! 물리 스킬이나 [물리 변환 술식]으로 돌파!",
+      "relicDropChance": 0.55,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 34,
+          "label": "무음의 종소리 타격 (34)"
+        },
+        {
+          "type": "silence_cast",
+          "dmg": 25,
+          "silencePlayer": true,
+          "label": "침묵의 대종 울림! (25 + 다음 턴 순수 마법 침묵!)"
+        }
+      ]
+    },
+    {
+      "id": "formula_cutter",
+      "name": "술식 절단자",
+      "tier": "일반",
+      "maxHp": 420,
+      "def": 20,
+      "gold": 128,
+      "shards": 52,
+      "exp": 125,
+      "passive": "calc_gauge_sever",
+      "passiveDesc": "예고 절단 시 플레이어 연산 게이지 50 이상이면 0으로 초기화 + 수치만큼 추가 피해!",
+      "relicDropChance": 0.55,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 32,
+          "label": "단절의 가위질 (32)"
+        },
+        {
+          "type": "sever_calc",
+          "dmg": 29,
+          "label": "술식 절단!! (29 + 연산 50↑ 시 초기화 & 수치 피해!)"
+        }
+      ]
+    },
+    {
+      "id": "boss_inquisitor",
+      "name": "무음의 대심문관",
+      "tier": "수문장",
+      "maxHp": 1880,
+      "def": 24,
+      "gold": 650,
+      "shards": 250,
+      "exp": 420,
+      "passive": "inquisitor_anti_magic",
+      "passiveDesc": "순수 마법 피해 상시 -40% 감쇄 + 한 턴 마법 2연속 시전 시 즉시 침묵 반격(30)!",
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 40,
+          "label": "심문관의 규율봉 (40)"
+        },
+        {
+          "type": "guard",
+          "dmg": 27,
+          "shield": 65,
+          "silencePlayer": true,
+          "label": "무음 심판 결계 (보호막 65 + 27 + 마법 침묵!)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 67,
+          "label": "이단 술식 처형 선고!! (67!)"
+        }
+      ]
+    }
+  ]
+}

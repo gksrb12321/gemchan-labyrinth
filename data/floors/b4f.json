@@ -1,0 +1,110 @@
+{
+  "floorId": "B4F",
+  "name": "얼어붙은 영창 보존고",
+  "subtitle": "턴 종료 잔여 AP 0 시 냉기 +1 (3중첩 동결 AP -1) · 스킬 슬롯 동결 봉인",
+  "theme": "cryo",
+  "width": 15,
+  "height": 13,
+  "fieldGimmick": {
+    "id": "cryo_ap_chill",
+    "name": "영구동토 영창 냉각",
+    "freezeThreshold": 3,
+    "desc": "연속 2턴 잔여 AP 0 종료 시 냉기 +1중첩 (3중첩 시 동결: 다음 턴 AP -1! AP 1 이상 남기면 연속 초기화 및 냉기 해동)"
+  },
+  "monsters": [
+    {
+      "id": "frost_skeleton",
+      "name": "서리 영창 해골",
+      "tier": "일반",
+      "maxHp": 255,
+      "def": 14,
+      "gold": 62,
+      "shards": 26,
+      "exp": 56,
+      "passive": "frost_gaze_interrupt",
+      "passiveDesc": "예고 중인 [동결의 시선]은 치명타나 보호막 파쇄로 차단 가능!",
+      "relicDropChance": 0.45,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 22,
+          "chill": 1,
+          "label": "서리 뼈 창 (22 + 냉기 1)"
+        },
+        {
+          "type": "frost_gaze",
+          "dmg": 18,
+          "apPenaltyNextTurn": 1,
+          "label": "동결의 시선! (18 + 다음 턴 AP -1 — 치명타로 차단!)"
+        }
+      ]
+    },
+    {
+      "id": "ice_golem",
+      "name": "얼음 결정 골렘",
+      "tier": "정예",
+      "maxHp": 640,
+      "def": 20,
+      "gold": 165,
+      "shards": 66,
+      "exp": 130,
+      "passive": "ice_shell_3hits",
+      "passiveDesc": "첫 2타 직접 피해 1 고정 [빙결 갑각]! 기본 AP 2 또는 다단 타격으로 빠르게 파쇄!",
+      "shellHits": 2,
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 0,
+          "shield": 30,
+          "label": "빙하 결정 응고 (보호막 30)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 49,
+          "chill": 1,
+          "label": "영구동토 분쇄 강타! (49 + 냉기 1)"
+        },
+        {
+          "type": "attack",
+          "dmg": 26,
+          "label": "얼음 주먹 내리치기 (26)"
+        }
+      ]
+    },
+    {
+      "id": "boss_glacia",
+      "name": "영구동토의 사서 '글라시아'",
+      "tier": "수문장",
+      "maxHp": 1080,
+      "def": 20,
+      "gold": 320,
+      "shards": 130,
+      "exp": 210,
+      "passive": "glacia_slot_freeze",
+      "passiveDesc": "2턴마다 플레이어 전투 스킬 슬롯 1개 동결 봉인! 잔여 AP·화상·다단 덱으로 돌파!",
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 25,
+          "chill": 1,
+          "label": "서리 책장 투척 (25 + 냉기 1)"
+        },
+        {
+          "type": "freeze_slot",
+          "dmg": 20,
+          "shield": 34,
+          "freezeSlot": true,
+          "label": "금서 동결 봉인! (보호막 34 + 20 + 스킬 슬롯 1칸 동결!)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 52,
+          "chill": 2,
+          "label": "절대영도 아카이브! (52 + 냉기 2)"
+        }
+      ]
+    }
+  ]
+}

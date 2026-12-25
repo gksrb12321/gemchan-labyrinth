@@ -1,0 +1,68 @@
+{
+  "shopItems": [
+    {
+      "id": "shop_potion",
+      "kind": "potion",
+      "name": "회복 포션",
+      "cost": 25,
+      "currency": "gold",
+      "desc": "HP +35 회복 (가방 또는 전투 중 사용)"
+    },
+    {
+      "id": "shop_antidote",
+      "kind": "antidote",
+      "name": "연금 해독제",
+      "cost": 25,
+      "currency": "gold",
+      "desc": "전투 중 본인 독 전체 해제 + HP +12"
+    },
+    {
+      "id": "shop_mana_capsule",
+      "kind": "mana_capsule",
+      "name": "마력 응축 캡슐",
+      "cost": 30,
+      "currency": "gold",
+      "desc": "즉시 MP +25 회복 & 다음 전투 시작 연산 게이지 +30 충전"
+    },
+    {
+      "id": "shop_ward_charm",
+      "kind": "ward_charm",
+      "name": "위상 보호 부적",
+      "cost": 35,
+      "currency": "gold",
+      "desc": "다음 전투 시작 시 보호막 +28 자동 전개 (중첩 최대 60)"
+    },
+    {
+      "id": "shop_mana_potion",
+      "kind": "mana_potion",
+      "name": "초급 마력 회복 포션",
+      "cost": 25,
+      "currency": "gold",
+      "desc": "즉시 MP +20 (AP 1)"
+    },
+    {
+      "id": "shop_ether_ampoule",
+      "kind": "ether_ampoule",
+      "name": "고농축 에테르 앰플",
+      "cost": 60,
+      "currency": "gold",
+      "desc": "즉시 MP +38 (AP 1)"
+    },
+    {
+      "id": "shop_unstable_mana_drink",
+      "kind": "unstable_mana_drink",
+      "name": "불안정 마력 드링크",
+      "cost": 35,
+      "currency": "gold",
+      "desc": "즉시 MP +30, 연산 게이지 +20, 대신 HP -6 (self_curse) (AP 0)"
+    },
+    {
+      "id": "shop_chant_elixir",
+      "kind": "chant_elixir",
+      "name": "영창 가속 엘릭서",
+      "cost": 55,
+      "currency": "gold",
+      "desc": "3턴간 매 턴 시작 시 MP 자연 회복 +6 추가 (AP 1)"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "events": [
+    { "id": "evt_spark_notice", "category": "trap", "floors": ["B1F"], "title": "⚡ 스파크 튀는 고대 안내판" },
+    { "id": "evt_cracked_capsule", "category": "engraving", "floors": ["B1F", "B2F", "B3F"], "title": "🧱 금 간 벽 & 불안정 술식 캡슐" },
+    { "id": "evt_dispenser", "category": "risk", "floors": ["B1F", "B2F", "B3F", "B4F"], "title": "🎰 폐기된 자동 배급기" },
+    { "id": "evt_senior_adventurer", "category": "npc", "floors": ["B1F"], "title": "🤕 뻗어 있는 길드 선배 모험가" },
+    { "id": "evt_rune_plate", "category": "trap", "floors": ["B1F", "B2F", "B3F", "B5F"], "title": "💠 발광 룬 압력판 복도" },
+    { "id": "evt_blood_altar", "category": "risk", "floors": ["B1F", "B2F", "B3F", "B6F"], "title": "🩸 피를 먹는 저주 제단" },
+    { "id": "evt_mana_converter", "category": "risk", "floors": ["B1F", "B2F", "B3F", "B5F"], "title": "⚙️ 고장 난 마력 변환로" },
+    { "id": "evt_twin_chests", "category": "risk", "floors": ["B1F", "B2F", "B4F", "B6F", "B8F"], "title": "🎁 쌍둥이 봉인 상자" },
+    { "id": "evt_reagent_shelf", "category": "risk", "floors": ["B2F", "B7F"], "title": "🧪 연금술사의 시약 선반" },
+    { "id": "evt_purify_pool", "category": "engraving", "floors": ["B1F", "B2F", "B4F", "B6F", "B8F"], "title": "✨ 정화의 성수 웅덩이" },
+    { "id": "evt_relic_case", "category": "engraving", "floors": ["B1F", "B2F", "B3F", "B4F", "B5F", "B7F"], "title": "🏺 금 간 유물 진열장" },
+    { "id": "evt_whisper_statue", "category": "trap", "floors": ["B1F", "B2F", "B4F", "B8F"], "title": "🗿 속삭이는 문지기 석상" },
+    { "id": "evt_goblin_merchant", "category": "npc", "floors": ["B1F", "B2F", "B3F", "B5F", "B7F"], "title": "🧳 암시장 고블린 상인" },
+    { "id": "evt_warm_spring", "category": "gemchan", "floors": ["B1F", "B2F", "B4F", "B6F"], "title": "♨️ 따뜻한 마력 온천" },
+    { "id": "evt_plagiarized_paper", "category": "gemchan", "floors": ["B1F", "B2F", "B3F", "B4F", "B6F", "B8F"], "title": "📜 고대 마도사의 표절 논문 조각" },
+    { "id": "evt_collapsing_vault", "category": "risk", "floors": ["B3F", "B5F", "B7F"], "title": "🏚️ 무너지는 보물 창고" },
+    { "id": "evt_ancient_smith", "category": "engraving", "floors": ["B3F", "B5F", "B7F", "B8F"], "title": "⚒️ 고대 대장장이 혼령" },
+    { "id": "evt_mutation_forge", "category": "engraving", "floors": ["B4F", "B6F", "B7F", "B8F"], "title": "🔥 변이 마력 용해로" },
+    { "id": "evt_inverted_clock", "category": "trap", "floors": ["B4F", "B5F", "B8F"], "title": "🕰️ 거꾸로 매달린 시계탑" },
+    { "id": "evt_lost_junior", "category": "npc", "floors": ["B2F", "B4F", "B6F"], "title": "🎓 길 잃은 아카데미 후배" },
+    { "id": "evt_cursed_knight", "category": "npc", "floors": ["B5F", "B6F", "B8F"], "title": "⚔️ 저주에 잠식된 고대 기사" },
+    { "id": "evt_ghost_researcher", "category": "npc", "floors": ["B3F", "B5F", "B7F", "B8F"], "title": "👻 유령 연구원의 2턴 디버깅 의뢰" },
+    { "id": "evt_mage_mirror", "category": "gemchan", "floors": ["B6F", "B7F", "B8F"], "title": "🪞 고대 마도사의 거울 (환영전)" },
+    { "id": "evt_space_rift", "category": "gemchan", "floors": ["B3F", "B5F", "B7F"], "title": "🌀 폭주 공간 균열" },
+    { "id": "evt_golden_puddle", "category": "risk", "floors": ["B2F", "B4F", "B6F", "B8F"], "title": "✨ 반짝이는 황금 마력 웅덩이" }
+  ]
+}

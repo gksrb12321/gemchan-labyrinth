@@ -1,0 +1,107 @@
+{
+  "floorId": "B7F",
+  "name": "소각된 실패작 폐기장",
+  "subtitle": "회복·포션 효율 -40% + 매 턴 화상 누적 · 8턴 타임어택 극딜 레이스",
+  "theme": "furnace",
+  "width": 15,
+  "height": 13,
+  "fieldGimmick": {
+    "id": "incinerator_heat",
+    "name": "폐기장 소각 열기",
+    "desc": "전투 중 회복·포션 효율 -40% + 매 턴 종료 시 본인 화상 +1중첩 (dot, 연산 집중 미파괴)"
+  },
+  "monsters": [
+    {
+      "id": "ash_pyro",
+      "name": "재의 방화마",
+      "tier": "일반",
+      "maxHp": 390,
+      "def": 18,
+      "gold": 108,
+      "shards": 44,
+      "exp": 105,
+      "passive": "burn_siphon_heal",
+      "passiveDesc": "화상 부여 + 턴 종료 시 플레이어 화상×8만큼 자가 회복!",
+      "relicDropChance": 0.5,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 31,
+          "burn": 2,
+          "label": "잿빛 화염구 (31 + 화상 2)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 49,
+          "burn": 1,
+          "label": "소각 화염 분사! (49 + 화상 1)"
+        }
+      ]
+    },
+    {
+      "id": "furnace_guard",
+      "name": "용광로 수호병",
+      "tier": "정예",
+      "maxHp": 819,
+      "def": 45,
+      "gold": 240,
+      "shards": 95,
+      "exp": 185,
+      "passive": "armor_shatter_on_crit",
+      "passiveDesc": "초고방어(DEF 45)! 치명타 피격 시 장갑 파괴 (2턴간 받는 피해 2배!)",
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 0,
+          "shield": 55,
+          "label": "용광로 철갑 봉쇄 (보호막 55)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 58,
+          "burn": 2,
+          "label": "적열 철퇴 강타! (58 + 화상 2)"
+        },
+        {
+          "type": "attack",
+          "dmg": 33,
+          "label": "화염 휩쓸기 (33)"
+        }
+      ]
+    },
+    {
+      "id": "boss_inferno",
+      "name": "폐기장 소각로 '인페르노 코어'",
+      "tier": "수문장",
+      "maxHp": 1720,
+      "def": 26,
+      "gold": 540,
+      "shards": 210,
+      "exp": 350,
+      "passive": "inferno_8turn_race",
+      "passiveDesc": "11턴 타임어택! 2턴마다 적 DEF -6 & 공격력 +15%(최대 4중첩)! 11턴 도달 시 소각 과열 120 폭격!",
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 32,
+          "burn": 2,
+          "label": "노심 화염 방출 (32 + 화상 2)"
+        },
+        {
+          "type": "inferno_overheat",
+          "dmg": 47,
+          "burn": 2,
+          "label": "노심 과열 가속! (47 + 적 DEF↓ / 공격↑)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 61,
+          "burn": 2,
+          "label": "용광로 전면 소각!! (61 + 화상 2)"
+        }
+      ]
+    }
+  ]
+}

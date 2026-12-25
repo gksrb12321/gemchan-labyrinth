@@ -1,0 +1,98 @@
+{
+  "floorId": "B6F",
+  "name": "침수된 기억 저수조",
+  "subtitle": "활성 저주 공명 필드 · HP 50% 분신 마녀 '미라주' & 거울 속 젬쨩 난입",
+  "theme": "reservoir",
+  "width": 15,
+  "height": 13,
+  "fieldGimmick": {
+    "id": "curse_resonance",
+    "name": "침수 저주 공명",
+    "desc": "활성 저주 1개당 피아 피해 +10%, 매 턴 시작 플레이어 연산 +5 (저주 빌드 하이리스크 극대화!)"
+  },
+  "monsters": [
+    {
+      "id": "curse_wraith",
+      "name": "저주 먹는 망령",
+      "tier": "일반",
+      "maxHp": 352,
+      "def": 16,
+      "gold": 92,
+      "shards": 38,
+      "exp": 88,
+      "passive": "curse_scaling_atk",
+      "passiveDesc": "플레이어 활성 저주 1개당 공격력 +20% 증가!",
+      "relicDropChance": 0.5,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 27,
+          "label": "원념 손톱 (27 + 활성저주×20%)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 45,
+          "label": "저주 포식 폭발! (45 + 활성저주×20%)"
+        }
+      ]
+    },
+    {
+      "id": "mirror_wisp",
+      "name": "환영 수면 거울",
+      "tier": "일반",
+      "maxHp": 330,
+      "def": 16,
+      "gold": 95,
+      "shards": 40,
+      "exp": 92,
+      "passive": "copy_last_skill",
+      "passiveDesc": "직전 턴 플레이어가 마지막으로 쓴 스킬의 위력에 비례해 복사 반격!",
+      "relicDropChance": 0.5,
+      "pattern": [
+        {
+          "type": "copy_counter",
+          "dmg": 22,
+          "label": "수면 반사 복사! (기본 22 + 직전 스킬 AP×10)"
+        },
+        {
+          "type": "reflect_stance",
+          "dmg": 20,
+          "shield": 30,
+          "reflect": true,
+          "label": "거울 수면 결계(보호막 30+반사) + 20"
+        }
+      ]
+    },
+    {
+      "id": "boss_mirage",
+      "name": "가라앉은 기억의 마녀 '미라주'",
+      "tier": "수문장",
+      "maxHp": 1456,
+      "def": 22,
+      "gold": 460,
+      "shards": 180,
+      "exp": 300,
+      "passive": "mirage_clones",
+      "passiveDesc": "HP 50% 이하 시 환영 분신 2체 소환(받는 피해 50% 감쇄)! 치명타 2회로 분신 간파·붕괴!",
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 32,
+          "label": "기억의 파편 투척 (32)"
+        },
+        {
+          "type": "guard",
+          "dmg": 23,
+          "shield": 52,
+          "label": "침수 환영 장막 (보호막 52 + 23)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 61,
+          "label": "익사하는 기억의 소용돌이!! (61!)"
+        }
+      ]
+    }
+  ]
+}

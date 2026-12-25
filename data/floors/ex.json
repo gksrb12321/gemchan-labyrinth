@@ -1,0 +1,75 @@
+{
+  "floorId": "EX",
+  "name": "EX 심층 균열: 폐기된 영원회랑",
+  "subtitle": "엔드게임 무한 심도 파밍 구역 · 심도가 깊어질수록 전설/촉매 드랍 폭증!",
+  "theme": "eternal",
+  "width": 15,
+  "height": 13,
+  "fieldGimmick": {
+    "id": "eternal_rift",
+    "name": "영원 균열 공명",
+    "desc": "심도에 비례해 적 체력·공격 상승! 전투 시작 플레이어 연산 +25, 미감정 유물·촉매 고확률 파밍!"
+  },
+  "monsters": [
+    {
+      "id": "ex_rift_stalker",
+      "name": "균열의 영원 추적자",
+      "tier": "정예",
+      "maxHp": 920,
+      "def": 26,
+      "gold": 280,
+      "shards": 115,
+      "exp": 230,
+      "passive": "even_turn_evasion",
+      "passiveDesc": "짝수 턴 회피 +50% · 처치 시 100% 미감정 고급 유물 드랍!",
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 44,
+          "label": "균열 베기 (44)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 69,
+          "pierceShield": true,
+          "label": "차원 관통 기습!! (69 보호막 관통!)"
+        }
+      ]
+    },
+    {
+      "id": "ex_eternal_warden",
+      "name": "영원회랑의 파수 기둥",
+      "tier": "수문장",
+      "maxHp": 3840,
+      "def": 32,
+      "gold": 950,
+      "shards": 360,
+      "exp": 600,
+      "passive": "eternal_scaling",
+      "passiveDesc": "심도에 비례해 강화되는 엔드게임 수호자! 격파 시 심도 +1 상승 & 심연의 촉매 +1 + 전설 유물!",
+      "relicDropChance": 1.0,
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 34,
+          "shield": 80,
+          "reflect": true,
+          "label": "영원 결정 장벽 (34 + 보호막 80 + 반사)"
+        },
+        {
+          "type": "attack",
+          "dmg": 52,
+          "burn": 2,
+          "poison": 2,
+          "label": "혼돈의 잔향 파동 (52 + 독2/화상2)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 79,
+          "label": "영원 회랑 붕괴 선고!! (79!)"
+        }
+      ]
+    }
+  ]
+}
