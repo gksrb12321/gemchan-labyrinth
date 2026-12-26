@@ -54,6 +54,7 @@ import { configureAssetManifest } from './ui/assets.js';
 import { updateGemSpeech, updateHeaderView } from './ui/renderHeader.js';
 import { showLevelUpBanner, showRewardPopup } from './ui/rewardPopup.js';
 import { getShortName } from './ui/gearSlots.js';
+import { playHitFx, readVitals } from './ui/hitFx.js';
 import { previewDismantle } from './ui/renderAppraiser.js';
 import { renderDungeonView } from './ui/renderDungeon.js';
 import { renderInventoryView } from './ui/renderInventory.js';
@@ -999,20 +1000,24 @@ async function boot() {
 
     // Combat actions
     if (action === 'use-skill' && combatCtx) {
+      const before = readVitals(combatCtx);
       useCombatSkill(combatCtx, target.dataset.skillId);
       if (combatCtx.combat.resolved) combatCtx = null;
       resetCombatUi();
       persist();
       render();
+      if (combatCtx) playHitFx(before, readVitals(combatCtx));
       checkPendingEnding();
       return;
     }
     if (action === 'end-turn' && combatCtx) {
+      const before = readVitals(combatCtx);
       endPlayerTurn(combatCtx);
       if (combatCtx.combat.resolved) combatCtx = null;
       resetCombatUi();
       persist();
       render();
+      if (combatCtx) playHitFx(before, readVitals(combatCtx));
       checkPendingEnding();
       return;
     }
