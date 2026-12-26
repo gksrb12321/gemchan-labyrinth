@@ -1,23 +1,54 @@
 /**
  * Appraiser & Dismantle facility inside Town (감정소 · 분해소).
  * Two sub-views switched by the top tabs (state.appraiserSubView): 'appraise' | 'dismantle'.
+ * One screen: the tabs and the batch buttons stay, only the item list scrolls.
  */
 
 import {
   DISMANTLE_REWARDS,
   RELIC_KINDS,
+  appraiseBatch,
+  dismantleBatch,
   getAppraisalCost,
   getRelicCandidates,
   isValidRarity,
 } from '../engine/appraiser.js';
+import { getProficiencyLevel, proficiencyPrice } from '../engine/state.js';
 import {
   formatGearTitleHtml,
   getRarityBadgeClass,
   groupItemsBySlot,
+  renderKeepingScroll,
   renderRelicMainHtml,
 } from './gearSlots.js';
 
 const KIND_LABELS = { gear: '장비 유물', engraving: '각인 결정', relic_box: '유물 보따리' };
+
+/**
+ * Runs a batch on a throwaway copy, so a button shows exactly what the tap will do:
+ * storage order, gold running out halfway and a proficiency level gained on the way are all included.
+ */
+function previewBatch(run, state, data, options) {
+  const copy = {
+    ...state,
+    inventoryGear: [...state.inventoryGear],
+    engravingsBag: [...state.engravingsBag],
+    unidentifiedRelics: [...(state.unidentifiedRelics || [])],
+    proficiencies: { ...state.proficiencies },
+  };
+  return run(copy, data, options, () => 0);
+}
+
+/** Also used by the town badge and by the confirmation in main.js. */
+export function previewDismantle(state, data, maxRarity = '고급') {
+  return previewBatch(dismantleBatch, state, data, { maxRarity });
+}
+
+/** "−9%" for the proficiencies that lower a gold price. */
+export function getDiscountText(state, key) {
+  const percent = 100 - proficiencyPrice(state, key, 100);
+  return percent > 0 ? `−${percent}%` : '할인 없음';
+}
 
 function renderRelicRow(relic, state, data) {
   const validRarity = isValidRarity(relic.rolledRarity);
@@ -38,18 +69,19 @@ function renderRelicRow(relic, state, data) {
 }
 
 function renderAppraiseSection(relics, state, data) {
+  const batch = previewBatch(appraiseBatch, state, data);
+  const short = (batch.skipped || []).filter((s) => s.reason === 'insufficient_gold').length;
   const listHtml =
     relics.length === 0
       ? '<div class="muted">감정할 미감정 유물이 없어. 던전 유물 진열장, 보라 상자, B1F~EX 몬스터를 털어 와~</div>'
       : relics.map((r) => renderRelicRow(r, state, data)).join('');
   return `
-    <section class="card">
-      <div class="card-head">
-        <span>🔍 미감정 유물 감정</span>
-        <span class="badge mono">${relics.length}개 대기</span>
-      </div>
-      ${listHtml}
-    </section>
+    <button type="button" class="btn btn-gold batch-btn" data-action="appraise-batch" ${batch.count > 0 ? '' : 'disabled'}>🔍 일괄 감정 (가능 ${batch.count || 0}개 · 총 ${batch.totalGoldSpent || 0}G)</button>
+    <div class="section-line">
+      <span>${short > 0 ? `골드가 모자라 ${short}개는 남아` : batch.count > 0 ? '한 번에 전부 감정해 줄게~' : ''}</span>
+      <span class="badge b-overclock">감정 숙련 Lv.${getProficiencyLevel(state, 'appraisal')} · ${getDiscountText(state, 'appraisal')}</span>
+    </div>
+    <div class="inv-scroll" data-scroll-key="appraise">${listHtml}</div>
   `;
 }
 
@@ -71,7 +103,17 @@ function renderDismantleRow(gear, data) {
   `;
 }
 
-function renderDismantleSection(spareGear, data) {
+function renderBatchDismantleBtn(state, data, maxRarity, label) {
+  const { count = 0, totalGold = 0, totalShards = 0 } = previewDismantle(state, data, maxRarity);
+  return `
+    <button type="button" class="btn btn-danger batch-btn" data-action="dismantle-batch" data-max-rarity="${maxRarity}" ${count > 0 ? '' : 'disabled'}>
+      <span>♻️ ${label} (${count})</span>
+      <small>${count > 0 ? `+${totalGold}G · ◆+${totalShards}` : '대상 없음'}</small>
+    </button>
+  `;
+}
+
+function renderDismantleSection(spareGear, state, data) {
   const groupsHtml = groupItemsBySlot(spareGear, (g) => data.gearsById[g.id].slot)
     .filter((grp) => grp.items.length > 0)
     .map(
@@ -87,13 +129,14 @@ function renderDismantleSection(spareGear, data) {
     )
     .join('');
   return `
-    <section class="card">
-      <div class="card-head">
-        <span>♻️ 여분 장비 분해</span>
-        <span class="muted">장착 각인 안전 반환</span>
-      </div>
+    <div class="batch-pair">
+      ${renderBatchDismantleBtn(state, data, '일반', '일반 일괄 분해')}
+      ${renderBatchDismantleBtn(state, data, '고급', '일반+고급 일괄 분해')}
+    </div>
+    <div class="batch-note">🛡️ 장착·잠금·강화 장비는 자동 보호</div>
+    <div class="inv-scroll" data-scroll-key="dismantle">
       ${groupsHtml || '<div class="muted">분해할 여분 장비가 없어. (장착 중인 장비는 보호돼!)</div>'}
-    </section>
+    </div>
   `;
 }
 
@@ -103,17 +146,17 @@ export function renderAppraiserView(container, state, data) {
   const spareGear = state.inventoryGear.filter((g) => g && !equippedSet.has(g.uid) && isValidRarity(data.gearsById[g.id]?.rarity));
   const isDismantle = state.appraiserSubView === 'dismantle';
 
-  container.innerHTML = `
-    <div class="back-bar">
-      <button type="button" class="btn btn-sm" data-action="town-facility" data-facility="hub">← 도시 광장</button>
-      <strong style="color: var(--gold);">🔍 감정소 · 분해소</strong>
+  renderKeepingScroll(
+    container,
+    `
+    <div class="one-screen appraiser-screen" data-tab="${isDismantle ? 'dismantle' : 'appraise'}">
+      <div class="picker-head">
+        <button type="button" class="btn btn-sm" data-action="town-facility" data-facility="hub" aria-label="도시 광장으로">←</button>
+        <button type="button" class="sub-tab-btn ${isDismantle ? '' : 'active'}" data-action="facility-sub" data-sub="appraise">🔍 유물 감정 (${relics.length})</button>
+        <button type="button" class="sub-tab-btn ${isDismantle ? 'active' : ''}" data-action="facility-sub" data-sub="dismantle">♻️ 장비 분해 (${spareGear.length})</button>
+      </div>
+      ${isDismantle ? renderDismantleSection(spareGear, state, data) : renderAppraiseSection(relics, state, data)}
     </div>
-
-    <div class="sub-tabs" style="--tabs: 2;">
-      <button type="button" class="sub-tab-btn ${isDismantle ? '' : 'active'}" data-action="facility-sub" data-sub="appraise">🔍 유물 감정 (${relics.length})</button>
-      <button type="button" class="sub-tab-btn ${isDismantle ? 'active' : ''}" data-action="facility-sub" data-sub="dismantle">♻️ 장비 분해 (${spareGear.length})</button>
-    </div>
-
-    ${isDismantle ? renderDismantleSection(spareGear, data) : renderAppraiseSection(relics, state, data)}
-  `;
+  `
+  );
 }

@@ -1,7 +1,8 @@
 /**
  * Workshop facility inside Town (연금 공방).
- * Lobby menu -> four sub-views, chosen by state.workshopSubView:
+ * Lobby menu (with the three proficiency levels) -> five sub-views, chosen by state.workshopSubView:
  * 'enhance' (+1~+10 & fracture repair) | 'engrave' (socket / unsocket / purify) | 'mutate' | 'expand' (slot +1)
+ * | 'craft' (relic of one body slot: state.craftSlot + state.craftFloorId)
  *
  * Every sub-view is one screen: pick a piece from the grid, then work in a single card that shows only what
  * that step needs. state.selectedWorkshopGearUid is the gear (shared by enhance, engrave and expand),
@@ -9,9 +10,13 @@
  * A uid that is filtered out or gone is ignored.
  */
 
-import { isActiveCurse } from '../engine/state.js';
+import { BUCKET_TO_RARITY, getTargetedGearWeights } from '../engine/appraiser.js';
+import { getProficiencyLevel, isActiveCurse, isFloorUnlocked } from '../engine/state.js';
 import { getEnhanceQuote } from '../engine/workshop.js';
+import { getDiscountText } from './renderAppraiser.js';
 import {
+  FLOOR_MATERIALS,
+  GEAR_SLOTS,
   SLOT_META_BY_KEY,
   countItemsBySlot,
   formatGearTitleHtml,
@@ -68,6 +73,20 @@ function renderRepairButton(gear, state) {
 
 /* ---------- Lobby ---------- */
 
+function renderProficiencyRow(state) {
+  const exploreLv = getProficiencyLevel(state, 'explore');
+  return [
+    ['alchemy', '⚗️ 연금', `강화비 ${getDiscountText(state, 'alchemy')}`],
+    ['appraisal', '🔍 감정', `감정료 ${getDiscountText(state, 'appraisal')}`],
+    ['explore', '🧭 탐사', exploreLv > 0 ? `함정 회피 +${exploreLv * 3}%p` : '보너스 없음'],
+  ]
+    .map(
+      ([key, name, effect]) =>
+        `<div class="prof-chip"><span>${name} <b>Lv.${getProficiencyLevel(state, key)}</b></span><small>${effect}</small></div>`
+    )
+    .join('');
+}
+
 function renderMenu(state, data) {
   const fractured = state.inventoryGear.filter((g) => g.fractured && data.gearsById[g.id]);
   const bagIds = new Set(state.engravingsBag.map((e) => e.id));
@@ -103,13 +122,15 @@ function renderMenu(state, data) {
       sub: 'mutate',
       icon: '⚗️',
       name: '변이 연금술',
-      desc: `각인 2개를 히든 변이로 합성 (${data.mutationRecipes.length}종)`,
+      desc: `각인 2개로 변이 합성 (${data.mutationRecipes.length}종)`,
       badge: readyMutations > 0 ? `<span class="badge b-overclock">합성 가능 ${readyMutations}</span>` : '',
     },
     { sub: 'expand', icon: '❖', name: '슬롯 확장', desc: '촉매 1개로 ❖ 각인 슬롯 +1' },
+    { sub: 'craft', icon: '🎯', name: '부위 저격 유물 연성', desc: '층 소재로 원하는 부위의 유물 만들기' },
   ];
 
   return `
+    <div class="prof-row" role="group" aria-label="숙련도">${renderProficiencyRow(state)}</div>
     <div class="stock-row">
       <span class="badge b-shield">❖ 촉매 ${state.catalysts || 0}</span>
       <span class="badge">안정제 ${state.stabilizers || 0}</span>
@@ -436,11 +457,80 @@ function renderExpand(state, data) {
   });
 }
 
+/* ---------- 5) Targeted relic crafting ---------- */
+
+/** Same price as craftTargetedRelic in src/engine/workshop.js, which also takes one floor material. */
+export const CRAFT_COST = Object.freeze({ shards: 15, gold: 40 });
+
+function renderCraft(state, data) {
+  const floors = FLOOR_MATERIALS.filter((m) => isFloorUnlocked(state, m.floorId));
+  if (floors.length === 0) {
+    return '<div class="pick-hint">B1F 수문장을 잡고 B2F를 열면 연성할 수 있어~</div>';
+  }
+  const slot = SLOT_META_BY_KEY[state.craftSlot] || GEAR_SLOTS[0];
+  const stockOf = (m) => state.materials?.[m.key] || 0;
+  // Nothing picked yet: start with the deepest floor whose material is in stock
+  const picked =
+    floors.find((m) => m.floorId === state.craftFloorId) || floors.findLast((m) => stockOf(m) > 0) || floors.at(-1);
+
+  const slotsHtml = GEAR_SLOTS.map(
+    (s) =>
+      `<button type="button" class="sub-tab-btn ${s === slot ? 'active' : ''}" data-action="select-craft-slot" data-slot="${s.key}" aria-pressed="${s === slot}">${s.icon} ${s.label}</button>`
+  ).join('');
+  const cellsHtml = floors
+    .map((m) =>
+      renderGridCellHtml({
+        target: `data-action="select-craft-floor" data-floor="${m.floorId}"`,
+        icon: m.icon,
+        name: m.short,
+        label: `${m.name} ${stockOf(m)}개`,
+        tone: `${m.tone} ${stockOf(m) > 0 ? '' : 'is-dim'}`,
+        foot: `${m.floorId} · ×${stockOf(m)}`,
+        open: m === picked,
+      })
+    )
+    .join('');
+
+  const weights = getTargetedGearWeights(data, slot.key, picked.floorId);
+  const oddsHtml = Object.entries(weights || {})
+    .filter(([, weight]) => weight > 0)
+    .map(([bucket, weight]) => {
+      const rarity = BUCKET_TO_RARITY[bucket];
+      return `<span class="badge ${getRarityBadgeClass(rarity)}">${rarity} ${weight / 100}%</span>`;
+    })
+    .join('');
+  const costs = [
+    [`${picked.icon} ${picked.short} 1`, stockOf(picked) >= 1],
+    [`◆${CRAFT_COST.shards}`, (state.shards || 0) >= CRAFT_COST.shards],
+    [`${CRAFT_COST.gold}G`, (state.gold || 0) >= CRAFT_COST.gold],
+  ];
+  const canCraft = Boolean(weights) && costs.every(([, ok]) => ok);
+  const relicCount = (state.unidentifiedRelics || []).length;
+
+  return `
+    <div class="sub-tabs" style="--tabs: 3;" role="group" aria-label="연성할 부위">${slotsHtml}</div>
+    <div class="section-line"><strong>사용할 층 소재</strong><span>깊은 층일수록 좋은 장비가 섞여~</span></div>
+    <div class="inv-scroll" data-scroll-key="craft-floors">
+      <div class="inv-grid" role="group" aria-label="층 소재 선택">${cellsHtml}</div>
+    </div>
+    <div class="inspect-card work-card tone-card ${picked.tone}">
+      <div class="work-head"><strong>${picked.floorId} ${slot.label} 유물</strong><span class="muted">감정료는 따로 들어</span></div>
+      <div class="craft-odds">${oddsHtml}</div>
+      <div class="work-costs">${costs.map(([text, ok]) => `<span class="${ok ? '' : 'is-short'}">${text}${ok ? '' : ' 부족'}</span>`).join('')}</div>
+      <div class="inspect-actions has-more">
+        <button type="button" class="btn" data-action="open-facility" data-facility="appraiser" data-sub="appraise">🔍 감정 (${relicCount})</button>
+        <button type="button" class="btn btn-gold" data-action="craft-targeted-relic" data-slot="${slot.key}" data-floor="${picked.floorId}" ${canCraft ? '' : 'disabled'}>🎯 ${slot.label} 유물 연성!</button>
+      </div>
+    </div>
+  `;
+}
+
 const SUB_VIEWS = {
   enhance: { title: '🔨 장비 강화', render: renderEnhance },
   engrave: { title: '💜 각인 전승·정화', render: renderEngrave },
   mutate: { title: '⚗️ 변이 연금술', render: renderMutate },
   expand: { title: '❖ 슬롯 확장', render: renderExpand },
+  craft: { title: '🎯 부위 저격 유물 연성', render: renderCraft },
 };
 
 export function renderWorkshopView(
@@ -473,5 +563,5 @@ export function renderWorkshopView(
         <strong style="color: var(--gold);">⚗️ 연금 공방</strong>
       </div>`
     : '';
-  container.innerHTML = `${backBarHtml}${renderMenu(state, data)}`;
+  container.innerHTML = `<div class="one-screen workshop-screen workshop-lobby">${backBarHtml}${renderMenu(state, data)}</div>`;
 }

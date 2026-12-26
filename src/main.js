@@ -28,14 +28,17 @@ import {
   switchFloor,
 } from './engine/dungeon.js';
 import {
+  applyPreset,
   buyInnBlessing,
   buyShopItem,
   clearFracture,
+  craftTargetedRelic,
   enhanceGear,
   equipGear,
   expandGearSlot,
   purifyEngraving,
   restInTown,
+  savePreset,
   socketEngraving,
   synthesizeMutation,
   unsocketEngraving,
@@ -43,13 +46,15 @@ import {
   useFieldPotion,
 } from './engine/workshop.js';
 import { equipSkillToSlot, learnSkill, useSkillBook } from './engine/library.js';
-import { appraiseRelic, dismantleGear } from './engine/appraiser.js';
+import { RARITY_ORDER, appraiseBatch, appraiseRelic, dismantleBatch, dismantleGear, toggleGearLock } from './engine/appraiser.js';
 import { claimAllCodexRewards, claimCodexReward } from './engine/codex.js';
 import { runBalanceSimulation } from './engine/simulator.js';
 import { createModalController } from './ui/modal.js';
 import { configureAssetManifest } from './ui/assets.js';
 import { updateGemSpeech, updateHeaderView } from './ui/renderHeader.js';
 import { showLevelUpBanner, showRewardPopup } from './ui/rewardPopup.js';
+import { getShortName } from './ui/gearSlots.js';
+import { previewDismantle } from './ui/renderAppraiser.js';
 import { renderDungeonView } from './ui/renderDungeon.js';
 import { renderInventoryView } from './ui/renderInventory.js';
 import { renderStatsView } from './ui/renderStats.js';
@@ -909,10 +914,30 @@ async function boot() {
       render();
       return;
     }
-    if (action === 'switch-floor') {
+    if (action === 'confirm-sortie') {
       cancelWalk();
-      const res = switchFloor(state, target.dataset.floor);
+      const res = switchFloor(state, target.dataset.floor, { contracts: state.sortieContracts || [] });
+      if (res.ok) state.sortieContracts = [];
       if (res.gem) setGem(res.gem.mood, res.gem.text);
+      else if (!res.ok) setGem('annoyed', '그 계약으로는 출정할 수 없어! 다시 골라 봐~');
+      persist();
+      render();
+      return;
+    }
+    if (action === 'select-sortie-floor') {
+      const { floor } = target.dataset;
+      state.sortieFloorId = !floor || floor === state.sortieFloorId ? null : floor;
+      state.sortieContracts = [];
+      persist();
+      render();
+      return;
+    }
+    if (action === 'toggle-risk-contract') {
+      const { contract } = target.dataset;
+      const picked = state.sortieContracts || [];
+      state.sortieContracts = picked.includes(contract)
+        ? picked.filter((id) => id !== contract)
+        : [...picked, contract].slice(0, 2);
       persist();
       render();
       return;
@@ -1139,6 +1164,163 @@ async function boot() {
       if (res.gem) setGem(res.gem.mood, res.gem.text);
       persist();
       render();
+      return;
+    }
+    if (action === 'toggle-gear-lock') {
+      const res = toggleGearLock(state, target.dataset.gearUid);
+      if (res.ok) {
+        setGem('smug', res.locked ? '잠가 뒀어! 이제 실수로 갈아 버릴 일은 없겠지~' : '잠금 해제! 분해소에 들고 가도 난 모른다?');
+      }
+      persist();
+      render();
+      return;
+    }
+    if (action === 'save-preset') {
+      const index = Number(target.dataset.presetIndex);
+      const weapon = state.inventoryGear.find((g) => g?.uid === state.equipped.weapon);
+      const name = getShortName(data.gearsById[weapon?.id]?.name || '무기 없음', 8);
+      const runSave = () => {
+        const res = savePreset(state, index, name);
+        setGem(
+          res.ok ? 'happy' : 'annoyed',
+          res.ok ? `프리셋 ${index + 1}번에 지금 장비랑 스킬 저장 완료♡` : '스킬 4칸을 다 채워야 저장할 수 있어!'
+        );
+        persist();
+        render();
+      };
+      const old = state.presets[index];
+      if (!old) {
+        runSave();
+        return;
+      }
+      modal.open(`💾 프리셋 ${index + 1} 덮어쓰기`, `[${old.name}] 대신 지금 장비와 스킬을 저장할까?`, [
+        { label: '덮어쓴다', cls: 'btn-primary', onSelect: runSave },
+        { label: '취소', onSelect: () => {} },
+      ]);
+      return;
+    }
+    if (action === 'apply-preset') {
+      const index = Number(target.dataset.presetIndex);
+      const res = applyPreset(state, data, index);
+      if (res.ok) {
+        const missing = [
+          res.skippedGear.length > 0 && `장비 ${res.skippedGear.length}개`,
+          res.skippedSkills.length > 0 && `스킬 ${res.skippedSkills.length}개`,
+        ].filter(Boolean);
+        setGem(
+          missing.length > 0 ? 'annoyed' : 'smug',
+          missing.length > 0
+            ? `프리셋 ${index + 1}번으로 갈아입었는데, ${missing.join(', ')}는 이제 없어서 못 꼈어!`
+            : `프리셋 ${index + 1}번 장착 완료! 이 천재는 옷 갈아입는 것도 빠르다구~`
+        );
+      } else {
+        setGem('annoyed', '그 프리셋은 지금 쓸 수 없어!');
+      }
+      persist();
+      render();
+      return;
+    }
+    if (action === 'select-craft-slot') {
+      state.craftSlot = target.dataset.slot;
+      persist();
+      render();
+      return;
+    }
+    if (action === 'select-craft-floor') {
+      state.craftFloorId = target.dataset.floor;
+      persist();
+      render();
+      return;
+    }
+    if (action === 'craft-targeted-relic') {
+      const { slot, floor } = target.dataset;
+      const res = craftTargetedRelic(state, data, slot, floor);
+      if (res.ok) {
+        state.craftFloorId = floor;
+        const gemLine = '짜잔~ 부위는 확실하게 맞춰 줬어! 뭐가 나올지는 감정소에서 확인해♡';
+        setGem('happy', gemLine);
+        showRewardPopup({
+          title: '유물 연성 성공!',
+          items: [{ type: 'relic', name: res.relic.label, rarity: res.relic.rolledRarity, amount: 1 }],
+          gemLine,
+        });
+      } else {
+        setGem(res.gem?.mood || 'annoyed', res.gem?.text || '재료가 모자라잖아! 소재랑 파편, 골드부터 챙겨 와~');
+      }
+      persist();
+      render();
+      return;
+    }
+    if (action === 'appraise-batch') {
+      const before = snapshotRewards(state);
+      const res = appraiseBatch(state, data);
+      if (res.ok && res.count > 0) {
+        // Same item twice is one row; the best rarity comes first
+        const rows = new Map();
+        for (const { itemKind, itemId } of res.results) {
+          const key = `${itemKind}:${itemId}`;
+          const isGear = itemKind === 'gear';
+          const db = isGear ? data.gearsById[itemId] : data.engravingsById[itemId];
+          const row = rows.get(key) || {
+            type: isGear ? 'gear' : 'engraving',
+            name: db.name,
+            rarity: isGear ? db.rarity : isCommonEngraving(db) ? '고급' : '희귀',
+            amount: 0,
+          };
+          row.amount += 1;
+          rows.set(key, row);
+        }
+        const items = [...rows.values()]
+          .sort((a, b) => RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity))
+          .map((row) => ({ ...row, amount: row.amount > 1 ? row.amount : undefined }));
+        items.push({ type: 'shards', amount: (state.shards || 0) - before.shards });
+        items.push({ type: 'catalysts', amount: (state.catalysts || 0) - before.catalysts });
+        const gemLine = `${res.count}개 한 번에 감정 완료! 총 ${res.totalGoldSpent}G 썼어~`;
+        setGem('happy', gemLine);
+        showRewardPopup({ source: 'appraisal', title: `일괄 감정 완료 (${res.count}개)`, items, gemLine });
+      }
+      persist();
+      render();
+      return;
+    }
+    if (action === 'dismantle-batch') {
+      const { maxRarity } = target.dataset;
+      const runBatch = () => {
+        const res = dismantleBatch(state, data, { maxRarity });
+        if (res.ok && res.count > 0) {
+          for (const uid of res.dismantledUids) delete stabilizerChoices[uid];
+          const kept = res.returnedEngravings > 0 ? ` 각인 ${res.returnedEngravings}개는 보관함에 돌려놨어.` : '';
+          setGem('happy', `잡템 ${res.count}개 싹 갈아 버렸어~${kept}`);
+          showRewardPopup({
+            source: 'event',
+            mode: 'toast',
+            title: `일괄 분해 완료 (${res.count}개)`,
+            items: [
+              { type: 'gold', amount: res.totalGold },
+              { type: 'shards', amount: res.totalShards },
+            ],
+          });
+        }
+        persist();
+        render();
+      };
+      // The engine protects worn, locked and enhanced gear, but not gear that only a preset uses
+      const inPresets = new Set(state.presets.filter(Boolean).flatMap((p) => Object.values(p.equipped)));
+      const names = (previewDismantle(state, data, maxRarity).dismantledUids || [])
+        .filter((uid) => inPresets.has(uid))
+        .map((uid) => data.gearsById[state.inventoryGear.find((g) => g?.uid === uid).id].name);
+      if (names.length === 0) {
+        runBatch();
+        return;
+      }
+      modal.open(
+        '⚠️ 프리셋 장비가 섞여 있어',
+        `프리셋에 저장된 [${names.join('], [')}]도 같이 분해돼.\n남기려면 가방에서 먼저 잠가 줘.`,
+        [
+          { label: '그래도 전부 분해', cls: 'btn-danger', onSelect: runBatch },
+          { label: '취소', onSelect: () => {} },
+        ]
+      );
       return;
     }
     if (action === 'appraise-relic') {

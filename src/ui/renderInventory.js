@@ -15,6 +15,7 @@ import { getAppraisalCost, isValidRarity } from '../engine/appraiser.js';
 import { healingMultiplier, hasActiveCursePenalty } from '../engine/state.js';
 import { ENHANCE_TABLE } from '../engine/workshop.js';
 import {
+  FLOOR_MATERIALS,
   SLOT_META_BY_KEY,
   countItemsBySlot,
   getEngravingLook,
@@ -75,11 +76,12 @@ function getGearTab(state, data, openKey) {
       key: `gear:${gear.uid}`,
       icon: `${SLOT_META_BY_KEY[db.slot].icon}${gear.fractured ? '<i class="cell-crack">⚠️</i>' : ''}`,
       name: getShortName(db.name),
-      label: `${db.rarity} ${db.name} +${enh}${eqKey ? ' 장착중' : ''}${gear.fractured ? ' 균열' : ''}`,
+      label: `${db.rarity} ${db.name} +${enh}${eqKey ? ' 장착중' : ''}${gear.fractured ? ' 균열' : ''}${gear.locked ? ' 잠김' : ''}`,
       tone: getRarityBadgeClass(db.rarity),
       mark: eqKey ? 'E' : '',
       badge: enh > 0 ? `+${enh}` : '',
       foot: maxSlots > 0 ? renderSocketDotsHtml((gear.engravings || []).length, maxSlots) : '',
+      locked: gear.locked === true,
       open: gear === inspected,
       extraClass: eqKey ? 'is-equipped' : '',
     });
@@ -183,19 +185,6 @@ function getRelicTab(state, openKey) {
 }
 
 /* ---------- Consumables, materials and skill books ---------- */
-
-const FLOOR_MATERIALS = Object.freeze([
-  { key: 'spore_core', icon: '🌿', name: 'B2F 부식 포자핵', short: '부식 포자핵', tone: 'tone-emerald' },
-  { key: 'power_coil', icon: '⚡', name: 'B3F 폭주 동력 코일', short: '동력 코일', tone: 'tone-gold' },
-  { key: 'frost_prism', icon: '❄️', name: 'B4F 영구동토 프리즘', short: '동토 프리즘', tone: 'tone-teal' },
-  { key: 'gravity_lens', icon: '🪐', name: 'B5F 뒤틀린 중력 렌즈', short: '중력 렌즈', tone: 'tone-curse' },
-  { key: 'memory_drop', icon: '💧', name: 'B6F 침수 기억의 물방울', short: '기억의 물방울', tone: 'tone-teal' },
-  { key: 'ash_ember', icon: '🔥', name: 'B7F 소각로 잔불핵', short: '잔불핵', tone: 'tone-gold' },
-  { key: 'silent_chime', icon: '🔕', name: 'B8F 무음의 결계 종편', short: '결계 종편', tone: 'tone-gold' },
-  { key: 'golden_scale', icon: '⚖️', name: 'B9F 황금 심판 천칭', short: '심판 천칭', tone: 'tone-gold' },
-  { key: 'debug_fragment', icon: '🧬', name: 'B10F 디버그 코어 조각', short: '코어 조각', tone: 'tone-curse' },
-  { key: 'eternal_shard', icon: '🌌', name: 'EX 영원 균열 파편', short: '균열 파편', tone: 'tone-teal' },
-]);
 
 function describeMaterial(key) {
   const level = Object.keys(ENHANCE_TABLE).find((lv) => ENHANCE_TABLE[lv].materials.includes(key));

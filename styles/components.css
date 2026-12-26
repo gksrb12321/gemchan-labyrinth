@@ -2695,3 +2695,191 @@ textarea.save-area {
   .one-screen .inspect-actions { margin-top: 6px; }
   .workshop-screen .inv-scroll { min-height: 60px; }
 }
+
+/* ---------- Stage 8-2: farming and upkeep shortcuts ---------- */
+
+/* Gear lock: grid mark and the toggle in the card title */
+.cell-lock {
+  position: absolute;
+  left: 3px;
+  bottom: 2px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.inspect-top { display: flex; gap: 5px; margin-bottom: 7px; }
+.inspect-top .inspect-tabs { flex: 1; grid-template-columns: repeat(3, auto); margin-bottom: 0; }
+.lock-btn { flex-shrink: 0; min-height: 34px; }
+.lock-btn.is-locked { border-color: var(--gold); color: var(--gold); }
+
+/* Appraiser: batch buttons on top, only the list scrolls */
+.batch-btn { width: 100%; min-height: 44px; }
+.batch-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.batch-pair .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px; font-size: 12px; letter-spacing: -0.03em; }
+.batch-pair small { font-size: 11px; font-weight: 600; }
+.batch-note { margin: 6px 0; font-size: 11.5px; color: var(--text-secondary); text-align: center; }
+.appraiser-screen .section-line { align-items: center; margin-top: 6px; }
+.appraiser-screen .section-line .badge { color: var(--gold); }
+.appraiser-screen .item-row { padding: 7px 9px; margin-bottom: 5px; }
+.appraiser-screen .item-row .btn { min-height: 36px; }
+
+/* Town hub: gate, presets, inn and facilities on one screen */
+.town-gate { min-height: 44px; font-size: 14px; }
+
+.preset-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: 7px 0;
+}
+
+.preset-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  height: 44px;
+  overflow: hidden;
+  background: var(--surface-inset);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.preset-cell.is-worn { border-color: var(--gold); background: var(--gold-soft); }
+.preset-cell.is-empty { border-style: dashed; }
+
+.preset-cell button {
+  min-width: 0;
+  padding: 0 2px;
+  background: none;
+  border: 0;
+  color: var(--text-primary);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.preset-cell button:disabled { cursor: default; }
+.preset-apply { display: flex; flex-direction: column; justify-content: center; text-align: left; }
+.preset-cell .preset-apply { padding-left: 8px; }
+.preset-apply small { font-size: 10.5px; color: var(--text-secondary); }
+.preset-apply strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; letter-spacing: -0.03em; }
+.preset-cell.is-worn small { color: var(--gold); }
+.preset-cell.is-empty strong { font-weight: 500; color: var(--text-secondary); }
+.preset-cell .preset-save { border-left: 1px solid var(--border-strong); font-size: 11px; font-weight: 700; color: var(--teal); }
+.preset-cell .preset-save:disabled { color: var(--text-dim); }
+
+.town-screen .inn-card { margin-bottom: 7px; padding: 8px 10px; }
+.town-screen .card-head { margin-bottom: 5px; font-size: 13px; }
+.inn-card > .btn { width: 100%; min-height: 38px; }
+.inn-card > .btn small { margin-left: 4px; font-size: 10.5px; opacity: 0.8; }
+.town-screen .blessing-grid { margin-top: 5px; }
+.town-screen .blessing-grid .btn { gap: 0; }
+
+.town-screen .facility-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-rows: repeat(3, minmax(min-content, 96px));
+  gap: 7px;
+  overflow-y: auto;
+}
+
+.town-screen .facility-card { justify-content: center; padding: 6px 10px; }
+.town-screen .facility-name { font-size: 13px; }
+.town-screen .facility-desc { font-size: 11px; letter-spacing: -0.02em; }
+.facility-alerts { display: flex; flex-wrap: wrap; gap: 4px; }
+.facility-alerts .badge { padding: 1px 6px; font-size: 10.5px; }
+
+/* Workshop lobby: proficiency chips and five menu cards */
+.prof-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 7px; }
+
+.prof-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 2px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.prof-chip b { color: var(--gold); }
+.prof-chip small { font-size: 10.5px; font-weight: 500; color: var(--text-secondary); letter-spacing: -0.02em; }
+.workshop-lobby .stock-row { margin-bottom: 7px; }
+.workshop-lobby .repair-alert { max-height: 88px; margin-bottom: 7px; overflow-y: auto; }
+.workshop-lobby .menu-list { flex: 1 1 0; min-height: 0; gap: 6px; overflow-y: auto; }
+.workshop-lobby .menu-card { flex: 1 0 auto; min-height: 50px; max-height: 72px; padding: 5px 12px; }
+
+/* Targeted crafting */
+.craft-odds { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.workshop-screen .inspect-actions .btn { white-space: nowrap; }
+
+/* Sortie: floor grid, briefing, contracts */
+.sortie-screen .back-bar { margin-bottom: 7px; padding-bottom: 5px; }
+.sortie-screen .back-bar strong { color: var(--gold); }
+.sortie-screen .inv-scroll { flex: 0 1 auto; min-height: 58px; }
+.sortie-screen .floor-select-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.sortie-screen .floor-select-card { min-width: 0; min-height: 48px; justify-content: center; gap: 0; padding: 4px 8px; background: var(--surface-inset); }
+.sortie-screen .floor-select-card.is-open { border-color: var(--gold); box-shadow: inset 0 0 0 1.5px var(--gold); }
+.floor-top { display: flex; justify-content: space-between; align-items: baseline; width: 100%; font-size: 13px; }
+.floor-top i { font-style: normal; font-size: 10.5px; color: var(--gold); }
+.floor-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--text-secondary); letter-spacing: -0.03em; }
+.sortie-screen .pick-hint { word-break: keep-all; }
+.sortie-screen .library-note { margin-top: 6px; }
+.one-screen > .sortie-brief { max-height: none; }
+.sortie-brief .inspect-title { font-size: 13.5px; color: var(--gold); }
+
+.brief-list { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 4px 6px; margin: 0; font-size: 12px; line-height: 1.4; }
+.brief-list dt { color: var(--text-secondary); }
+.brief-list dd { margin: 0; word-break: keep-all; }
+.brief-list small { color: var(--text-secondary); font-size: 11px; }
+.brief-mob { display: block; }
+.brief-mob i { font-style: normal; color: var(--text-secondary); font-size: 11px; }
+.brief-top { float: right; }
+.brief-locked { margin-top: 7px; font-size: 11.5px; color: var(--text-secondary); text-align: center; }
+.sortie-brief .section-line b { color: var(--emerald); }
+
+.contract-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+
+.contract-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 2px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.contract-chip strong { font-size: 12px; }
+.contract-chip small { font-size: 11px; color: var(--text-secondary); }
+.contract-chip.is-on { border-color: var(--crimson); background: var(--crimson-soft); }
+.contract-chip.is-on small { color: #ffb8c3; }
+.contract-chip:disabled { opacity: 0.45; cursor: default; }
+
+.preset-cell button:focus-visible,
+.contract-chip:focus-visible,
+.floor-select-card:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: -2px;
+}
+
+@media (max-height: 700px) {
+  #app:has(.town-screen) .gem-strip,
+  #app:has(.sortie-brief) .gem-strip,
+  #app:has(.repair-alert) .gem-strip,
+  .workshop-lobby:has(.repair-alert) .menu-text .muted { display: none; } /* Broken gear needs the room */
+  .workshop-lobby:has(.repair-alert) .menu-card { min-height: 44px; }
+}
+
+@media (max-height: 600px) {
+  .inspect-top { margin-bottom: 4px; }
+  .town-screen .card-head,
+  .town-screen .facility-desc,
+  .workshop-lobby .menu-text .muted { display: none; }
+  .workshop-lobby .menu-card { min-height: 44px; }
+}

@@ -1,4 +1,7 @@
 /**
+ * Sortie screen: pick a floor (state.sortieFloorId), read its briefing, add up to two risk contracts
+ * (state.sortieContracts) and confirm. Nothing is entered before the confirm button.
+ *
  * Focused 11-Zone Dungeon Screen (B1F~B10F + EX Eternal Corridor), node-link edition:
  * - Cross-shaped stone rooms with coloured orbs, joined by straight passages
  * - Tap a linked room to move one room, or an entered room to fast-travel (D-pad also works)
@@ -6,9 +9,17 @@
  */
 
 import {
+  APPRAISAL_TABLES,
+  BUCKET_TO_RARITY,
+  RARITY_ORDER,
+  getAppraisalDistribution,
+  getAppraisalPoolForBucket,
+} from '../engine/appraiser.js';
+import {
   FLOOR_IDS,
   getFloorUnlockRequirementText,
   isFloorUnlocked,
+  validateContracts,
 } from '../engine/state.js';
 import {
   canEnterRoom,
@@ -22,6 +33,7 @@ import {
   isZoneTile,
 } from '../engine/dungeon.js';
 import { INN_BLESSINGS } from '../engine/workshop.js';
+import { FLOOR_MATERIALS, getRarityBadgeClass, renderKeepingScroll } from './gearSlots.js';
 
 const FLOOR_TABS = [
   { id: 'B1F', short: 'B1F', sub: '외곽 회랑', theme: 'ruins', flag: 'b1fCleared' },
@@ -37,47 +49,149 @@ const FLOOR_TABS = [
   { id: 'EX', short: 'EX', sub: '영원 균열', theme: 'eternal', flag: null },
 ];
 
+/** Field gimmick of each floor in one line. The dungeon screen shows the full text from the floor data. */
+const GIMMICK_LINES = Object.freeze({
+  B1F: '특수 기믹 없음 · 거울 적의 마법 반사 주의',
+  B2F: '독안개 방에서 싸우면 매 턴 독 +2',
+  B3F: '3턴마다 MP −10, 과전류 피해 10',
+  B4F: '2턴 연속 AP를 다 쓰면 냉기, 3중첩 동결',
+  B5F: '홀수 턴 보호막 −50%, 짝수 턴 회피 2배',
+  B6F: '활성 저주 1개당 주고받는 피해 +10%',
+  B7F: '전투 중 회복 −40%, 매 턴 화상 +1',
+  B8F: '짝수 턴 마법 피해 −50%, 물리는 그대로',
+  B9F: '전투마다 3대 공리 중 하나 적용',
+  B10F: '독안개·MP 증발·마법 감쇄가 매 턴 순환',
+  EX: '심도만큼 적 강화, 시작 연산 +25',
+});
+
+/** Ids and effects belong to src/engine/state.js and combat.js. */
+export const CONTRACTS = Object.freeze([
+  { id: 'fortified', name: '🛡️ 철벽', effect: '적 HP +25%' },
+  { id: 'famine', name: '🥀 기근', effect: '회복 −25%' },
+  { id: 'fury', name: '🔥 격노', effect: '적 피해 +15%' },
+]);
+const MAX_CONTRACTS = 2;
+const CONTRACT_BONUS = 15;
+
+/** Best rarity any drop table can give on this floor, including mobs that unlock their own tier. */
+export function getFloorTopRarity(floorId, data) {
+  const mobIds = data.floors[floorId].monsters.map((m) => m.id);
+  let best = 0;
+  for (const key of Object.keys(APPRAISAL_TABLES)) {
+    const [source, kind] = key.split(':');
+    if (source === 'codex' || source === 'legacy') continue;
+    for (const mobId of mobIds) {
+      const { weights } = getAppraisalDistribution(source, kind, floorId, { mobId, dropDepth: 3 });
+      for (const [bucket, weight] of Object.entries(weights)) {
+        if (weight > 0 && getAppraisalPoolForBucket(bucket, floorId, data).length > 0) {
+          best = Math.max(best, RARITY_ORDER.indexOf(BUCKET_TO_RARITY[bucket]));
+        }
+      }
+    }
+  }
+  return RARITY_ORDER[best];
+}
+
+function renderMonsterNames(monsters) {
+  const tiers = [...new Set(monsters.map((m) => m.tier))];
+  return tiers
+    .map((tier) => {
+      const names = monsters.filter((m) => m.tier === tier).map((m) => m.name.replace(/\s*\(.*\)$/, ''));
+      return `<span class="brief-mob"><i>${tier}</i> ${names.join(', ')}</span>`;
+    })
+    .join('');
+}
+
+function renderContractPicker(state, floorId, picked) {
+  if (validateContracts(state, floorId, [CONTRACTS[0].id])) {
+    return '<div class="brief-locked">📜 이 층을 클리어하면 리스크 계약을 걸 수 있어~</div>';
+  }
+  const bonus = picked.length * CONTRACT_BONUS;
+  const chips = CONTRACTS.map((c) => {
+    const on = picked.includes(c.id);
+    return `
+      <button type="button" class="contract-chip ${on ? 'is-on' : ''}" data-action="toggle-risk-contract" data-contract="${c.id}" aria-pressed="${on}" ${!on && picked.length >= MAX_CONTRACTS ? 'disabled' : ''}>
+        <strong>${c.name}</strong><small>${c.effect}</small>
+      </button>
+    `;
+  }).join('');
+  return `
+    <div class="section-line"><strong>📜 리스크 계약 ${picked.length}/${MAX_CONTRACTS}</strong><span>${bonus > 0 ? `<b>골드·파편·유물 드롭률 +${bonus}%</b>` : `1개당 골드·파편·유물 드롭률 +${CONTRACT_BONUS}%`}</span></div>
+    <div class="contract-row">${chips}</div>
+  `;
+}
+
+function renderBriefing(state, data, floor) {
+  const meta = data.floors[floor.id];
+  const material = FLOOR_MATERIALS.find((m) => m.floorId === floor.id);
+  const rarity = getFloorTopRarity(floor.id, data);
+  const picked = state.sortieContracts || [];
+  const contracts = validateContracts(state, floor.id, picked) ? [] : picked;
+  return `
+    <div class="inspect-card sortie-brief" id="sortie-brief">
+      <div class="inspect-title">
+        <strong>${floor.short} ${meta.name.replace(/^EX /, '')}</strong>
+        <button type="button" class="inspect-close" data-action="select-sortie-floor" data-floor="" aria-label="브리핑 닫기">✕</button>
+      </div>
+      <div class="inspect-body">
+        <dl class="brief-list">
+          <dt>몬스터</dt><dd>${renderMonsterNames(meta.monsters)}</dd>
+          <dt>기믹</dt><dd>${GIMMICK_LINES[floor.id]}</dd>
+          <dt>드랍</dt>
+          <dd>
+            ${material ? `${material.icon} ${material.short} <small>(정예·수문장)</small>` : '핵심 소재 없음'}
+            <span class="brief-top">최고 <span class="badge ${getRarityBadgeClass(rarity)}">${rarity}</span>${floor.id === 'EX' ? ' <small>심도 3+</small>' : ''}</span>
+          </dd>
+        </dl>
+      </div>
+      ${renderContractPicker(state, floor.id, contracts)}
+      <div class="inspect-actions">
+        <button type="button" class="btn btn-gold" id="btn-sortie" data-action="confirm-sortie" data-floor="${floor.id}">⚔️ 이 층으로 출정${contracts.length > 0 ? ` · 계약 ${contracts.length}` : ''}</button>
+      </div>
+    </div>
+  `;
+}
+
 function renderFloorSelectionView(container, state, data) {
   const pendingCfg = state.pendingBlessing ? INN_BLESSINGS[state.pendingBlessing] : null;
-  const blessingBanner = pendingCfg
-    ? `<div class="gimmick-banner theme-tribunal" id="pending-blessing-banner">✨ <strong>출정 축복 예약 중</strong>: ${pendingCfg.name} (${pendingCfg.desc})</div>`
-    : '';
+  const picked = FLOOR_TABS.find((ft) => ft.id === state.sortieFloorId && isFloorUnlocked(state, ft.id)) || null;
+  const nextLocked = FLOOR_TABS.find((ft) => !isFloorUnlocked(state, ft.id));
 
   const cardsHtml = FLOOR_TABS.map((ft) => {
     const unlocked = isFloorUnlocked(state, ft.id);
     const cleared = ft.flag ? Boolean(state[ft.flag]) : Boolean(state.exMaxDepth > 1);
-    const meta = data.floors?.[ft.id];
-    const reqText = unlocked ? '' : getFloorUnlockRequirementText(ft.id);
-    const badge = unlocked
-      ? cleared
-        ? '<span class="badge b-overclock">★ 클리어</span>'
-        : '<span class="badge b-good">출정 가능</span>'
-      : '<span class="badge b-danger">🔒 잠김</span>';
+    const mark = !unlocked ? '🔒' : ft.id === 'EX' ? `심도 ${state.exMaxDepth || 1}` : cleared ? '★' : '';
+    const status = !unlocked ? getFloorUnlockRequirementText(ft.id) : cleared ? '클리어' : '출정 가능';
+    const open = ft === picked;
     return `
-      <button type="button" class="floor-select-card theme-${ft.theme} ${unlocked ? '' : 'is-locked'}" id="btn-floor-${ft.id.toLowerCase()}" data-action="switch-floor" data-floor="${ft.id}" ${unlocked ? '' : 'disabled'}>
-        <div class="row-between" style="width: 100%;">
-          <strong>${ft.short} · ${ft.sub}</strong>
-          ${badge}
-        </div>
-        <div class="muted" style="font-size: 11px;">${unlocked ? meta?.name || ft.id : reqText}</div>
-        ${ft.id === 'EX' && unlocked ? `<div class="muted mono" style="font-size: 10.5px;">최고 심도 ${state.exMaxDepth || 1} (심도 3+ 신화 출현)</div>` : ''}
+      <button type="button" class="floor-select-card ${unlocked ? '' : 'is-locked'} ${cleared ? 'is-cleared' : ''} ${open ? 'is-open' : ''}" id="btn-floor-${ft.id.toLowerCase()}" data-action="select-sortie-floor" data-floor="${ft.id}" aria-expanded="${open}" aria-label="${ft.short} ${ft.sub}, ${status}" ${unlocked ? '' : 'disabled'}>
+        <span class="floor-top"><strong>${ft.short}</strong><i>${mark}</i></span>
+        <span class="floor-sub">${ft.sub}</span>
       </button>
     `;
   }).join('');
 
-  container.innerHTML = `
-    <section class="card" id="floor-select-screen">
-      <div class="card-head">
-        <span>🗺️ 출정 층 선택</span>
-        <button type="button" class="btn btn-sm" data-action="open-view" data-view="town">🏛️ 도시로</button>
+  renderKeepingScroll(
+    container,
+    `
+    <div class="one-screen sortie-screen" id="floor-select-screen">
+      <div class="back-bar">
+        <button type="button" class="btn btn-sm" data-action="open-view" data-view="town">← 도시 광장</button>
+        <strong>🗺️ 출정 층 선택</strong>
       </div>
-      <p class="muted" style="margin: 0 0 8px;">해금된 층 중 도전할 구역을 골라 출정해 줘. 도시로 귀환하면 현재 층 탐사는 초기화되지만 획득한 보상은 모두 유지돼!</p>
-      ${blessingBanner}
-      <div class="floor-select-grid" role="list" aria-label="출정 가능 층 목록">
-        ${cardsHtml}
+      ${pendingCfg ? `<div class="gimmick-banner theme-tribunal" id="pending-blessing-banner">✨ 출정 축복: <strong>${pendingCfg.name}</strong> (${pendingCfg.desc})</div>` : ''}
+      <div class="inv-scroll" data-scroll-key="floors">
+        <div class="floor-select-grid" role="group" aria-label="출정 가능 층 목록">${cardsHtml}</div>
       </div>
-    </section>
-  `;
+      ${
+        picked
+          ? renderBriefing(state, data, picked)
+          : `<div class="pick-hint">층을 누르면 브리핑이 나와~ 귀환하면 탐사는 초기화되지만 보상은 그대로야!</div>
+             ${nextLocked ? `<div class="library-note is-locked">🔒 ${nextLocked.short}: ${getFloorUnlockRequirementText(nextLocked.id)}</div>` : ''}`
+      }
+    </div>
+  `
+  );
 }
 
 export function renderDungeonView(container, state, data, { isWalking = false } = {}) {
@@ -245,6 +359,12 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
     ? `<span class="badge b-good" id="ui-run-blessing">✨ ${runBlessingCfg.name} (${state.runBlessing.remaining}전투)</span>`
     : '';
 
+  const activeContracts = CONTRACTS.filter((c) => state.activeContracts?.includes(c.id));
+  const contractBadge =
+    activeContracts.length > 0
+      ? `<span class="badge b-danger" id="ui-run-contracts" aria-label="리스크 계약 ${activeContracts.map((c) => c.name.split(' ')[1]).join(', ')}">📜 ${activeContracts.map((c) => c.name.split(' ')[0]).join('')}</span>`
+      : '';
+
   const floorSpecificLegend = {
     B1F: '<span>👺고블린</span><span>🟢거울슬라임</span><span>👹파수병(정예)</span><span>👑파수꾼(보스)</span>',
     B2F: '<span>🟩독안개 방</span><span>🌿포자덩굴</span><span>🧪호문쿨루스</span><span>🧬키메라(정예)</span><span>🌺베노마(보스)</span>',
@@ -314,6 +434,7 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
         <span>${floorId}: ${floorMeta.name}</span>
         <div class="row-gap" style="flex-wrap: wrap; justify-content: flex-end;">
           ${runBlessingBadge}
+          ${contractBadge}
           <span class="badge b-overclock mono" id="ui-floor-exp">탐사 ${expStats.pct}%</span>
           <span class="badge mono">${layout.layoutLabel}</span>
         </div>

@@ -1,6 +1,6 @@
 /**
  * Layered Town Hub (미궁도시):
- * - Hub screen shows the Inn (paid rest + sortie blessings), the dungeon gate, and 5 facility cards.
+ * - Hub is one screen: the dungeon gate, three loadout presets, the Inn (paid rest + sortie blessings) and 5 facility cards.
  * - Each facility has its own sub-view:
  *   Workshop uses a lobby menu; Library, Shop and Appraiser use two tabs under the back bar.
  * - Library is one screen without OS dropdowns: state.selectedSkillSlot is the slot to fill,
@@ -9,7 +9,7 @@
  * - Stage 5 Farming-Only Policy: Shop sells ONLY expedition supplies (no weapons, armors, accessories, or engravings!).
  */
 
-import { FLOOR_IDS } from '../engine/state.js';
+import { EQUIP_SLOT_ORDER, FLOOR_IDS } from '../engine/state.js';
 import { describeSkillStatScaling, getEffectiveStats } from '../engine/stats.js';
 import { getFloorExplorationStats } from '../engine/dungeon.js';
 import { getClaimableCodexRewards } from '../engine/codex.js';
@@ -17,10 +17,40 @@ import { getLibrarySnapshot } from '../engine/library.js';
 import { INN_BLESSINGS, getRestCost } from '../engine/workshop.js';
 import { renderKeepingScroll } from './gearSlots.js';
 import { renderWorkshopView } from './renderWorkshop.js';
-import { renderAppraiserView } from './renderAppraiser.js';
+import { previewDismantle, renderAppraiserView } from './renderAppraiser.js';
 import { renderCodexView } from './renderCodex.js';
 
 const KIND_LABELS = { magic: '마법', physical: '물리', defense: '방어', utility: '보조' };
+
+/** Preset names come from the save file, which a player can edit or import. */
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+function isPresetWorn(state, preset) {
+  return (
+    EQUIP_SLOT_ORDER.every((slot) => preset.equipped[slot] === (state.equipped[slot] ?? null)) &&
+    preset.equippedSkills.every((id, i) => id === state.equippedSkills[i])
+  );
+}
+
+/** One row: tap a preset to wear it, 저장 stores the current gear and skills. */
+function renderPresetStripHtml(state) {
+  const cells = [0, 1, 2].map((i) => {
+    const preset = state.presets?.[i] || null;
+    const worn = Boolean(preset) && isPresetWorn(state, preset);
+    return `
+      <div class="preset-cell ${worn ? 'is-worn' : ''} ${preset ? '' : 'is-empty'}">
+        <button type="button" class="preset-apply" data-action="apply-preset" data-preset-index="${i}" aria-pressed="${worn}" ${preset ? '' : 'disabled'}>
+          <small>프리셋 ${i + 1}${worn ? ' ✓' : ''}</small>
+          <strong>${preset ? escapeHtml(preset.name) : '비어 있음'}</strong>
+        </button>
+        <button type="button" class="preset-save" data-action="save-preset" data-preset-index="${i}" aria-label="프리셋 ${i + 1}에 현재 장비와 스킬 저장" ${worn ? 'disabled' : ''}>저장</button>
+      </div>
+    `;
+  });
+  return `<div class="preset-strip" role="group" aria-label="장비·스킬 프리셋">${cells.join('')}</div>`;
+}
 
 export function renderTownView(container, state, data, opts = {}) {
   const facility = state.townFacility || 'hub';
@@ -51,6 +81,7 @@ export function renderTownView(container, state, data, opts = {}) {
 
   // Main Town Hub
   const relicCount = (state.unidentifiedRelics || []).length;
+  const junkCount = previewDismantle(state, data).count || 0;
   const claimableCodex = getClaimableCodexRewards(state, data).length;
   const seenMobs = Object.values(state.codex?.seenMobs || {}).filter((m) => m.encounters > 0).length;
   const totalMobs = (data.allMonsters || []).length;
@@ -78,59 +109,64 @@ export function renderTownView(container, state, data, opts = {}) {
     })
     .join('');
 
-  container.innerHTML = `
-    <button type="button" class="btn btn-gold" style="width: 100%; padding: 12px; margin-bottom: 10px; font-size: 14px;" data-action="open-view" data-view="dungeon">⚔️ 던전 출정</button>
+  const alert = (icon, count, label) =>
+    count > 0 ? `<span class="badge b-danger" aria-label="${label} ${count}">${icon} ${count}</span>` : '';
 
-    <section class="card">
-      <div class="card-head">
-        <span>🛏️ 광장 여관</span>
-        <span class="muted">${pendingCfg ? `다음 출정: ${pendingCfg.name}` : '휴식 · 출정 축복'}</span>
-      </div>
-      <button type="button" class="btn btn-primary" style="width: 100%;" id="btn-rest-town" data-action="rest-town" ${canRest ? '' : 'disabled'}>
-        ${isFullVitals ? 'HP·MP가 이미 가득 찼어' : `휴식하기 (${restLabel}) · HP·MP 전부 회복`}
-      </button>
-      ${isFullVitals ? '' : '<div class="muted" style="margin-top: 5px; font-size: 11px;">휴식하면 연승 기록이 초기화돼.</div>'}
-      <div class="blessing-grid">${blessingBtnsHtml}</div>
-      <div class="muted" style="margin-top: 5px; font-size: 11px;">출정 축복은 한 번에 하나만 예약할 수 있어.</div>
-    </section>
+  renderKeepingScroll(
+    container,
+    `
+    <div class="one-screen town-screen">
+      <button type="button" class="btn btn-gold town-gate" data-action="open-view" data-view="dungeon">⚔️ 던전 출정</button>
 
-    <div class="facility-grid">
-      <button type="button" class="facility-card" id="fac-shop" data-action="town-facility" data-facility="shop">
-        <span class="facility-icon">🛒</span>
-        <span class="facility-name">원정 보급상점</span>
-        <span class="facility-desc">회복·마력 포션 / 전투 부적·강화 재료</span>
-      </button>
+      ${renderPresetStripHtml(state)}
 
-      <button type="button" class="facility-card" id="fac-library" data-action="town-facility" data-facility="library">
-        <span class="facility-icon">📚</span>
-        <span class="facility-name">마법 도서관</span>
-        <span class="facility-desc">전투 4슬롯 편성 / 고대 서적 해독 (${state.unlockedSkills.length}/${data.skills.length})</span>
-      </button>
-
-      <button type="button" class="facility-card" id="fac-workshop" data-action="town-facility" data-facility="workshop">
-        <span class="facility-icon">⚗️</span>
-        <span class="facility-name">연금 공방</span>
-        <span class="facility-desc">장비 강화 / 각인 전승 / 변이 / 슬롯 확장</span>
-      </button>
-
-      <button type="button" class="facility-card" id="fac-appraiser" data-action="town-facility" data-facility="appraiser">
-        <span class="facility-icon">🔍</span>
-        <span class="facility-name">감정소 · 분해소 ${relicCount > 0 ? `<span class="badge b-danger">${relicCount}</span>` : ''}</span>
-        <span class="facility-desc">미감정 유물 감정 / 여분 장비 분해</span>
-      </button>
-
-      <button type="button" class="facility-card facility-wide" id="fac-codex" data-action="town-facility" data-facility="codex">
-        <div class="row-between">
-          <div>
-            <span class="facility-icon" style="margin-right: 6px;">📖</span>
-            <span class="facility-name">미궁 도감 · 토벌 보상 ${claimableCodex > 0 ? `<span class="badge b-danger">🎁 ${claimableCodex}</span>` : ''}</span>
-          </div>
-          <span class="badge b-overclock mono">탐사 ${avgExp}%</span>
+      <section class="card inn-card">
+        <div class="card-head">
+          <span>🛏️ 광장 여관</span>
+          <span class="muted">${pendingCfg ? `다음 출정: ${pendingCfg.name}` : '축복은 하나만 예약'}</span>
         </div>
-        <span class="facility-desc">B1F~B10F+EX 탐사율 · 몬스터 도감 (${seenMobs}/${totalMobs}) & 처치 마일스톤 보상 · 변이 레시피 (${(state.codex?.discoveredMutations || []).length}/${(data.mutationRecipes || []).length})</span>
-      </button>
+        <button type="button" class="btn btn-primary" id="btn-rest-town" data-action="rest-town" ${canRest ? '' : 'disabled'}>
+          ${isFullVitals ? 'HP·MP가 이미 가득 찼어' : `휴식 (${restLabel}) · HP·MP 전부 회복 <small>연승 초기화</small>`}
+        </button>
+        <div class="blessing-grid">${blessingBtnsHtml}</div>
+      </section>
+
+      <div class="facility-grid" data-scroll-key="facilities">
+        <button type="button" class="facility-card" id="fac-shop" data-action="town-facility" data-facility="shop">
+          <span class="facility-name">🛒 원정 보급상점</span>
+          <span class="facility-desc">포션 · 부적 · 강화 재료</span>
+        </button>
+
+        <button type="button" class="facility-card" id="fac-library" data-action="town-facility" data-facility="library">
+          <span class="facility-name">📚 마법 도서관</span>
+          <span class="facility-desc">스킬 편성 · 해독 (${state.unlockedSkills.length}/${data.skills.length})</span>
+        </button>
+
+        <button type="button" class="facility-card" id="fac-workshop" data-action="town-facility" data-facility="workshop">
+          <span class="facility-name">⚗️ 연금 공방</span>
+          <span class="facility-desc">강화 · 각인 · 변이 · 저격 연성</span>
+        </button>
+
+        <button type="button" class="facility-card" id="fac-appraiser" data-action="town-facility" data-facility="appraiser">
+          <span class="facility-name">🔍 감정소 · 분해소</span>
+          ${
+            relicCount + junkCount > 0
+              ? `<span class="facility-alerts">${alert('❓ 유물', relicCount, '감정 대기 유물')}${junkCount > 0 ? `<span class="badge">♻️ 잡템 ${junkCount}</span>` : ''}</span>`
+              : '<span class="facility-desc">유물 감정 · 여분 장비 분해</span>'
+          }
+        </button>
+
+        <button type="button" class="facility-card facility-wide" id="fac-codex" data-action="town-facility" data-facility="codex">
+          <span class="row-between">
+            <span class="facility-name">📖 미궁 도감 · 토벌 보상</span>
+            ${claimableCodex > 0 ? alert('🎁 보상', claimableCodex, '받을 수 있는 도감 보상') : `<span class="badge b-overclock mono">탐사 ${avgExp}%</span>`}
+          </span>
+          <span class="facility-desc">탐사 ${avgExp}% · 몬스터 ${seenMobs}/${totalMobs} · 변이 ${(state.codex?.discoveredMutations || []).length}/${(data.mutationRecipes || []).length}</span>
+        </button>
+      </div>
     </div>
-  `;
+  `
+  );
 }
 
 /** Back bar plus two sub-view tabs, shared by Shop and Library. */

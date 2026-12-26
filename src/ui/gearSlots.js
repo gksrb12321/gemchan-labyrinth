@@ -41,6 +41,20 @@ export const RARITY_BADGE_CLASS = Object.freeze({
   신화: 'rarity-mythic',
 });
 
+/** Core material of each floor from B2F. Elites and guardians drop one each. */
+export const FLOOR_MATERIALS = Object.freeze([
+  { floorId: 'B2F', key: 'spore_core', icon: '🌿', name: 'B2F 부식 포자핵', short: '부식 포자핵', tone: 'tone-emerald' },
+  { floorId: 'B3F', key: 'power_coil', icon: '⚡', name: 'B3F 폭주 동력 코일', short: '동력 코일', tone: 'tone-gold' },
+  { floorId: 'B4F', key: 'frost_prism', icon: '❄️', name: 'B4F 영구동토 프리즘', short: '동토 프리즘', tone: 'tone-teal' },
+  { floorId: 'B5F', key: 'gravity_lens', icon: '🪐', name: 'B5F 뒤틀린 중력 렌즈', short: '중력 렌즈', tone: 'tone-curse' },
+  { floorId: 'B6F', key: 'memory_drop', icon: '💧', name: 'B6F 침수 기억의 물방울', short: '기억의 물방울', tone: 'tone-teal' },
+  { floorId: 'B7F', key: 'ash_ember', icon: '🔥', name: 'B7F 소각로 잔불핵', short: '잔불핵', tone: 'tone-gold' },
+  { floorId: 'B8F', key: 'silent_chime', icon: '🔕', name: 'B8F 무음의 결계 종편', short: '결계 종편', tone: 'tone-gold' },
+  { floorId: 'B9F', key: 'golden_scale', icon: '⚖️', name: 'B9F 황금 심판 천칭', short: '심판 천칭', tone: 'tone-gold' },
+  { floorId: 'B10F', key: 'debug_fragment', icon: '🧬', name: 'B10F 디버그 코어 조각', short: '코어 조각', tone: 'tone-curse' },
+  { floorId: 'EX', key: 'eternal_shard', icon: '🌌', name: 'EX 영원 균열 파편', short: '균열 파편', tone: 'tone-teal' },
+]);
+
 export function getRarityBadgeClass(rarity) {
   return RARITY_BADGE_CLASS[rarity] || '';
 }
@@ -102,7 +116,7 @@ export function renderKeepingScroll(container, html) {
 
 /**
  * One square grid cell. `tone` is a rarity-* or tone-* class that sets the border and glow colour.
- * Corners: `mark` top left, `badge` top right, `count` bottom right.
+ * Corners: `mark` top left, `badge` top right, `locked` bottom left, `count` bottom right.
  * `target` is the action a tap sends; the default opens the bag's inspect panel for `key`.
  */
 export function renderGridCellHtml({
@@ -115,6 +129,7 @@ export function renderGridCellHtml({
   badge = '',
   count = '',
   foot = '',
+  locked = false,
   open = false,
   extraClass = '',
   target = `data-action="inspect-item" data-item-key="${key}"`,
@@ -126,6 +141,7 @@ export function renderGridCellHtml({
       <span class="cell-ico" aria-hidden="true">${icon}</span>
       <span class="cell-name">${name}</span>
       ${foot ? `<span class="cell-foot">${foot}</span>` : ''}
+      ${locked ? '<span class="cell-lock" aria-hidden="true">🔒</span>' : ''}
       ${count ? `<span class="cell-count">${count}</span>` : ''}
     </button>
   `;
@@ -459,8 +475,9 @@ function renderGearInspectHtml(state, data, gear, db, slot, isEquipped) {
         : renderGearSummaryHtml(state, data, gear, db, slot, isEquipped);
 
   const equipBtn = isEquipped
-    ? `<button type="button" class="btn btn-sm" data-action="unequip-gear" data-eq-slot="${slot.eqKey}">해제</button>`
+    ? `<button type="button" class="btn btn-sm" data-action="unequip-gear" data-eq-slot="${slot.eqKey}">장착 해제</button>`
     : `<button type="button" class="btn btn-sm btn-primary" data-action="equip-gear" data-gear-uid="${gear.uid}">${db.slot === 'acc' ? `${slot.label}에 장착` : '장착'}</button>`;
+  const lockBtn = `<button type="button" class="btn btn-sm lock-btn ${gear.locked ? 'is-locked' : ''}" data-action="toggle-gear-lock" data-gear-uid="${gear.uid}" aria-label="${gear.locked ? '분해 잠금 해제' : '분해되지 않게 잠금'}">${gear.locked ? '🔓 해제' : '🔒 잠금'}</button>`;
   const workshopBtn = (sub, label, cls = '') =>
     `<button type="button" class="btn btn-sm ${cls}" data-action="open-facility" data-facility="workshop" data-sub="${sub}" data-slot="${slot.filterKey}" data-gear-uid="${gear.uid}">${label}</button>`;
 
@@ -474,13 +491,16 @@ function renderGearInspectHtml(state, data, gear, db, slot, isEquipped) {
       ${gear.fractured ? '<span class="badge b-danger">⚠️ 균열</span>' : ''}
     `,
     body: `
-      <div class="inspect-tabs" role="tablist">
-        ${tabs
-          .map(
-            ([key, label]) =>
-              `<button type="button" role="tab" class="${key === tab ? 'active' : ''}" aria-selected="${key === tab}" data-action="inspect-tab" data-inspect-tab="${key}" ${key === 'engravings' && maxSlots === 0 ? 'disabled' : ''}>${label}</button>`
-          )
-          .join('')}
+      <div class="inspect-top">
+        <div class="inspect-tabs" role="tablist">
+          ${tabs
+            .map(
+              ([key, label]) =>
+                `<button type="button" role="tab" class="${key === tab ? 'active' : ''}" aria-selected="${key === tab}" data-action="inspect-tab" data-inspect-tab="${key}" ${key === 'engravings' && maxSlots === 0 ? 'disabled' : ''}>${label}</button>`
+            )
+            .join('')}
+        </div>
+        ${lockBtn}
       </div>
       ${body}
     `,
