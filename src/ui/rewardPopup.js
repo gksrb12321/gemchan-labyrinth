@@ -1,6 +1,6 @@
 /**
  * Standalone reward popup / toast and level-up banner.
- * No imports and no game-state access: callers pass what was gained, this file only displays it.
+ * No game-state access: callers pass what was gained, this file only displays it.
  * Styles live in styles/main.css under "Reward Popup & Level-up"; rarity colours are in styles/components.css.
  *
  * - Cards and level-up overlays share one queue, so they never overlap.
@@ -8,16 +8,18 @@
  * - Every call returns a Promise that resolves once that popup has closed.
  */
 
+import { icon } from './icons.js';
+
 const REWARD_TYPES = {
-  gold: { icon: '🪙', label: '골드', tone: 'gold' },
-  shards: { icon: '◆', label: '마력 파편', tone: 'curse' },
-  catalysts: { icon: '❖', label: '심연의 촉매', tone: 'teal' },
-  exp: { icon: '✦', label: '경험치', tone: 'emerald' },
-  skillbook: { icon: '📖', label: '스킬북' },
-  gear: { icon: '⚔️', label: '장비' },
-  engraving: { icon: '💜', label: '각인' },
-  relic: { icon: '🔮', label: '미감정 유물' },
-  item: { icon: '🧪', label: '소모품' },
+  gold: { icon: icon('gold'), label: '골드', tone: 'gold' },
+  shards: { icon: icon('shard'), label: '마력 파편', tone: 'curse' },
+  catalysts: { icon: icon('catalyst'), label: '심연의 촉매', tone: 'teal' },
+  exp: { icon: icon('sparkle'), label: '경험치', tone: 'emerald' },
+  skillbook: { icon: icon('skillbook'), label: '스킬북' },
+  gear: { icon: icon('sword'), label: '장비' },
+  engraving: { icon: icon('engrave'), label: '각인' },
+  relic: { label: '미감정 유물' }, // Shown as a "?" tile tinted by its pre-rolled rarity
+  item: { icon: icon('potion'), label: '소모품' },
 };
 
 const RARITIES = {
@@ -30,11 +32,11 @@ const RARITIES = {
 };
 
 const SOURCES = {
-  combat: { icon: '⚔️', title: '전투 승리!' },
-  event: { icon: '✨', title: '이벤트 보상' },
-  appraisal: { icon: '🔍', title: '감정 완료' },
-  chest: { icon: '🎁', title: '상자 개봉' },
-  codex: { icon: '📚', title: '도감 보상' },
+  combat: { icon: icon('sword'), title: '전투 승리!' },
+  event: { icon: icon('sparkle'), title: '이벤트 보상' },
+  appraisal: { icon: icon('appraiser'), title: '감정 완료' },
+  chest: { icon: icon('gift'), title: '상자 개봉' },
+  codex: { icon: icon('codex'), title: '도감 보상' },
 };
 
 const STAT_LABELS = {
@@ -73,6 +75,14 @@ function el(tag, className, text) {
   return node;
 }
 
+/** An element that starts with an icon. The text is added as a text node, never as markup. */
+function iconEl(tag, className, svg, text = '') {
+  const node = el(tag, className);
+  node.innerHTML = svg;
+  if (text) node.append(` ${text}`);
+  return node;
+}
+
 function rarityKey(rarity) {
   if (Object.hasOwn(RARITIES, rarity)) return rarity;
   return Object.keys(RARITIES).find((key) => RARITIES[key] === rarity) || null;
@@ -92,10 +102,8 @@ function buildRewardRow(item) {
   const row = el('li', `reward-row${rarity ? ` rarity-${rarity}` : ''}`);
   if (type.tone) row.classList.add(`tone-${type.tone}`);
 
-  // Relics use a "?" tile tinted by their pre-rolled rarity, since emoji ignore text colour.
-  const isRelic = item.type === 'relic' && !item.icon;
-  const icon = el('span', `reward-ico${isRelic ? ' is-relic' : ''}`, isRelic ? '?' : item.icon || type.icon);
-  icon.setAttribute('aria-hidden', 'true');
+  const ico = type.icon ? iconEl('span', 'reward-ico', type.icon) : el('span', 'reward-ico is-relic', '?');
+  ico.setAttribute('aria-hidden', 'true');
 
   const text = el('div', 'reward-text');
   const name = el('span', 'reward-name', item.name || type.label);
@@ -104,7 +112,7 @@ function buildRewardRow(item) {
   const sub = [item.name && type.label, item.desc].filter(Boolean);
   if (sub.length) text.appendChild(el('span', 'reward-sub', sub.join(' · ')));
 
-  row.append(icon, text);
+  row.append(ico, text);
   if (item.amount !== undefined) {
     const isNamed = Boolean(item.name);
     const amount = isNamed ? `×${item.amount}` : formatDelta(item.amount);
@@ -188,7 +196,7 @@ function enqueue(entry) {
   });
 }
 
-function showToast(title, icon, items, duration) {
+function showToast(title, svg, items, duration) {
   let stack = document.getElementById('reward-toasts');
   if (!stack) {
     stack = el('div', 'toast-stack');
@@ -199,7 +207,7 @@ function showToast(title, icon, items, duration) {
   while (stack.children.length >= MAX_TOASTS) stack.firstElementChild.remove();
 
   const toast = el('div', 'reward-toast');
-  toast.appendChild(el('div', 'toast-title', `${icon} ${title}`));
+  toast.appendChild(iconEl('div', 'toast-title', svg, title));
   toast.appendChild(buildRewardList(items));
   stack.appendChild(toast);
 
@@ -220,7 +228,7 @@ function showToast(title, icon, items, duration) {
  * @param {object} options
  * @param {'combat'|'event'|'appraisal'|'chest'|'codex'} [options.source] Picks the default title and icon.
  * @param {string} [options.title] Overrides the default title.
- * @param {Array<{type: string, amount?: number, name?: string, rarity?: string, desc?: string, icon?: string}>} options.items
+ * @param {Array<{type: string, amount?: number, name?: string, rarity?: string, desc?: string}>} options.items
  *   type: gold | shards | catalysts | exp | skillbook | gear | engraving | relic | item
  *   rarity: common | uncommon | rare | epic | legendary | mythic (or the Korean label)
  *   Entries whose amount is 0 or less are skipped. If nothing is left, no popup appears.
@@ -250,7 +258,7 @@ export function showRewardPopup({
     duration: duration ?? 0,
     buildPanel() {
       const panel = el('div', 'reward-panel');
-      panel.appendChild(el('h2', 'reward-title', `${src.icon} ${heading}`));
+      panel.appendChild(iconEl('h2', 'reward-title', src.icon, heading));
       panel.appendChild(buildRewardList(shown));
       if (gemLine) panel.appendChild(el('p', 'fx-gem-line', gemLine));
       return panel;
@@ -317,7 +325,7 @@ export function showLevelUpBanner({
 
       if (newSkills.length) {
         const skills = el('div', 'levelup-skills');
-        skills.appendChild(el('strong', '', '📖 도서관에서 새 마법 해독 가능'));
+        skills.appendChild(iconEl('strong', '', icon('library'), '도서관에서 새 마법 해독 가능'));
         skills.appendChild(el('span', '', newSkills.join(', ')));
         panel.appendChild(skills);
       }

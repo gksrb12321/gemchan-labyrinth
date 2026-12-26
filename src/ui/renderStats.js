@@ -23,6 +23,7 @@ import {
   getRarityBadgeClass,
   renderEngravingStateBadgeHtml,
 } from './gearSlots.js';
+import { icon } from './icons.js';
 
 const fmtSigned = (n) => (n > 0 ? `+${n}` : n < 0 ? `${n}` : '0');
 const round = (n) => Number(n.toFixed(2));
@@ -248,10 +249,10 @@ function renderGearBadgeHtml(gear, data) {
   const enh = Math.max(0, Math.trunc(Number(gear.enhance) || 0));
   return `
     <span class="badge gear-badge ${rCls}">
-      <span aria-hidden="true">${SLOT_META_BY_KEY[gdb?.slot]?.icon || '⚔️'}</span>
+      <span aria-hidden="true">${SLOT_META_BY_KEY[gdb?.slot]?.icon || icon('sword')}</span>
       <span class="rarity-name ${rCls}">${gdb?.name || gear.id}</span>
       ${enh > 0 ? `<b class="mono">+${enh}</b>` : ''}
-      ${gear.fractured ? '<b class="c-red">⚠️ 균열</b>' : ''}
+      ${gear.fractured ? `<b class="c-red">${icon('fracture')} 균열</b>` : ''}
     </span>
   `;
 }
@@ -260,11 +261,11 @@ function renderRingSealHtml(state, data, activeCurses) {
   if (!hasGear(state, 'ring_abyss_seal')) return '';
   const target = getSealedCurseTarget(state, data);
   if (!target) {
-    return `<div class="gimmick-banner theme-tribunal" id="ui-ring-seal-info">💍 <strong>심연의 인장 반지</strong>: 봉인 대상 활성 저주 없음 (활성 저주 수 <strong>${activeCurses}개</strong>)</div>`;
+    return `<div class="gimmick-banner theme-tribunal" id="ui-ring-seal-info">${icon('acc')} <strong>심연의 인장 반지</strong>: 봉인 대상 활성 저주 없음 (활성 저주 수 <strong>${activeCurses}개</strong>)</div>`;
   }
   const gdb = data.gearsById[target.gear.id];
   const slotLabel = SLOT_META_BY_KEY[gdb?.slot]?.label || target.slotKey;
-  return `<div class="gimmick-banner theme-tribunal" id="ui-ring-seal-info">💍 <strong>심연의 인장 반지 봉인 대상</strong>: ${slotLabel} [${gdb?.name || target.gear.id}] ${target.engIndex + 1}번 슬롯 · <strong>${target.db.name}</strong> (페널티 무효 · 활성 저주 수 <strong>${activeCurses}개</strong> 유지)</div>`;
+  return `<div class="gimmick-banner theme-tribunal" id="ui-ring-seal-info">${icon('acc')} <strong>심연의 인장 반지 봉인 대상</strong>: ${slotLabel} [${gdb?.name || target.gear.id}] ${target.engIndex + 1}번 슬롯 · <strong>${target.db.name}</strong> (페널티 무효 · 활성 저주 수 <strong>${activeCurses}개</strong> 유지)</div>`;
 }
 
 function renderLoadoutHtml(state, data, activeCurses) {
@@ -291,15 +292,15 @@ function renderLoadoutHtml(state, data, activeCurses) {
   return `
     ${renderRingSealHtml(state, data, activeCurses)}
     <section class="card">
-      <div class="card-head"><span>⚔️ 장착 장비</span></div>
+      <div class="card-head"><span>${icon('sword')} 장착 장비</span></div>
       <div class="gear-badges">${gearHtml || '<span class="muted">장착한 장비가 없어.</span>'}</div>
     </section>
     <section class="card">
-      <div class="card-head"><span>📖 전투 술식</span></div>
+      <div class="card-head"><span>${icon('library')} 전투 술식</span></div>
       <div class="status-row">${skillHtml}</div>
     </section>
     <section class="card">
-      <div class="card-head"><span>💜 장착 각인 (${engravings.length}개)</span></div>
+      <div class="card-head"><span>${icon('engrave')} 장착 각인 (${engravings.length}개)</span></div>
       ${engHtml ? `<div class="eng-grid">${engHtml}</div>` : '<div class="muted">장비에 전승된 각인이 없어. 공방에서 각인을 끼워 봐!</div>'}
     </section>
   `;
@@ -335,9 +336,9 @@ export function renderStatsView(container, state, data) {
     <div class="one-screen stats-screen" data-tab="${tab}">
       <section class="card level-card">
         <div class="card-head">
-          <span>🧙‍♀️ 아카데미 수석 '젬쨩'</span>
+          <span>${icon('mage')} 아카데미 수석 '젬쨩'</span>
           <span class="row-gap">
-            ${state.endingCleared ? '<span class="badge b-overclock">🏆 엔딩 클리어</span>' : ''}
+            ${state.endingCleared ? `<span class="badge b-overclock">${icon('victory')} 엔딩 클리어</span>` : ''}
             <span class="badge b-overclock mono">Lv.${state.lv}</span>
           </span>
         </div>
@@ -348,8 +349,8 @@ export function renderStatsView(container, state, data) {
         </div>
       </section>
       <div class="sub-tabs" role="tablist">
-        <button type="button" class="sub-tab-btn ${tab === 'numbers' ? 'active' : ''}" id="stats-tab-numbers" data-action="stats-tab" data-stats-tab="numbers">📊 능력치</button>
-        <button type="button" class="sub-tab-btn ${tab === 'loadout' ? 'active' : ''}" id="stats-tab-loadout" data-action="stats-tab" data-stats-tab="loadout">🧩 장착 세팅</button>
+        <button type="button" class="sub-tab-btn ${tab === 'numbers' ? 'active' : ''}" id="stats-tab-numbers" data-action="stats-tab" data-stats-tab="numbers">${icon('stats')} 능력치</button>
+        <button type="button" class="sub-tab-btn ${tab === 'loadout' ? 'active' : ''}" id="stats-tab-loadout" data-action="stats-tab" data-stats-tab="loadout">${icon('armor')} 장착 세팅</button>
       </div>
       <div class="stats-body">${bodyHtml}</div>
     </div>

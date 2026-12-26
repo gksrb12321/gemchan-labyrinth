@@ -1079,7 +1079,7 @@ async function boot() {
         const skill = data.skillsById[res.skillId];
         showRewardPopup({
           title: '새 술식 습득!',
-          items: [{ type: 'skillbook', icon: '📘', name: skill.name, desc: skill.desc }],
+          items: [{ type: 'skillbook', name: skill.name, desc: skill.desc }],
           gemLine: res.gem?.text,
         });
       }

@@ -961,6 +961,8 @@ nav.bottom-nav button.active::before {
 .badge .ui-ico,
 .sp-chip .ui-ico,
 .currency-pill .ui-ico,
+.ms-chip .ui-ico,
+.floor-top .ui-ico,
 .cell-lock .ui-ico,
 .cell-crack .ui-ico { stroke-width: 2.2; }
 
@@ -968,7 +970,11 @@ nav.bottom-nav button.active::before {
 [data-icon] .ui-ico,
 .cell-ico > .ui-ico,
 .paperdoll-ico > .ui-ico,
+.reward-ico > .ui-ico,
 .menu-ico .ui-ico { display: block; margin-inline: auto; }
+
+.dpad-btn .ui-ico { display: block; width: 1.2em; height: 1.2em; margin: -0.1em auto; stroke-width: 2.2; }
+.ico-star { fill: currentColor; }
 
 /* The text follows without a visible space */
 .ck-hit .ui-ico,

@@ -186,7 +186,7 @@ function installFakeDom(savedState) {
   define('document', doc);
   define('fetch', async () => ({ ok: false }));
   const main = doc.getElementById('main-view');
-  const text = (node) => node.textContent + node.children.map(text).join(' ');
+  const text = (node) => (typeof node === 'string' ? node : node.textContent + node.children.map(text).join(' '));
   return {
     main,
     popups: () => doc.body.children.map(text),

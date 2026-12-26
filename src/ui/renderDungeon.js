@@ -34,6 +34,7 @@ import {
 } from '../engine/dungeon.js';
 import { INN_BLESSINGS } from '../engine/workshop.js';
 import { FLOOR_MATERIALS, getRarityBadgeClass, renderKeepingScroll } from './gearSlots.js';
+import { icon } from './icons.js';
 
 const FLOOR_TABS = [
   { id: 'B1F', short: 'B1F', sub: '외곽 회랑', theme: 'ruins', flag: 'b1fCleared' },
@@ -66,9 +67,9 @@ const GIMMICK_LINES = Object.freeze({
 
 /** Ids and effects belong to src/engine/state.js and combat.js. */
 export const CONTRACTS = Object.freeze([
-  { id: 'fortified', name: '🛡️ 철벽', effect: '적 HP +25%' },
-  { id: 'famine', name: '🥀 기근', effect: '회복 −25%' },
-  { id: 'fury', name: '🔥 격노', effect: '적 피해 +15%' },
+  { id: 'fortified', icon: icon('shield'), name: '철벽', effect: '적 HP +25%' },
+  { id: 'famine', icon: icon('famine'), name: '기근', effect: '회복 −25%' },
+  { id: 'fury', icon: icon('burn'), name: '격노', effect: '적 피해 +15%' },
 ]);
 const MAX_CONTRACTS = 2;
 const CONTRACT_BONUS = 15;
@@ -104,19 +105,19 @@ function renderMonsterNames(monsters) {
 
 function renderContractPicker(state, floorId, picked) {
   if (validateContracts(state, floorId, [CONTRACTS[0].id])) {
-    return '<div class="brief-locked">📜 이 층을 클리어하면 리스크 계약을 걸 수 있어~</div>';
+    return `<div class="brief-locked">${icon('contract')} 이 층을 클리어하면 리스크 계약을 걸 수 있어~</div>`;
   }
   const bonus = picked.length * CONTRACT_BONUS;
   const chips = CONTRACTS.map((c) => {
     const on = picked.includes(c.id);
     return `
       <button type="button" class="contract-chip ${on ? 'is-on' : ''}" data-action="toggle-risk-contract" data-contract="${c.id}" aria-pressed="${on}" ${!on && picked.length >= MAX_CONTRACTS ? 'disabled' : ''}>
-        <strong>${c.name}</strong><small>${c.effect}</small>
+        <strong>${c.icon} ${c.name}</strong><small>${c.effect}</small>
       </button>
     `;
   }).join('');
   return `
-    <div class="section-line"><strong>📜 리스크 계약 ${picked.length}/${MAX_CONTRACTS}</strong><span>${bonus > 0 ? `<b>골드·파편·유물 드롭률 +${bonus}%</b>` : `1개당 골드·파편·유물 드롭률 +${CONTRACT_BONUS}%`}</span></div>
+    <div class="section-line"><strong>${icon('contract')} 리스크 계약 ${picked.length}/${MAX_CONTRACTS}</strong><span>${bonus > 0 ? `<b>골드·파편·유물 드롭률 +${bonus}%</b>` : `1개당 골드·파편·유물 드롭률 +${CONTRACT_BONUS}%`}</span></div>
     <div class="contract-row">${chips}</div>
   `;
 }
@@ -146,7 +147,7 @@ function renderBriefing(state, data, floor) {
       </div>
       ${renderContractPicker(state, floor.id, contracts)}
       <div class="inspect-actions">
-        <button type="button" class="btn btn-gold" id="btn-sortie" data-action="confirm-sortie" data-floor="${floor.id}">⚔️ 이 층으로 출정${contracts.length > 0 ? ` · 계약 ${contracts.length}` : ''}</button>
+        <button type="button" class="btn btn-gold" id="btn-sortie" data-action="confirm-sortie" data-floor="${floor.id}">${icon('sword')} 이 층으로 출정${contracts.length > 0 ? ` · 계약 ${contracts.length}` : ''}</button>
       </div>
     </div>
   `;
@@ -160,7 +161,7 @@ function renderFloorSelectionView(container, state, data) {
   const cardsHtml = FLOOR_TABS.map((ft) => {
     const unlocked = isFloorUnlocked(state, ft.id);
     const cleared = ft.flag ? Boolean(state[ft.flag]) : Boolean(state.exMaxDepth > 1);
-    const mark = !unlocked ? '🔒' : ft.id === 'EX' ? `심도 ${state.exMaxDepth || 1}` : cleared ? '★' : '';
+    const mark = !unlocked ? icon('lock') : ft.id === 'EX' ? `심도 ${state.exMaxDepth || 1}` : cleared ? icon('star') : '';
     const status = !unlocked ? getFloorUnlockRequirementText(ft.id) : cleared ? '클리어' : '출정 가능';
     const open = ft === picked;
     return `
@@ -177,9 +178,9 @@ function renderFloorSelectionView(container, state, data) {
     <div class="one-screen sortie-screen" id="floor-select-screen">
       <div class="back-bar">
         <button type="button" class="btn btn-sm" data-action="open-view" data-view="town">← 도시 광장</button>
-        <strong>🗺️ 출정 층 선택</strong>
+        <strong>${icon('map')} 출정 층 선택</strong>
       </div>
-      ${pendingCfg ? `<div class="gimmick-banner theme-tribunal" id="pending-blessing-banner">✨ 출정 축복: <strong>${pendingCfg.name}</strong> (${pendingCfg.desc})</div>` : ''}
+      ${pendingCfg ? `<div class="gimmick-banner theme-tribunal" id="pending-blessing-banner">${icon('sparkle')} 출정 축복: <strong>${pendingCfg.name}</strong> (${pendingCfg.desc})</div>` : ''}
       <div class="inv-scroll" data-scroll-key="floors">
         <div class="floor-select-grid" role="group" aria-label="출정 가능 층 목록">${cardsHtml}</div>
       </div>
@@ -187,7 +188,7 @@ function renderFloorSelectionView(container, state, data) {
         picked
           ? renderBriefing(state, data, picked)
           : `<div class="pick-hint">층을 누르면 브리핑이 나와~ 귀환하면 탐사는 초기화되지만 보상은 그대로야!</div>
-             ${nextLocked ? `<div class="library-note is-locked">🔒 ${nextLocked.short}: ${getFloorUnlockRequirementText(nextLocked.id)}</div>` : ''}`
+             ${nextLocked ? `<div class="library-note is-locked">${icon('lock')} ${nextLocked.short}: ${getFloorUnlockRequirementText(nextLocked.id)}</div>` : ''}`
       }
     </div>
   `
@@ -322,33 +323,33 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
       ]
         .filter(Boolean)
         .join(' ');
-      const icon = isPlayer ? '🧙‍♀️' : isFar ? '' : iconMap[ch] || '';
+      const orbIcon = isPlayer ? '🧙‍♀️' : isFar ? '' : iconMap[ch] || '';
       const label = `${isPlayer ? '현재 위치, ' : ''}${orbNames[orb]} (${x},${y})${canGo ? ', 이동 가능' : ''}`;
-      gridHtml += `<button type="button" class="${cls}" style="grid-column:${x * 2 + 1};grid-row:${y * 2 + 1};" data-action="tap-tile" data-x="${x}" data-y="${y}" aria-label="${label}"><span class="node-orb">${icon}</span></button>`;
+      gridHtml += `<button type="button" class="${cls}" style="grid-column:${x * 2 + 1};grid-row:${y * 2 + 1};" data-action="tap-tile" data-x="${x}" data-y="${y}" aria-label="${label}"><span class="node-orb">${orbIcon}</span></button>`;
     }
   }
 
-  const dpadBtn = (id, dx, dy, icon, label) => {
+  const dpadBtn = (id, dx, dy, label) => {
     const canGo = canEnterRoom(state, layout, px, py, px + dx, py + dy);
-    return `<button type="button" class="btn btn-sm dpad-btn" id="btn-step-${id}" data-action="step-dir" data-dx="${dx}" data-dy="${dy}" aria-label="${label}" ${canGo ? '' : 'disabled'}>${icon}</button>`;
+    return `<button type="button" class="btn btn-sm dpad-btn" id="btn-step-${id}" data-action="step-dir" data-dx="${dx}" data-dy="${dy}" aria-label="${label}" ${canGo ? '' : 'disabled'}>${icon(id)}</button>`;
   };
 
   const gimmickIcons = {
-    B2F: '☠️',
-    B3F: '⚡',
-    B4F: '❄️',
-    B5F: '🪐',
-    B6F: '🌊',
-    B7F: '🔥',
-    B8F: '🔕',
-    B9F: '⚖️',
-    B10F: '🧬',
-    EX: '🌌',
+    B2F: 'poison',
+    B3F: 'spark',
+    B4F: 'chill',
+    B5F: 'gravity',
+    B6F: 'mana',
+    B7F: 'burn',
+    B8F: 'silence',
+    B9F: 'scale',
+    B10F: 'gene',
+    EX: 'rift',
   };
 
   const gimmickHtml = floorMeta.fieldGimmick
     ? `<div class="gimmick-banner theme-${theme}">
-        ${gimmickIcons[floorId] || '✦'}
+        ${icon(gimmickIcons[floorId])}
         <strong>${floorMeta.fieldGimmick.name}</strong>${floorId === 'EX' ? ` (현재 심도 ${exDepth})` : ''}: ${floorMeta.fieldGimmick.desc}
       </div>`
     : '';
@@ -356,13 +357,13 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
   const runBlessingCfg =
     state.runBlessing && state.runBlessing.remaining > 0 ? INN_BLESSINGS[state.runBlessing.id] : null;
   const runBlessingBadge = runBlessingCfg
-    ? `<span class="badge b-good" id="ui-run-blessing">✨ ${runBlessingCfg.name} (${state.runBlessing.remaining}전투)</span>`
+    ? `<span class="badge b-good" id="ui-run-blessing">${icon('sparkle')} ${runBlessingCfg.name} (${state.runBlessing.remaining}전투)</span>`
     : '';
 
   const activeContracts = CONTRACTS.filter((c) => state.activeContracts?.includes(c.id));
   const contractBadge =
     activeContracts.length > 0
-      ? `<span class="badge b-danger" id="ui-run-contracts" aria-label="리스크 계약 ${activeContracts.map((c) => c.name.split(' ')[1]).join(', ')}">📜 ${activeContracts.map((c) => c.name.split(' ')[0]).join('')}</span>`
+      ? `<span class="badge b-danger" id="ui-run-contracts" aria-label="리스크 계약 ${activeContracts.map((c) => c.name).join(', ')}">${icon('contract')} ${activeContracts.map((c) => c.icon).join('')}</span>`
       : '';
 
   const floorSpecificLegend = {
@@ -405,27 +406,27 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
 
   const bossClearHtml = bossDead
     ? `<div class="boss-clear-banner" id="boss-clear-panel">
-        <div style="font-weight: 800; color: var(--gold); margin-bottom: 6px;">🎉 ${floorId} 수문장 격파 완료!</div>
+        <div style="font-weight: 800; color: var(--gold); margin-bottom: 6px;">${icon('victory')} ${floorId} 수문장 격파 완료!</div>
         <div class="row-gap" style="flex-wrap: wrap;">
           ${
             floorId === 'EX'
-              ? `<button type="button" class="btn btn-gold" style="flex: 1;" id="btn-descend-floor" data-action="next-ex-depth">⬇️ 다음 층으로 내려가기 (심도 ${exDepth + 1})</button>`
+              ? `<button type="button" class="btn btn-gold" style="flex: 1;" id="btn-descend-floor" data-action="next-ex-depth">${icon('descend')} 다음 층으로 내려가기 (심도 ${exDepth + 1})</button>`
               : nextFloorId
-                ? `<button type="button" class="btn btn-gold" style="flex: 1;" id="btn-descend-floor" data-action="descend-next-floor" data-floor="${nextFloorId}">⬇️ 다음 층으로 내려가기 (${nextFloorId})</button>`
+                ? `<button type="button" class="btn btn-gold" style="flex: 1;" id="btn-descend-floor" data-action="descend-next-floor" data-floor="${nextFloorId}">${icon('descend')} 다음 층으로 내려가기 (${nextFloorId})</button>`
                 : ''
           }
-          <button type="button" class="btn btn-primary" style="flex: 1;" id="btn-boss-return-town" data-action="open-view" data-view="town">🚪 도시로 귀환</button>
+          <button type="button" class="btn btn-primary" style="flex: 1;" id="btn-boss-return-town" data-action="open-view" data-view="town">${icon('town')} 도시로 귀환</button>
         </div>
       </div>`
     : '';
 
   const exAdvanceBtn =
     floorId === 'EX' && !bossDead
-      ? `<button type="button" class="btn btn-sm btn-primary" id="btn-next-ex-depth" data-action="next-ex-depth" disabled>🌌 EX 심도 ${exDepth + 1} (수호자 처치 후)</button>`
+      ? `<button type="button" class="btn btn-sm btn-primary" id="btn-next-ex-depth" data-action="next-ex-depth" disabled>${icon('rift')} EX 심도 ${exDepth + 1} (수호자 처치 후)</button>`
       : '';
 
   const endingBtn = state.endingCleared
-    ? `<button type="button" class="btn btn-sm btn-gold" id="btn-open-ending" data-action="open-ending">🏆 엔딩 기록</button>`
+    ? `<button type="button" class="btn btn-sm btn-gold" id="btn-open-ending" data-action="open-ending">${icon('victory')} 엔딩 기록</button>`
     : '';
 
   container.innerHTML = `
@@ -448,12 +449,12 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
       </div>
 
       <div class="dpad-bar" aria-label="방 이동 조작">
-        <span class="muted" style="font-size: 11px;">${isWalking ? '👣 방 이동 중...' : '👣 옆방 이동 / 지나온 방은 빠른 이동'}</span>
+        <span class="muted" style="font-size: 11px;">${icon('explore')} ${isWalking ? '방 이동 중...' : '옆방 이동 / 지나온 방은 빠른 이동'}</span>
         <div class="dpad-btns">
-          ${dpadBtn('left', -1, 0, '⬅️', '왼쪽 방')}
-          ${dpadBtn('up', 0, -1, '⬆️', '위쪽 방')}
-          ${dpadBtn('down', 0, 1, '⬇️', '아래쪽 방')}
-          ${dpadBtn('right', 1, 0, '➡️', '오른쪽 방')}
+          ${dpadBtn('left', -1, 0, '왼쪽 방')}
+          ${dpadBtn('up', 0, -1, '위쪽 방')}
+          ${dpadBtn('down', 0, 1, '아래쪽 방')}
+          ${dpadBtn('right', 1, 0, '오른쪽 방')}
         </div>
       </div>
 
@@ -466,8 +467,8 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
       </div>
 
       <div class="row-gap" style="margin-top: 9px; flex-wrap: wrap;">
-        <button type="button" class="btn btn-primary" style="flex: 1;" data-action="open-view" data-view="town">🚪 도시로 귀환</button>
-        <button type="button" class="btn" data-action="toggle-legend">${state.showLegend ? '닫기' : '❓ 범례'}</button>
+        <button type="button" class="btn btn-primary" style="flex: 1;" data-action="open-view" data-view="town">${icon('town')} 도시로 귀환</button>
+        <button type="button" class="btn" data-action="toggle-legend">${state.showLegend ? '닫기' : `${icon('help')} 범례`}</button>
         ${exAdvanceBtn}
         ${endingBtn}
       </div>

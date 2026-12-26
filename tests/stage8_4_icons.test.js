@@ -4,10 +4,15 @@ import { readFile, readdir } from 'node:fs/promises';
 
 import { createCombatSession } from '../src/engine/combat.js';
 import { loadGameData } from '../src/engine/dataLoader.js';
+import { switchFloor } from '../src/engine/dungeon.js';
 import { createInitialState } from '../src/engine/state.js';
 import { ICON_NAMES, icon, mountIcons } from '../src/ui/icons.js';
+import { renderCodexView } from '../src/ui/renderCodex.js';
 import { renderCombatView } from '../src/ui/renderCombat.js';
+import { renderDungeonView } from '../src/ui/renderDungeon.js';
 import { renderInventoryView } from '../src/ui/renderInventory.js';
+import { renderStatsView } from '../src/ui/renderStats.js';
+import { renderSystemView } from '../src/ui/renderSystem.js';
 import { renderTownView } from '../src/ui/renderTown.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -37,7 +42,7 @@ test('Every icon name used by the screens and index.html exists', async () => {
   // Combat status chips: add(class, icon, short text, full text)
   for (const [, name] of (await read('src/ui/renderCombat.js')).matchAll(/\badd\([^;]*?,\s*'(\w+)',\s*['`]/g)) used.add(name);
   for (const [, name] of (await read('index.html')).matchAll(/data-icon="(\w+)"/g)) used.add(name);
-  assert.ok(used.size > 50, `${used.size} names found`);
+  assert.ok(used.size > 65, `${used.size} names found`);
   assert.deepEqual([...used].filter((name) => !ICON_NAMES.includes(name)), []);
 });
 
@@ -68,6 +73,10 @@ test('Icon markup never ends up in a tooltip or an accessible name', () => {
   for (const workshopSubView of ['enhance', 'engrave', 'mutate', 'expand', 'craft']) {
     add(renderTownView, fresh({ townFacility: 'workshop', workshopSubView }), data);
   }
+  for (const statsTab of ['numbers', 'loadout']) add(renderStatsView, fresh({ statsTab }), data);
+  for (const codexTab of ['floors', 'monsters', 'recipes']) add(renderCodexView, fresh({ codexTab }), data);
+  add(renderSystemView, fresh(), { getStatus: () => ({ storageAvailable: true, saveVersion: 8 }), encode: () => '' });
+  for (const sortieFloorId of [null, 'B1F', 'B2F']) add(renderDungeonView, fresh({ view: 'dungeon', sortieFloorId }), data);
   const ctx = createCombatSession({ state: fresh(), data, mobId: 'goblin_raider', floorId: 'B1F', rng: () => 0.99 });
   Object.assign(ctx.combat, { shield: 5, playerPoison: 2, calcGauge: 100 });
   Object.assign(ctx.combat.enemy, { shield: 5, burn: 2, reflect: true });
@@ -77,4 +86,32 @@ test('Icon markup never ends up in a tooltip or an accessible name', () => {
     assert.match(html, /<svg class="ui-ico /);
     assert.doesNotMatch(html, /(?:title|aria-label)="[^"]*<svg/);
   }
+});
+
+test('Exploring: buttons and badges use icons, while the map, its legend and the feed keep emoji', () => {
+  const s = createInitialState(data);
+  assert.equal(switchFloor(s, 'B1F').ok, true);
+  s.floorStates.B1F.flags.bossDead = true;
+  s.stepFeed = [{ floorId: 'B1F', x: 0, y: 0, kind: 'loot', icon: '🪙', text: '골드' }];
+  Object.assign(s, {
+    showLegend: true,
+    endingCleared: true,
+    activeContracts: ['fortified', 'famine'],
+    runBlessing: { id: 'meal', remaining: 2 },
+  });
+  const box = { innerHTML: '' };
+  renderDungeonView(box, s, data);
+  const html = box.innerHTML;
+
+  assert.match(html, /<span class="node-orb">🧙‍♀️<\/span>/);
+  assert.match(html, /<span>🕹️레버<\/span>/);
+  assert.match(html, /<span class="step-feed-ico">🪙<\/span>/);
+  assert.match(html, /aria-label="리스크 계약 철벽, 기근"/);
+  for (const id of ['left', 'up', 'down', 'right']) {
+    assert.ok(html.match(new RegExp(`id="btn-step-${id}"[^>]*>(.*?)</button>`))[1] === icon(id), id);
+  }
+  const buttons = [...html.matchAll(/<button[^>]*class="btn[^>]*>.*?<\/button>/gs)].map(([button]) => button);
+  const badges = [...html.matchAll(/<span class="badge[^>]*>.*?<\/span>/gs)].map(([badge]) => badge);
+  assert.ok(buttons.length >= 8 && badges.length >= 4);
+  assert.doesNotMatch([...buttons, ...badges].join(''), /\p{Extended_Pictographic}/u);
 });

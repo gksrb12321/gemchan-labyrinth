@@ -2,6 +2,8 @@
  * System screen: Versioned Save Management (v4) + Interactive 1,000-fight Balance & Stress Simulator.
  */
 
+import { icon } from './icons.js';
+
 export function renderSystemView(container, state, saveManager, simReport = null) {
   const status = saveManager.getStatus();
   const code = saveManager.encode(state);
@@ -40,7 +42,7 @@ export function renderSystemView(container, state, saveManager, simReport = null
   container.innerHTML = `
     <section class="card">
       <div class="card-head">
-        <span>💾 세이브 관리</span>
+        <span>${icon('save')} 세이브 관리</span>
         <span class="badge mono">saveVersion v${status.saveVersion}</span>
       </div>
       <div class="status-row" style="margin-bottom: 9px;">${storageBadge}</div>
@@ -49,18 +51,18 @@ export function renderSystemView(container, state, saveManager, simReport = null
       </p>
       <textarea class="save-area" id="save-code" aria-label="세이브 백업 코드">${code}</textarea>
       <div class="row-gap" style="margin-top: 9px;">
-        <button type="button" class="btn btn-primary" style="flex: 1;" data-action="copy-save">📋 코드 복사</button>
-        <button type="button" class="btn btn-gold" style="flex: 1;" data-action="import-save">📥 코드 불러오기</button>
+        <button type="button" class="btn btn-primary" style="flex: 1;" data-action="copy-save">${icon('copy')} 코드 복사</button>
+        <button type="button" class="btn btn-gold" style="flex: 1;" data-action="import-save">${icon('load')} 코드 불러오기</button>
       </div>
       <button type="button" class="btn btn-danger" style="width: 100%; margin-top: 9px;" data-action="reset-save">
-        🗑️ 세이브 처음부터 초기화
+        ${icon('trash')} 세이브 처음부터 초기화
       </button>
     </section>
 
     <section class="card">
       <div class="card-head">
-        <span>⚡ 1,000판 밸런스 & 트리거 스트레스 검증</span>
-        <button type="button" class="btn btn-sm btn-gold" id="btn-run-sim" data-action="run-sim">▶ 1,000판 실행</button>
+        <span>${icon('spark')} 1,000판 밸런스 & 트리거 스트레스 검증</span>
+        <button type="button" class="btn btn-sm btn-gold" id="btn-run-sim" data-action="run-sim">${icon('play')} 1,000판 실행</button>
       </div>
       ${simHtml}
     </section>
