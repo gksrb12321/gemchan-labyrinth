@@ -23,7 +23,7 @@ function renderRelicRow(relic, state, data) {
   const validRarity = isValidRarity(relic.rolledRarity);
   const hasPool =
     RELIC_KINDS.includes(relic.kind) && validRarity && getRelicCandidates(relic, data).length > 0;
-  const cost = getAppraisalCost(relic);
+  const cost = getAppraisalCost(relic, state);
   const canOpen = hasPool && cost !== null;
   const canAppraise = canOpen && (state.gold || 0) >= cost;
   const rarityCls = validRarity ? `rarity-card ${getRarityBadgeClass(relic.rolledRarity)}` : '';
@@ -55,7 +55,7 @@ function renderAppraiseSection(relics, state, data) {
 
 function renderDismantleRow(gear, data) {
   const db = data.gearsById[gear.id];
-  const reward = DISMANTLE_REWARDS[db.rarity] || DISMANTLE_REWARDS.일반;
+  const reward = DISMANTLE_REWARDS[db.rarity];
   const rCls = getRarityBadgeClass(db.rarity);
   const engCount = (gear.engravings || []).length;
   return `
@@ -64,8 +64,8 @@ function renderDismantleRow(gear, data) {
         ${formatGearTitleHtml(db, gear)} <span class="badge ${rCls}">${db.rarity}</span>
         <div class="muted">분해 시 골드 +${reward.gold}, 파편 +${reward.shards}${engCount > 0 ? ` (장착 각인 ${engCount}개 안전 회수)` : ''}</div>
       </div>
-      <button type="button" class="btn btn-sm btn-danger" data-action="dismantle-gear" data-gear-uid="${gear.uid}">
-        ♻️ 분해
+      <button type="button" class="btn btn-sm btn-danger" data-action="dismantle-gear" data-gear-uid="${gear.uid}" ${gear.locked === true ? 'disabled' : ''}>
+        ${gear.locked === true ? '🔒 잠김' : '♻️ 분해'}
       </button>
     </div>
   `;
@@ -98,9 +98,9 @@ function renderDismantleSection(spareGear, data) {
 }
 
 export function renderAppraiserView(container, state, data) {
-  const relics = state.unidentifiedRelics || [];
+  const relics = (state.unidentifiedRelics || []).filter(Boolean);
   const equippedSet = new Set(Object.values(state.equipped || {}));
-  const spareGear = state.inventoryGear.filter((g) => !equippedSet.has(g.uid) && data.gearsById[g.id]);
+  const spareGear = state.inventoryGear.filter((g) => g && !equippedSet.has(g.uid) && isValidRarity(data.gearsById[g.id]?.rarity));
   const isDismantle = state.appraiserSubView === 'dismantle';
 
   container.innerHTML = `

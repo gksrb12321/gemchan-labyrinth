@@ -171,7 +171,7 @@ test('Town Library unlocks skills, swaps 4-slot deck without duplicates, and com
   assert.equal(unequippedCast.reason, 'not_equipped');
 });
 
-test('SaveManager handles blocked localStorage without throwing and migrates v1-v6 to v7', () => {
+test('SaveManager handles blocked localStorage without throwing and migrates v1-v7 to v8', () => {
   const brokenStorage = {
     getItem() {
       throw new Error('SecurityError: localStorage disabled in content://');
@@ -193,7 +193,7 @@ test('SaveManager handles blocked localStorage without throwing and migrates v1-
   assert.equal(saveRes.ok, false);
   assert.equal(saveRes.fallback, 'memory');
   assert.equal(sm.getStatus().storageAvailable, false);
-  assert.equal(sm.getStatus().saveVersion, 7);
+  assert.equal(sm.getStatus().saveVersion, 8);
 
   const loadRes = sm.load();
   assert.equal(loadRes.ok, true);
@@ -202,11 +202,11 @@ test('SaveManager handles blocked localStorage without throwing and migrates v1-
 
   const code = encodeSaveCode(state);
   const decoded = decodeSaveCode(code, data);
-  assert.equal(decoded.saveVersion, 7);
+  assert.equal(decoded.saveVersion, 8);
   assert.equal(decoded.gold, 321);
   assert.deepEqual(decoded.equippedSkills, ['focus_pulse', 'shield', 'blade', 'burst']);
 
-  // Legacy v2 save migrates cleanly to v7 with all 11 procedural zones + Codex rewards + stepFeed
+  // Legacy v2 save migrates cleanly to v8 with all 11 procedural zones + Codex rewards + stepFeed
   const legacyV2Json = JSON.stringify({
     saveVersion: 2,
     tab: 'workshop',
@@ -216,7 +216,7 @@ test('SaveManager handles blocked localStorage without throwing and migrates v1-
     mp: 40,
   });
   const migrated = decodeSaveCode(legacyV2Json, data);
-  assert.equal(migrated.saveVersion, 7);
+  assert.equal(migrated.saveVersion, 8);
   assert.equal(migrated.view, 'town');
   assert.equal(migrated.townFacility, 'workshop');
   assert.equal(migrated.gearSlotFilter, 'all');

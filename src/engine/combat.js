@@ -9,6 +9,8 @@
 
 import { EventBus, MAX_TRIGGER_DEPTH } from './eventBus.js';
 import {
+  FLOOR_MATERIAL_KEYS,
+  healingMultiplier,
   findEquippedEngraving,
   getAllEquippedEngravings,
   hasActiveCursePenalty,
@@ -273,6 +275,7 @@ export function computeEnemyIntentSnapshot(state, data, combat) {
   }
   if (e.berserk && outgoingDmg > 0) outgoingDmg = Math.round(outgoingDmg * 1.75);
   if (combat.enemyWeakened && outgoingDmg > 0) outgoingDmg = Math.round(outgoingDmg * 0.7);
+  if (outgoingDmg > 0 && combat.contracts?.includes('fury')) outgoingDmg = Math.round(outgoingDmg * 115 / 100);
 
   const effectiveDodge = cantDodge
     ? 0
@@ -971,8 +974,11 @@ export function createCombatSession({
   const stNow = getEffectiveStats(state, data);
   let scaledHp = mob.passive === 'doppel_mirror_gem' ? Math.max(mob.maxHp, stNow.maxHp * 4) : mob.maxHp;
   if (exScale > 1) scaledHp = Math.round(scaledHp * exScale);
+  const contracts = state.inDungeon && state.currentFloor === floorId ? [...(state.activeContracts || [])] : [];
+  if (contracts.includes('fortified')) scaledHp = Math.round(scaledHp * 125 / 100);
 
   const combat = {
+    contracts,
     mobId,
     floorId,
     dropDepth,
@@ -2442,6 +2448,7 @@ export function useCombatSkill(ctx, skillId) {
     if (hasActiveCursePenalty(state, data, 'pain_circuit')) healMult *= 0.5;
     if (hasActiveCursePenalty(state, data, 'deaths_edge')) healMult *= 0.5;
     if (combat.furnaceFieldActive) healMult *= 0.6;
+    healMult *= healingMultiplier(state, combat);
 
     if (skillId === 'potion') {
       if ((state.potions || 0) < 1) return { ok: false, reason: 'cost' };
@@ -3001,30 +3008,21 @@ export function checkCombatEnd(ctx) {
       (e) => e.id === 'c_gold_1'
     ).length;
     if (commonGoldCount > 0) goldMult += 0.1 * commonGoldCount;
-    const gGain = Math.round(combat.enemy.gold * goldMult * 0.4);
-    const sGain = Math.round(combat.enemy.shards * 0.4);
+    const contractCount = combat.contracts?.length ?? 0;
+    const rewardPct = 100 + 15 * contractCount;
+    const gGain = Math.round(combat.enemy.gold * goldMult * 0.4 * rewardPct / 100);
+    const sGain = Math.round(combat.enemy.shards * 0.4 * rewardPct / 100);
 
     state.gold += gGain;
     state.shards += sGain;
+    if (contractCount) addCombatLog(combat, `계약 ${contractCount}개 승리 보상 · 골드 +${gGain}, 파편 +${sGain}`, 'c-gold');
     state.exp += combat.enemy.exp;
     state.mp = Math.min(st.maxMp, state.mp + cc.mpPostCombatRegen);
 
     state.materials = state.materials || {};
     let materialKey = null;
     if (['정예', '수문장', '최종 보스'].includes(combat.enemy.tier)) {
-      const matMap = {
-        B2F: 'spore_core',
-        B3F: 'power_coil',
-        B4F: 'frost_prism',
-        B5F: 'gravity_lens',
-        B6F: 'memory_drop',
-        B7F: 'ash_ember',
-        B8F: 'silent_chime',
-        B9F: 'golden_scale',
-        B10F: 'debug_fragment',
-        EX: 'eternal_shard',
-      };
-      const mKey = matMap[combat.floorId];
+      const mKey = FLOOR_MATERIAL_KEYS[combat.floorId];
       if (mKey) {
         state.materials[mKey] = (state.materials[mKey] || 0) + 1;
         materialKey = mKey;
@@ -3041,7 +3039,7 @@ export function checkCombatEnd(ctx) {
         );
       } else {
         const relicEyeMult = getRelicEyeMultiplier(state);
-        const kind = rollPrimaryRelicDrop(dropSource, { rng, relicEyeMult });
+        const kind = rollPrimaryRelicDrop(dropSource, { rng, relicEyeMult, contractCount });
         if (kind) {
           droppedRelicLabel =
             kind === 'gear'
@@ -3076,7 +3074,7 @@ export function checkCombatEnd(ctx) {
 
     bus.emit(
       'onKill',
-      { ctx, enemy: combat.enemy, goldGained: gGain, killedByDot: combat.killedByDot, droppedRelic: Boolean(droppedRelicLabel) },
+      { ctx, enemy: combat.enemy, goldGained: gGain, shardsGained: sGain, killedByDot: combat.killedByDot, droppedRelic: Boolean(droppedRelicLabel) },
       0
     );
 

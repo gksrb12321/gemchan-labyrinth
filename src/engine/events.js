@@ -4,6 +4,9 @@
  */
 
 import {
+  addProficiencyXp,
+  healingMultiplier,
+  proficiencyPrice,
   getAllEquippedEngravings,
   getAllEquippedGear,
   grantSkillBook,
@@ -279,6 +282,7 @@ export function resolveDungeonEvent({
             state.inventoryGear.push({
               uid: nextUid(state, 'g'),
               id: 'dagger_mana',
+              locked: false,
               extraSlots: 0,
               enhance: 0,
               fractured: false,
@@ -530,6 +534,7 @@ export function resolveDungeonEvent({
 
   // 10. Purifying Holy Water Pool
   if (eventId === 'evt_purify_pool') {
+    const heal = Math.round(30 * healingMultiplier(state));
     const activeEquipped = getAllEquippedEngravings(state).find((e) => isActiveCurse(e, data));
     return {
       type: 'modal',
@@ -555,12 +560,12 @@ export function resolveDungeonEvent({
           },
         },
         {
-          label: '🫧 성수 마시기 (HP +30, MP +20)',
+          label: `🫧 성수 마시기 (HP +${heal}, MP +20)`,
           cls: 'btn-gold',
           action: () => {
             markDone();
             const st = getEffectiveStats(state, data);
-            state.hp = Math.min(st.maxHp, state.hp + 30);
+            state.hp = Math.min(st.maxHp, state.hp + heal);
             state.mp = Math.min(st.maxMp, state.mp + 20);
             return { type: 'message', gem: { mood: 'happy', text: '크으~ 머리까지 맑아지는 기분이야!' } };
           },
@@ -704,18 +709,19 @@ export function resolveDungeonEvent({
 
   // 14. Warm Mana Hot Spring (Gem-chan Exclusive)
   if (eventId === 'evt_warm_spring') {
+    const hpPct = 40 * healingMultiplier(state);
     return {
       type: 'modal',
       title: '♨️ 따뜻한 마력 온천',
       body: '부서진 배관 사이로 김이 모락모락 나는 천연 마력 온천이 고여 있다. 잠깐 발만 담가도 마력이 차오른다.',
       choices: [
         {
-          label: '♨️ 잠깐 발 담그며 재정비 (HP +40%, MP +40%)',
+          label: `♨️ 잠깐 발 담그며 재정비 (HP +${hpPct}%, MP +40%)`,
           cls: 'btn-primary',
           action: () => {
             markDone();
             const st = getEffectiveStats(state, data);
-            state.hp = Math.min(st.maxHp, state.hp + Math.round(st.maxHp * 0.4));
+            state.hp = Math.min(st.maxHp, state.hp + Math.round(st.maxHp * 0.4 * healingMultiplier(state)));
             state.mp = Math.min(st.maxMp, state.mp + Math.round(st.maxMp * 0.4));
             return {
               type: 'message',
@@ -843,10 +849,14 @@ export function resolveDungeonEvent({
           cls: 'btn-primary',
           disabled: !eqWeapon || state.gold < 70 || state.shards < 30,
           action: () => {
+            if (!eqWeapon) return { ok: false, reason: 'not_found' };
+            if (state.gold < 70) return { ok: false, reason: 'insufficient_gold' };
+            if (state.shards < 30) return { ok: false, reason: 'insufficient_shards' };
             markDone();
             state.gold -= 70;
             state.shards -= 30;
             eqWeapon.extraSlots = (eqWeapon.extraSlots || 0) + 1;
+            addProficiencyXp(state, 'alchemy', 10);
             return {
               type: 'message',
               gem: {
@@ -1254,14 +1264,18 @@ export function resolveDungeonEvent({
     );
     const quoteOf = (gear) => {
       const row = ENHANCE_TABLE[(gear.enhance || 0) + 1];
-      return { gold: Math.ceil(row.gold * 0.6), shards: Math.ceil(row.shards * 0.6) };
+      return { gold: proficiencyPrice(state, 'alchemy', Math.ceil(row.gold * 0.6)), shards: Math.ceil(row.shards * 0.6) };
     };
     const forgeGear = (gear) => {
       const cost = quoteOf(gear);
+      if (state.gold < cost.gold) return { ok: false, reason: 'insufficient_gold' };
+      if (state.shards < cost.shards) return { ok: false, reason: 'insufficient_shards' };
+      if ((state.catalysts || 0) < (cost.catalysts || 0)) return { ok: false, reason: 'insufficient_catalysts' };
       const name = data.gearsById[gear.id]?.name || gear.id;
       markDone();
       state.gold -= cost.gold;
       state.shards -= cost.shards;
+      addProficiencyXp(state, 'alchemy', 5);
       if (rng() < chance) {
         gear.enhance = (gear.enhance || 0) + 1;
         clampVitals(state, data);
@@ -1342,7 +1356,7 @@ export function resolveDungeonEvent({
     const quoteOf = (gear) => {
       const row = ENHANCE_TABLE[(gear.enhance || 0) + 1];
       return {
-        gold: Math.ceil(row.gold * 0.6),
+        gold: proficiencyPrice(state, 'alchemy', Math.ceil(row.gold * 0.6)),
         shards: Math.ceil(row.shards * 0.6),
         catalysts: row.catalysts,
         chance: (row.success - 10) / 100,
@@ -1350,10 +1364,14 @@ export function resolveDungeonEvent({
     };
     const pressGear = (gear) => {
       const cost = quoteOf(gear);
+      if (state.gold < cost.gold) return { ok: false, reason: 'insufficient_gold' };
+      if (state.shards < cost.shards) return { ok: false, reason: 'insufficient_shards' };
+      if ((state.catalysts || 0) < (cost.catalysts || 0)) return { ok: false, reason: 'insufficient_catalysts' };
       const name = data.gearsById[gear.id]?.name || gear.id;
       markDone();
       state.gold -= cost.gold;
       state.shards -= cost.shards;
+      addProficiencyXp(state, 'alchemy', 5);
       state.catalysts = (state.catalysts || 0) - cost.catalysts;
       if (rng() < cost.chance) {
         gear.enhance = (gear.enhance || 0) + 1;
@@ -1914,7 +1932,7 @@ export function resolveDungeonEvent({
     let healMult = 1;
     if (hasActiveCursePenalty(state, data, 'pain_circuit')) healMult *= 0.5;
     if (hasActiveCursePenalty(state, data, 'deaths_edge')) healMult *= 0.5;
-    const heal = Math.round(st.maxHp * 0.35 * healMult);
+    const heal = Math.round(st.maxHp * 0.35 * healMult * healingMultiplier(state));
     return {
       type: 'modal',
       title: '🪙 배고픈 헌금 제단',
@@ -2064,7 +2082,7 @@ export function resolveDungeonEvent({
   // 40. Relic Roulette: feed the lowest-rarity unidentified gear relic for a best-of-5 reroll
   if (eventId === 'evt_relic_roulette') {
     const stake = (state.unidentifiedRelics || [])
-      .filter((r) => r.kind === 'gear' && rarityRank(r) >= 0)
+      .filter((r) => r?.kind === 'gear' && !Object.hasOwn(r, 'targetSlot') && rarityRank(r) >= 0)
       .sort((a, b) => rarityRank(a) - rarityRank(b))[0];
     const hasDice = hasGear(state, 'dice_gambler');
     const chance = hasDice ? 0.65 : 0.55;
@@ -2080,9 +2098,12 @@ export function resolveDungeonEvent({
           cls: 'btn-danger',
           disabled: !stake || state.gold < 20,
           action: () => {
+            const index = state.unidentifiedRelics.indexOf(stake);
+            if (!stake || index < 0) return { ok: false, reason: 'not_found' };
+            if (state.gold < 20) return { ok: false, reason: 'insufficient_gold' };
             markDone();
             state.gold -= 20;
-            state.unidentifiedRelics = state.unidentifiedRelics.filter((r) => r.uid !== stake.uid);
+            state.unidentifiedRelics.splice(index, 1);
             if (rng() < chance) {
               const relic = grantEventRelic(state, { kind: 'gear', floorId, label: '룰렛 당첨 장비' }, rng, 5);
               const text = `당첨~!! (${stake.rolledRarity}) 넣고 (${relic.rolledRarity}) 뽑았어! 도박은 나쁜 거지만 이기는 도박은 과학이야♡`;

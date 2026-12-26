@@ -1,13 +1,16 @@
 /**
- * Stage 6-1 Appraiser & Gear Dismantle engine.
+ * Appraisal, targeted gear relics, locks and dismantling.
  * - Primary 10,000-slot drop tables by explicit source (combat / chest / purple / event).
  * - Secondary 10,000-slot appraisal tables by (source, kind) with floor-cumulative unlocks and 6th tier (신화).
  * - Pre-rolled relic rarity at creation (`grantUnidentifiedRelic`); appraisal draws item ID within that rarity only.
  * - Safe transactional appraisal: validates location, relic, kind, rarity, gold, and non-empty candidate pool before mutating state.
- * - Dismantle spare unequipped gear into 40% gold + mana shards while returning socketed engravings.
+ * - Pay the fixed rarity reward once and return socketed engravings in order.
  */
 
-import { findEquippedEngraving, getAllEquippedEngravings, isCommonEngraving, nextUid } from './state.js';
+import {
+  FLOOR_MATERIAL_KEYS, addProficiencyXp, getAllEquippedEngravings, isCommonEngraving,
+  nextUid, proficiencyPrice, validId,
+} from './state.js';
 
 export const RELIC_KINDS = Object.freeze(['gear', 'engraving', 'relic_box']);
 const VALID_RELIC_KIND_SET = new Set(RELIC_KINDS);
@@ -27,9 +30,9 @@ export function isValidRarity(rarity) {
   return typeof rarity === 'string' && Object.hasOwn(APPRAISAL_COSTS, rarity);
 }
 
-export function getAppraisalCost(relicOrRarity) {
+export function getAppraisalCost(relicOrRarity, state = null) {
   const rarity = typeof relicOrRarity === 'string' ? relicOrRarity : relicOrRarity?.rolledRarity;
-  return isValidRarity(rarity) ? APPRAISAL_COSTS[rarity] : null;
+  return isValidRarity(rarity) ? proficiencyPrice(state, 'appraisal', APPRAISAL_COSTS[rarity]) : null;
 }
 
 export const DISMANTLE_REWARDS = Object.freeze({
@@ -320,26 +323,24 @@ export function getRelicEyeMultiplier(state) {
   const equipped = getAllEquippedEngravings(state).filter((e) => e.id === 'relic_eye');
   if (equipped.length === 0) return 1.0;
   if (equipped.some((e) => e.state !== 'purified')) return 1.4;
-  return findEquippedEngraving(state, 'relic_eye') ? 1.2 : 1.0;
+  return 1.2;
 }
 
-export function getPrimaryDropDistribution(source, { relicEyeMult = 1.0 } = {}) {
+export function getPrimaryDropDistribution(source, { relicEyeMult = 1, contractCount = 0 } = {}) {
+  if (!Object.hasOwn(PRIMARY_DROP_TABLES, source)) return null;
   const base = PRIMARY_DROP_TABLES[source];
-  if (!base) return null;
-  const isCombat = COMBAT_DROP_SOURCES.has(source);
-  const mult = isCombat ? relicEyeMult : 1.0;
-  const gear = Math.round(base.gear * mult);
-  let engraving = Math.round(base.engraving * mult);
-  if (source === 'normal' || source === 'ambush') {
-    engraving = Math.min(500, engraving);
-  }
-  const relic_box = base.relic_box;
-  const none = Math.max(0, 10000 - gear - engraving - relic_box);
-  return { gear, engraving, relic_box, none };
+  if (!COMBAT_DROP_SOURCES.has(source)) return { ...base };
+  const count = Math.max(0, Math.min(2, Math.trunc(contractCount) || 0));
+  const multiplier = Math.min(170, Math.round(100 * relicEyeMult) + 15 * count);
+  const gear = Math.round(base.gear * multiplier / 100);
+  let engraving = Math.round(base.engraving * multiplier / 100);
+  if (source === 'normal' || source === 'ambush') engraving = Math.min(500, engraving);
+  const { relic_box } = base;
+  return { gear, engraving, relic_box, none: 10000 - gear - engraving - relic_box };
 }
 
-export function rollPrimaryRelicDrop(source, { rng = Math.random, relicEyeMult = 1.0 } = {}) {
-  const dist = getPrimaryDropDistribution(source, { relicEyeMult });
+export function rollPrimaryRelicDrop(source, { rng = Math.random, relicEyeMult = 1, contractCount = 0 } = {}) {
+  const dist = getPrimaryDropDistribution(source, { relicEyeMult, contractCount });
   if (!dist) return null;
   const roll = toSlot(rng);
   if (roll < dist.gear) return 'gear';
@@ -410,14 +411,39 @@ export function rollAppraisalBucket(weights, rng = Math.random) {
   return null;
 }
 
-export function grantUnidentifiedRelic(state, meta, rng = Math.random) {
+function validTarget({ kind, source, floorId, targetSlot }) {
+  return kind === 'gear' && source === 'event' && typeof floorId === 'string' && Object.hasOwn(FLOOR_MATERIAL_KEYS, floorId)
+    && ['weapon', 'armor', 'acc'].includes(targetSlot);
+}
+
+function targetedPool(bucket, floorId, data, slot) {
+  return getAppraisalPoolForBucket(bucket, floorId, data).filter((id) => data.gearsById[id].slot === slot);
+}
+
+export function getTargetedGearWeights(data, slot, floorId) {
+  if (!data?.gearsById || !validTarget({ source: 'event', kind: 'gear', floorId, targetSlot: slot })) return null;
+  const { weights } = getAppraisalDistribution('event', 'gear', floorId);
+  for (const bucket of ['commonGear', 'uncommonGear', 'rareGear', 'epicGear', 'legendaryGear']) {
+    if (targetedPool(bucket, floorId, data, slot).length) continue;
+    if (bucket === 'commonGear' || bucket === 'uncommonGear') return null;
+    weights.uncommonGear += weights[bucket];
+    weights[bucket] = 0;
+  }
+  return Object.values(weights).reduce((sum, weight) => sum + weight, 0) === 10000 ? weights : null;
+}
+
+function relicWeights(meta, data) {
+  if (Object.hasOwn(meta, 'targetSlot')) {
+    return validTarget(meta) ? getTargetedGearWeights(data, meta.targetSlot, meta.floorId) : null;
+  }
+  return getAppraisalDistribution(meta.source, meta.kind, meta.floorId, meta)?.weights;
+}
+
+export function grantUnidentifiedRelic(state, meta, rng = Math.random, data = null) {
   if (!meta || !VALID_RELIC_KIND_SET.has(meta.kind)) return null;
-  const dist = getAppraisalDistribution(meta.source, meta.kind, meta.floorId, {
-    mobId: meta.mobId,
-    dropDepth: meta.dropDepth,
-  });
-  if (!dist) return null;
-  const bucket = rollAppraisalBucket(dist.weights, rng);
+  const weights = relicWeights(meta, data);
+  if (!weights) return null;
+  const bucket = rollAppraisalBucket(weights, rng);
   const rolledRarity = (bucket && BUCKET_TO_RARITY[bucket]) || '일반';
   if (!Array.isArray(state.unidentifiedRelics)) state.unidentifiedRelics = [];
 
@@ -429,6 +455,7 @@ export function grantUnidentifiedRelic(state, meta, rng = Math.random) {
     label: meta.label,
     rolledRarity,
   };
+  if (Object.hasOwn(meta, 'targetSlot')) relic.targetSlot = meta.targetSlot;
   if (meta.mobId !== undefined && meta.mobId !== null) relic.mobId = meta.mobId;
   if (meta.dropDepth !== undefined && meta.dropDepth !== null) relic.dropDepth = meta.dropDepth;
 
@@ -481,18 +508,16 @@ export function getRelicCandidates(relic, data) {
   if (!relic || !VALID_RELIC_KIND_SET.has(relic.kind) || !isValidRarity(relic.rolledRarity)) {
     return [];
   }
-  const dist = getAppraisalDistribution(relic.source, relic.kind, relic.floorId, {
-    mobId: relic.mobId,
-    dropDepth: relic.dropDepth,
-  });
-  if (!dist) return [];
-
+  const weights = relicWeights(relic, data);
+  if (!weights) return [];
   const candidates = [];
   for (const bucket of APPRAISAL_BUCKETS) {
     if (BUCKET_TO_RARITY[bucket] !== relic.rolledRarity) continue;
-    const bucketWeight = dist.weights[bucket] || 0;
+    const bucketWeight = weights[bucket] || 0;
     if (bucketWeight <= 0) continue;
-    const pool = getAppraisalPoolForBucket(bucket, relic.floorId, data);
+    const pool = Object.hasOwn(relic, 'targetSlot')
+      ? targetedPool(bucket, relic.floorId, data, relic.targetSlot)
+      : getAppraisalPoolForBucket(bucket, relic.floorId, data);
     if (pool.length === 0) return [];
     const itemKind = Object.hasOwn(BUCKET_GEAR_RARITY, bucket) ? 'gear' : 'engraving';
     const eachWeight = bucketWeight / pool.length;
@@ -590,6 +615,21 @@ export function validateAppraiserPools(data) {
   return true;
 }
 
+function lookupUid(list, uid) {
+  if (!validId(uid)) return { reason: 'invalid_uid' };
+  const index = list.findIndex((item) => item?.uid === uid);
+  if (index < 0) return { reason: 'not_found' };
+  if (list.findLastIndex((item) => item?.uid === uid) !== index) return { reason: 'invalid_uid' };
+  return { index, item: list[index] };
+}
+
+export function toggleGearLock(state, gearUid) {
+  const { item, reason } = lookupUid(state.inventoryGear, gearUid);
+  if (reason) return { ok: false, reason };
+  item.locked = !item.locked;
+  return { ok: true, gearUid, locked: item.locked };
+}
+
 export function appraiseRelic(state, data, relicUid, rng = Math.random) {
   if (state?.inDungeon) {
     return {
@@ -599,10 +639,9 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
     };
   }
   const list = state.unidentifiedRelics || [];
-  const idx = list.findIndex((r) => r.uid === relicUid);
-  if (idx === -1) return { ok: false, reason: 'not_found' };
-
-  const relic = list[idx];
+  const { index: idx, item: relic, reason } = lookupUid(list, relicUid);
+  if (reason) return { ok: false, reason };
+  if (Object.hasOwn(relic, 'targetSlot') && !validTarget(relic)) return { ok: false, reason: 'invalid_target' };
   if (!VALID_RELIC_KIND_SET.has(relic.kind)) {
     return {
       ok: false,
@@ -619,7 +658,7 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
     };
   }
 
-  const cost = getAppraisalCost(relic);
+  const cost = getAppraisalCost(relic, state);
   if ((state.gold || 0) < cost) {
     return {
       ok: false,
@@ -657,6 +696,9 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
   // Commit cost, relic removal, and reward only after all checks succeed.
   state.gold -= cost;
   list.splice(idx, 1);
+  if (state.selectedInvItem === `relic:${relicUid}`) state.selectedInvItem = null;
+  addProficiencyXp(state, 'appraisal', 3);
+  const receipt = { ok: true, relicUid, goldSpent: cost, itemKind, bucket, itemId, rolledRarity: relic.rolledRarity };
 
   if (isGearBucket) {
     state.inventoryGear.push({
@@ -665,6 +707,7 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
       extraSlots: 0,
       enhance: 0,
       fractured: false,
+      locked: false,
       engravings: [],
     });
   } else {
@@ -680,12 +723,8 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
     if (isGearBucket) {
       const gdb = data.gearsById[itemId];
       return {
-        ok: true,
+        ...receipt,
         rewardType: 'relic_box',
-        itemKind,
-        bucket,
-        itemId,
-        rolledRarity: relic.rolledRarity,
         shardsBonus,
         gotCatalyst,
         gem: {
@@ -700,12 +739,8 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
     const edb = data.engravingsById[itemId];
     const isCommon = bucket === 'commonEng';
     return {
-      ok: true,
+      ...receipt,
       rewardType: 'relic_box',
-      itemKind,
-      bucket,
-      itemId,
-      rolledRarity: relic.rolledRarity,
       shardsBonus,
       gotCatalyst,
       gem: {
@@ -724,12 +759,8 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
   if (isGearBucket) {
     const gdb = data.gearsById[itemId];
     return {
-      ok: true,
+      ...receipt,
       rewardType: 'gear',
-      itemKind,
-      bucket,
-      itemId,
-      rolledRarity: relic.rolledRarity,
       gem: {
         mood: ['영웅', '전설', '신화'].includes(gdb.rarity) ? 'overclock' : 'happy',
         text: `감정 완료! [${gdb.name}] (${gdb.rarity})가 튀어나왔어♡ 가방이나 공방에서 바로 껴 봐!`,
@@ -740,12 +771,8 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
   const edb = data.engravingsById[itemId];
   const isCommon = bucket === 'commonEng';
   return {
-    ok: true,
+    ...receipt,
     rewardType: 'engraving',
-    itemKind,
-    bucket,
-    itemId,
-    rolledRarity: relic.rolledRarity,
     gem: {
       mood: isCommon ? 'happy' : 'smug',
       text: isCommon
@@ -753,6 +780,35 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
         : `후훗, 각인 [${edb.name}] 감별 완료! 저주째로 굴릴지 변이 시킬지 머리 좀 써 보자~`,
     },
   };
+}
+
+// A UID collision invalidates every owner, including the first one in storage order.
+function duplicateUids(items) {
+  const seen = new Set();
+  const duplicates = new Set();
+  for (const item of items) {
+    if (seen.has(item?.uid)) duplicates.add(item?.uid);
+    seen.add(item?.uid);
+  }
+  return duplicates;
+}
+
+function engravingCollisions(state) {
+  const sockets = state.inventoryGear.flatMap((g) => Array.isArray(g?.engravings) ? g.engravings : []);
+  return duplicateUids([...state.engravingsBag, ...sockets]);
+}
+
+function gearBlock(state, data, gear, maxRank = null) {
+  if (gear.locked === true) return 'locked';
+  if (Object.values(state.equipped).includes(gear.uid)) return 'equipped';
+  if (maxRank !== null && Number.isInteger(gear.enhance) && gear.enhance > 0) return 'enhanced';
+  const db = data.gearsById[gear.id];
+  if (!isValidRarity(db?.rarity)) return 'invalid_gear';
+  if (maxRank !== null) {
+    if (!Number.isInteger(gear.enhance) || gear.enhance < 0) return 'invalid_gear';
+    if (RARITY_ORDER.indexOf(db.rarity) > maxRank) return 'above_max_rarity';
+  }
+  return null;
 }
 
 export function dismantleGear(state, data, gearUid) {
@@ -763,29 +819,23 @@ export function dismantleGear(state, data, gearUid) {
       gem: { mood: 'annoyed', text: '던전 탐사 중엔 분해소를 이용할 수 없어! 도시로 귀환한 뒤에 이용해 줘~' },
     };
   }
-  const isEquipped = Object.values(state.equipped || {}).includes(gearUid);
-  if (isEquipped) {
-    return {
-      ok: false,
-      reason: 'equipped',
-      gem: { mood: 'annoyed', text: '지금 입고 있는 장비를 분해할 순 없잖아! 먼저 벗고 와~' },
-    };
+  const { index: idx, item: gear, reason } = lookupUid(state.inventoryGear, gearUid);
+  if (reason) return { ok: false, reason };
+  const blocked = gearBlock(state, data, gear);
+  if (blocked === 'equipped') {
+    return { ok: false, reason: blocked, gem: { mood: 'annoyed', text: '지금 입고 있는 장비를 분해할 순 없잖아! 먼저 벗고 와~' } };
   }
-
-  const idx = state.inventoryGear.findIndex((g) => g.uid === gearUid);
-  if (idx === -1) return { ok: false, reason: 'not_found' };
-
-  const gear = state.inventoryGear[idx];
+  if (blocked) return { ok: false, reason: blocked };
+  const duplicates = engravingCollisions(state);
+  if (!Array.isArray(gear.engravings) || ![...gear.engravings].every((e) => validId(e?.uid) && !duplicates.has(e.uid))) {
+    return { ok: false, reason: 'invalid_engravings' };
+  }
   const db = data.gearsById[gear.id];
-  const reward = DISMANTLE_REWARDS[db?.rarity] || DISMANTLE_REWARDS.일반;
-
-  // Safely return all socketed engravings to bag before destroying gear!
-  let returnedCount = 0;
-  for (const eng of gear.engravings || []) {
-    state.engravingsBag.push(eng);
-    returnedCount += 1;
-  }
-
+  const reward = DISMANTLE_REWARDS[db.rarity];
+  const returnedCount = gear.engravings.length;
+  state.engravingsBag.push(...gear.engravings);
+  if (state.selectedWorkshopGearUid === gearUid) state.selectedWorkshopGearUid = null;
+  if (state.selectedInvItem === `gear:${gearUid}`) state.selectedInvItem = null;
   state.inventoryGear.splice(idx, 1);
   state.gold += reward.gold;
   state.shards += reward.shards;
@@ -802,4 +852,65 @@ export function dismantleGear(state, data, gearUid) {
       }`,
     },
   };
+}
+
+function batchEntries(list) {
+  const duplicates = duplicateUids(list);
+  return Array.from(list, (item, index) => {
+    const uid = item?.uid ?? null;
+    return { item, index, uid, invalid: !validId(uid) || duplicates.has(uid) };
+  });
+}
+
+export function appraiseBatch(state, data, { maxRarity = null } = {}, rng = Math.random) {
+  if (state.inDungeon) return { ok: false, reason: 'in_dungeon' };
+  const maxRank = maxRarity === null ? RARITY_ORDER.length - 1 : RARITY_ORDER.indexOf(maxRarity);
+  if (maxRank < 0) return { ok: false, reason: 'invalid_max_rarity' };
+
+  const results = [];
+  const skipped = [];
+  let totalGoldSpent = 0;
+  for (const { item, index, uid, invalid } of batchEntries(state.unidentifiedRelics)) {
+    let reason;
+    if (invalid) reason = 'invalid_uid';
+    else if (!VALID_RELIC_KIND_SET.has(item.kind)) reason = 'invalid_kind';
+    else if (!isValidRarity(item.rolledRarity)) reason = 'invalid_rarity';
+    else if (RARITY_ORDER.indexOf(item.rolledRarity) > maxRank) reason = 'above_max_rarity';
+    if (!reason) {
+      const result = appraiseRelic(state, data, uid, rng);
+      if (result.ok) {
+        results.push(result);
+        totalGoldSpent += result.goldSpent;
+        continue;
+      }
+      reason = result.reason;
+    }
+    skipped.push({ index, uid, reason });
+  }
+  return { ok: true, count: results.length, totalGoldSpent, results, skipped };
+}
+
+export function dismantleBatch(state, data, { maxRarity = '고급' } = {}) {
+  if (state.inDungeon) return { ok: false, reason: 'in_dungeon' };
+  const maxRank = RARITY_ORDER.indexOf(maxRarity);
+  if (maxRank < 0) return { ok: false, reason: 'invalid_max_rarity' };
+
+  const dismantledUids = [];
+  const skipped = [];
+  let totalGold = 0;
+  let totalShards = 0;
+  let returnedEngravings = 0;
+  for (const { item, index, uid, invalid } of batchEntries(state.inventoryGear)) {
+    const reason = invalid ? 'invalid_uid' : gearBlock(state, data, item, maxRank);
+    const result = reason ? { ok: false, reason } : dismantleGear(state, data, uid);
+    if (!result.ok) {
+      skipped.push({ index, uid, reason: result.reason });
+      continue;
+    }
+    dismantledUids.push(uid);
+    totalGold += result.gold;
+    totalShards += result.shards;
+    returnedEngravings += result.returnedEngravings;
+  }
+  return { ok: true, count: dismantledUids.length, totalGold, totalShards, returnedEngravings, dismantledUids, skipped };
 }

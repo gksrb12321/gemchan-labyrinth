@@ -5,6 +5,13 @@
 
 import {
   FLOOR_IDS,
+  FLOOR_MATERIAL_KEYS,
+  EQUIP_SLOT_ORDER,
+  addProficiencyXp,
+  healingMultiplier,
+  proficiencyPrice,
+  validId,
+  validPresetName,
   hasActiveCursePenalty,
   isActiveCurse,
   isCommonEngraving,
@@ -12,6 +19,7 @@ import {
   nextUid,
 } from './state.js';
 import { clampVitals, getEffectiveStats, getEnhanceBonus } from './stats.js';
+import { grantUnidentifiedRelic } from './appraiser.js';
 import { pickDialogue } from './dataLoader.js';
 
 function inDungeonFail() {
@@ -172,7 +180,7 @@ export function useFieldPotion(state, data) {
   let mult = 1.0;
   if (hasActiveCursePenalty(state, data, 'pain_circuit')) mult *= 0.5;
   if (hasActiveCursePenalty(state, data, 'deaths_edge')) mult *= 0.5;
-  const heal = Math.round(35 * mult);
+  const heal = Math.round(35 * mult * healingMultiplier(state));
   state.hp = Math.min(st.maxHp, state.hp + heal);
   return {
     ok: true,
@@ -363,6 +371,7 @@ export function buyShopItem(state, data, shopItemId) {
     state.inventoryGear.push({
       uid: nextUid(state, 'g'),
       id: item.targetId,
+      locked: false,
       extraSlots: 0,
       enhance: 0,
       fractured: false,
@@ -523,6 +532,7 @@ export function expandGearSlot(state, data, gearUid) {
   }
   state.catalysts -= 1;
   gear.extraSlots = (gear.extraSlots || 0) + 1;
+  addProficiencyXp(state, 'alchemy', 10);
   return {
     ok: true,
     gem: {
@@ -592,12 +602,13 @@ export function getEnhanceQuote(state, data, uid, options = {}) {
 
   const targetLevel = currentLevel + 1;
   const row = ENHANCE_TABLE[targetLevel];
+  const gold = proficiencyPrice(state, 'alchemy', row.gold);
   const canUseStabilizer = targetLevel >= 7;
   const useStabilizer = Boolean(canUseStabilizer && options.useStabilizer);
   const missingMaterials = row.materials.filter((mKey) => (state.materials?.[mKey] || 0) < 1);
 
   let reason = null;
-  if ((state.gold || 0) < row.gold) reason = 'insufficient_gold';
+  if ((state.gold || 0) < gold) reason = 'insufficient_gold';
   else if ((state.shards || 0) < row.shards) reason = 'insufficient_shards';
   else if ((state.catalysts || 0) < row.catalysts) reason = 'insufficient_catalysts';
   else if (missingMaterials.length > 0) reason = 'insufficient_materials';
@@ -614,7 +625,7 @@ export function getEnhanceQuote(state, data, uid, options = {}) {
     targetLevel,
     fractured: false,
     cost: {
-      gold: row.gold,
+      gold,
       shards: row.shards,
       catalysts: row.catalysts,
       materials: [...row.materials],
@@ -663,6 +674,7 @@ export function enhanceGear(state, data, uid, options = {}, rng = Math.random) {
 
   // Deduct all costs once after validation succeeds.
   state.gold -= cost.gold;
+  addProficiencyXp(state, 'alchemy', 5);
   state.shards -= cost.shards;
   state.catalysts -= cost.catalysts;
   state.materials = state.materials || {};
@@ -809,6 +821,7 @@ export function synthesizeMutation(state, data, recipeIdx) {
   }
   clampVitals(state, data);
 
+  addProficiencyXp(state, 'alchemy', 10);
   const resDb = data.engravingsById[rec.result];
   return {
     ok: true,
@@ -820,4 +833,120 @@ export function synthesizeMutation(state, data, recipeIdx) {
       }),
     },
   };
+}
+
+function presetError(state, index) {
+  if (state.inDungeon) return inDungeonFail();
+  if (!Number.isInteger(index) || index < 0 || index >= 3) return { ok: false, reason: 'invalid_index' };
+  return null;
+}
+
+export function savePreset(state, index, name) {
+  const error = presetError(state, index);
+  if (error) return error;
+  if (!validPresetName(name)) return { ok: false, reason: 'invalid_name' };
+  const skills = state.equippedSkills;
+  if (!Array.isArray(skills) || skills.length !== 4 || new Set(skills).size !== 4 ||
+      ![...skills].every((id) => validId(id) && state.unlockedSkills?.includes(id))) {
+    return { ok: false, reason: 'invalid_loadout' };
+  }
+  const preset = {
+    name: name.trim(),
+    equipped: Object.fromEntries(EQUIP_SLOT_ORDER.map((slot) => [slot, state.equipped[slot] ?? null])),
+    equippedSkills: [...skills],
+  };
+  state.presets[index] = preset;
+  return { ok: true, index, preset: structuredClone(preset) };
+}
+
+export function deletePreset(state, index) {
+  const error = presetError(state, index);
+  if (error) return error;
+  const deleted = state.presets[index] !== null;
+  state.presets[index] = null;
+  return { ok: true, index, deleted };
+}
+
+export function applyPreset(state, data, index) {
+  const error = presetError(state, index);
+  if (error) return error;
+  const preset = state.presets[index];
+  if (!preset) return { ok: false, reason: 'empty_preset' };
+
+  // Reserve every valid saved choice before filling holes from the current loadout.
+  const equipped = {};
+  const skippedGear = [];
+  const usedGear = new Set();
+  function gearError(slot, uid) {
+    const gear = state.inventoryGear.find((g) => g?.uid === uid);
+    const db = gear && data.gearsById[gear.id];
+    if (!validId(uid) || !db) return 'missing_gear';
+    if (db.slot !== (slot.startsWith('acc') ? 'acc' : slot)) return 'slot_mismatch';
+    return usedGear.has(uid) ? 'duplicate' : null;
+  }
+  for (const slot of EQUIP_SLOT_ORDER) {
+    const uid = preset.equipped[slot];
+    const reason = uid === null ? null : gearError(slot, uid);
+    equipped[slot] = reason ? null : uid;
+    if (reason) skippedGear.push({ slot, uid, reason });
+    else if (uid !== null) usedGear.add(uid);
+  }
+  for (const { slot } of skippedGear) {
+    const uid = state.equipped[slot];
+    if (!gearError(slot, uid)) {
+      equipped[slot] = uid;
+      usedGear.add(uid);
+    }
+  }
+
+  const skippedSkills = [];
+  const usedSkills = new Set();
+  function skillError(id) {
+    if (!validId(id) || !Object.hasOwn(data.skillsById, id)) return 'unknown_skill';
+    if (!state.unlockedSkills.includes(id)) return 'not_unlocked';
+    return usedSkills.has(id) ? 'duplicate' : null;
+  }
+  const equippedSkills = Array.from({ length: 4 }, (_, i) => {
+    const id = preset.equippedSkills[i];
+    const reason = skillError(id);
+    if (reason) {
+      skippedSkills.push({ index: i, id, reason });
+      return null;
+    }
+    usedSkills.add(id);
+    return id;
+  });
+  for (const { index: i } of skippedSkills) {
+    const choices = [state.equippedSkills[i], ...state.equippedSkills, ...state.unlockedSkills];
+    const id = choices.find((candidate) => !skillError(candidate));
+    if (!id) return { ok: false, reason: 'invalid_loadout' };
+    equippedSkills[i] = id;
+    usedSkills.add(id);
+  }
+
+  state.equipped = equipped;
+  state.equippedSkills = equippedSkills;
+  clampVitals(state, data);
+  return { ok: true, index, equipped: { ...equipped }, equippedSkills: [...equippedSkills], skippedGear, skippedSkills };
+}
+
+export function craftTargetedRelic(state, data, slot, floorId, rng = Math.random) {
+  if (state.inDungeon) return inDungeonFail();
+  if (!['weapon', 'armor', 'acc'].includes(slot)) return { ok: false, reason: 'invalid_slot' };
+  if (!FLOOR_IDS.includes(floorId)) return { ok: false, reason: 'invalid_floor' };
+  if (!isFloorUnlocked(state, floorId)) return { ok: false, reason: 'floor_locked' };
+  const materialKey = FLOOR_MATERIAL_KEYS[floorId];
+  if (!materialKey) return { ok: false, reason: 'no_floor_material' };
+  const cost = { materialKey, materialCount: 1, shards: 15, gold: 40 };
+  if (!(state.materials?.[materialKey] >= cost.materialCount)) return { ok: false, reason: 'insufficient_materials' };
+  if (!(state.shards >= cost.shards)) return { ok: false, reason: 'insufficient_shards' };
+  if (!(state.gold >= cost.gold)) return { ok: false, reason: 'insufficient_gold' };
+
+  const label = `${floorId} 연성 ${({ weapon: '무기', armor: '방어구', acc: '장신구' })[slot]} 유물`;
+  const relic = grantUnidentifiedRelic(state, { kind: 'gear', source: 'event', floorId, targetSlot: slot, label }, rng, data);
+  if (!relic) return { ok: false, reason: 'empty_pool' };
+  state.materials[materialKey] -= cost.materialCount;
+  state.shards -= cost.shards;
+  state.gold -= cost.gold;
+  return { ok: true, relic, cost };
 }

@@ -8,6 +8,7 @@ import {
   findEquippedEngraving,
   hasActiveCursePenalty,
   hasGear,
+  healingMultiplier,
   isActiveCurse,
   nextUid,
 } from './state.js';
@@ -319,7 +320,7 @@ export function registerCombatHooks(bus, actions) {
       if (dealt > 0 && (combat.enemy.poison > 0 || combat.enemy.burn > 0) && hasGear(state, 'bracelet_leech')) {
         let healMult = hasActiveCursePenalty(state, data, 'pain_circuit') ? 0.5 : 1.0;
         if (combat.furnaceFieldActive) healMult *= 0.6;
-        const heal = Math.max(1, Math.round(dealt * 0.1 * healMult));
+        const heal = Math.max(1, Math.round(dealt * 0.1 * healMult * healingMultiplier(state, combat)));
         const beforeHp = state.hp;
         state.hp = Math.min(st.maxHp, beforeHp + heal);
         const actualHeal = Math.max(0, state.hp - beforeHp);
@@ -715,7 +716,7 @@ export function registerCombatHooks(bus, actions) {
       if (siphon) {
         const mult = siphon.state === 'purified' ? 0.5 : 1.0;
         const mpGain = Math.round(15 * mult);
-        const hpGain = Math.round(8 * mult);
+        const hpGain = Math.round(8 * mult * healingMultiplier(state, combat));
         state.mp = Math.min(st.maxMp, state.mp + mpGain);
         state.hp = Math.min(st.maxHp, state.hp + hpGain);
         addLog(combat, `✨ [마나 착취] 적 처치 흡수! MP +${mpGain}, HP +${hpGain}`, 'c-green');

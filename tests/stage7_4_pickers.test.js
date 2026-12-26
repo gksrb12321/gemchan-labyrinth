@@ -315,11 +315,19 @@ function installFakeDom(savedState) {
   };
 }
 
-test('main.js: slot and tile taps equip a skill, gear and engraving taps transfer and return it', async () => {
+test('main.js: slot and tile taps equip a skill, gear and engraving taps transfer and return it', async (t) => {
+  const previous = ['window', 'document', 'fetch', 'localStorage'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
+  t.after(() => {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  });
   const s = fresh({ townFacility: 'library' });
   s.inventoryGear.push(gear('m1', 'staff_zero_point'));
+  // Each fake document needs its own boot, even when Node shares the ESM cache.
   const app = installFakeDom(s);
-  await import('../src/main.js');
+  await import('../src/main.js?pickers');
   for (let i = 0; i < 200 && !app.main.innerHTML; i += 1) await new Promise((r) => setTimeout(r, 10));
   globalThis.window = { scrollTo() {} }; // Only after boot: the data loader uses it to tell browsers from Node
 

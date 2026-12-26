@@ -205,11 +205,19 @@ function installFakeDom(savedState) {
   };
 }
 
-test('main.js wires cells, stat rows, derived cards and the skill book with its popup', async () => {
+test('main.js wires cells, stat rows, derived cards and the skill book with its popup', async (t) => {
+  const previous = ['window', 'document', 'fetch', 'localStorage'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
+  t.after(() => {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  });
   const s = fresh();
   Object.assign(s, { view: 'inventory', tab: 'inventory', inventoryTab: 'consumables', skillBooks: ['flare_nova'] });
+  // Each fake document needs its own boot, even when Node shares the ESM cache.
   const app = installFakeDom(s);
-  await import('../src/main.js');
+  await import('../src/main.js?inventory');
   for (let i = 0; i < 200 && !app.main.innerHTML; i += 1) await new Promise((r) => setTimeout(r, 10));
 
   // Same cell: open, close, open again

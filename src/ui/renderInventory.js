@@ -12,6 +12,7 @@
  */
 
 import { getAppraisalCost, isValidRarity } from '../engine/appraiser.js';
+import { healingMultiplier, hasActiveCursePenalty } from '../engine/state.js';
 import { ENHANCE_TABLE } from '../engine/workshop.js';
 import {
   SLOT_META_BY_KEY,
@@ -143,7 +144,7 @@ const RELIC_KIND = Object.freeze({
 const RELIC_BUNDLE = Object.freeze({ icon: '🎁', label: '유물 보따리' });
 
 function getRelicTab(state, openKey) {
-  const relics = state.unidentifiedRelics || [];
+  const relics = (state.unidentifiedRelics || []).filter(Boolean);
   const inspected = relics.find((r) => `relic:${r.uid}` === openKey);
   const cells = relics.map((relic) => {
     const kind = RELIC_KIND[relic.kind] || RELIC_BUNDLE;
@@ -162,7 +163,7 @@ function getRelicTab(state, openKey) {
 
   let panel = '';
   if (inspected) {
-    const cost = getAppraisalCost(inspected);
+    const cost = getAppraisalCost(inspected, state);
     const costText =
       cost === null ? '손상되어 감정할 수 없어' : `감정료 ${cost}G (보유 ${state.gold || 0}G)`;
     const kind = RELIC_KIND[inspected.kind] || RELIC_BUNDLE;
@@ -203,9 +204,13 @@ function describeMaterial(key) {
 
 /** Everything in stock, in display order. `key` is what state.selectedInvItem stores. */
 function getOwnedItems(state, data) {
+  let healMult = healingMultiplier(state);
+  if (hasActiveCursePenalty(state, data, 'pain_circuit')) healMult *= 0.5;
+  if (hasActiveCursePenalty(state, data, 'deaths_edge')) healMult *= 0.5;
+  const combatMult = state.inDungeon && state.currentFloor === 'B7F' ? healMult * 0.6 : healMult;
   const stock = [
-    { id: 'potion', count: state.potions, icon: '🧪', name: '회복 포션', tone: 'tone-emerald', desc: 'HP +35 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)', action: USE_POTION },
-    { id: 'antidote', count: state.antidotes, icon: '🍵', name: '연금 해독제', tone: 'tone-emerald', desc: '전투 중 본인 독 전체 해제 + HP +12', action: BATTLE_ONLY },
+    { id: 'potion', count: state.potions, icon: '🧪', name: '회복 포션', tone: 'tone-emerald', desc: `HP +${Math.round(35 * healMult)} 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)`, action: USE_POTION },
+    { id: 'antidote', count: state.antidotes, icon: '🍵', name: '연금 해독제', tone: 'tone-emerald', desc: `전투 중 본인 독 전체 해제 + HP +${Math.round(12 * combatMult)}`, action: BATTLE_ONLY },
     { id: 'mana_potion', count: state.manaPotions, icon: '💧', name: '초급 마력 회복 포션', short: '초급 마력 포션', tone: 'tone-teal', desc: '즉시 MP +20 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)', action: useManaBtn('mana_potion') },
     { id: 'ether_ampoule', count: state.etherAmpoules, icon: '💉', name: '고농축 에테르 앰플', short: '에테르 앰플', tone: 'tone-teal', desc: '즉시 MP +38 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)', action: useManaBtn('ether_ampoule') },
     { id: 'unstable_mana_drink', count: state.unstableManaDrinks, icon: '🥤', name: '불안정 마력 드링크', tone: 'tone-curse', desc: '즉시 MP +30, 연산 게이지 +20, HP -6 (AP 0)', action: BATTLE_ONLY },

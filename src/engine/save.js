@@ -1,9 +1,15 @@
 /**
- * Versioned Save Manager (v7) with safe localStorage fallback and v1~v6 seamless migration.
+ * Versioned Save Manager (v8) with safe localStorage fallback and v1~v7 seamless migration.
  */
 
 import {
   CURRENT_SAVE_VERSION,
+  EQUIP_SLOT_ORDER,
+  PROFICIENCY_KEYS,
+  normalizeProficiencyXp,
+  validId,
+  validPresetName,
+  validateContracts,
   DEFAULT_FLOOR_SEEDS,
   FLOOR_IDS,
   createFloorRunState,
@@ -22,14 +28,17 @@ import {
 } from './appraiser.js';
 import { createSeededRng } from './mapGenerator.js';
 
-export const SAVE_KEY = 'gemchan_labyrinth_save_v7';
+export const SAVE_KEY = 'gemchan_labyrinth_save_v8';
 export const LEGACY_SAVE_KEYS = [
+  'gemchan_labyrinth_save_v7',
   'gemchan_labyrinth_save_v6',
   'gemchan_labyrinth_save_v5',
   'gemchan_labyrinth_save_v4',
   'gemchan_labyrinth_save_v3',
   'gemchan_labyrinth_save_v2',
   'gemchan_labyrinth_b1f_v2',
+  'gemchan_labyrinth_save_v1',
+  'gemchan_labyrinth_b1f_v1',
 ];
 
 const VALID_VIEWS = new Set(['dungeon', 'town', 'system', 'inventory', 'stats']);
@@ -106,11 +115,24 @@ export function encodeSaveCode(state) {
   return bytesToBase64(bytes);
 }
 
+function normalizePreset(preset) {
+  if (!validPresetName(preset?.name)) return null;
+  const { equipped, equippedSkills } = preset;
+  if (!equipped || !EQUIP_SLOT_ORDER.every((key) => Object.hasOwn(equipped, key) &&
+    (equipped[key] === null || validId(equipped[key])))) return null;
+  if (!Array.isArray(equippedSkills) || equippedSkills.length !== 4 || ![...equippedSkills].every(validId)) return null;
+  return {
+    name: preset.name.trim(),
+    equipped: Object.fromEntries(EQUIP_SLOT_ORDER.map((key) => [key, equipped[key]])),
+    equippedSkills: [...equippedSkills],
+  };
+}
+
 export function migrateSaveState(raw, data) {
   if (!raw || typeof raw !== 'object') {
     throw new Error('세이브 객체가 비어 있습니다.');
   }
-  if (typeof raw.saveVersion !== 'number' || raw.saveVersion < 1) {
+  if (!Number.isInteger(raw.saveVersion) || raw.saveVersion < 1 || raw.saveVersion > CURRENT_SAVE_VERSION) {
     throw new Error('saveVersion이 누락되었거나 올바르지 않습니다.');
   }
 
@@ -294,12 +316,14 @@ export function migrateSaveState(raw, data) {
   }
   if (Array.isArray(migrated.inventoryGear)) {
     for (const gear of migrated.inventoryGear) {
-      if (!gear) continue;
+      if (!gear || typeof gear !== 'object') continue;
       // Clamp enhance (0-10 int) and fractured default BEFORE engravings array check
       const rawEnh = Number(gear.enhance);
       gear.enhance = Number.isFinite(rawEnh) ? Math.max(0, Math.min(10, Math.trunc(rawEnh))) : 0;
       gear.fractured = Boolean(gear.fractured);
 
+      gear.locked = sourceVersion >= 8 && gear.locked === true;
+      if (!Object.hasOwn(gear, 'engravings')) gear.engravings = [];
       if (!Array.isArray(gear.engravings)) continue;
       for (const eng of gear.engravings) {
         if (eng && !eng.uid) eng.uid = nextUid(migrated, 'e');
@@ -310,6 +334,7 @@ export function migrateSaveState(raw, data) {
   // Unidentified relic migration: deterministic FNV-1a roll using legacy 18 rows (no mythic, no label inference)
   for (const relic of migrated.unidentifiedRelics) {
     if (!relic || typeof relic !== 'object') continue;
+    if (Object.hasOwn(relic, 'targetSlot') && relic.targetSlot === undefined) relic.targetSlot = null;
     if (!relic.uid) relic.uid = nextUid(migrated, 'r');
     if (sourceVersion <= 6) {
       if (VALID_RELIC_KINDS.has(relic.kind)) {
@@ -349,6 +374,18 @@ export function migrateSaveState(raw, data) {
       }
     }
   }
+
+  const v8 = sourceVersion >= 8;
+  migrated.presets = [0, 1, 2].map((i) =>
+    v8 && Array.isArray(src.presets) ? normalizePreset(src.presets[i]) : null
+  );
+  migrated.proficiencies = Object.fromEntries(PROFICIENCY_KEYS.map((key) =>
+    [key, v8 ? normalizeProficiencyXp(src.proficiencies?.[key]) : 0]
+  ));
+  migrated.activeContracts =
+    v8 && src.inDungeon === true && migrated.inDungeon && FLOOR_IDS.includes(src.currentFloor) &&
+    !validateContracts(migrated, src.currentFloor, src.activeContracts)
+      ? [...src.activeContracts] : [];
 
   if (data?.statsConfig && data?.gearsById) {
     clampVitals(migrated, data);

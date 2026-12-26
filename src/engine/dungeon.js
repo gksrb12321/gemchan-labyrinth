@@ -8,6 +8,10 @@
 
 import {
   FLOOR_IDS,
+  addProficiencyXp,
+  getProficiencyLevel,
+  healingMultiplier,
+  validateContracts,
   createFloorRunState,
   generateRandomSeed,
   getActiveCurseCount,
@@ -333,8 +337,13 @@ export function stepOneTile(state, floorOrLayout, step) {
   if (!step || !canEnterRoom(state, fState.layout, px, py, step.x, step.y)) {
     return { moved: false, tile: null, x: px, y: py };
   }
+  const key = roomKey(step.x, step.y);
+  const firstPlain = state.inDungeon && state.currentFloor === floorIdOf(state, floorOrLayout)
+    && PLAIN_ROOM_CHARS.has(fState.layout.map[step.y][step.x])
+    && !fState.flags.roomsEntered[key] && !fState.flags.stepIncidents[key];
   fState.playerPos = { x: step.x, y: step.y };
   markRoomEntered(fState, step.x, step.y);
+  if (firstPlain) addProficiencyXp(state, 'explore', 1);
   const tile = getTileChar(state, fState.layout, step.x, step.y);
   return {
     moved: true,
@@ -517,7 +526,7 @@ export function resolveTileStepIncident({
   }
 
   if (roll < 0.7) {
-    const healAmt = 5 + floorIdx;
+    const healAmt = Math.round((5 + floorIdx) * healingMultiplier(state));
     if (state.hp < st.maxHp) {
       state.hp = Math.min(st.maxHp, state.hp + healAmt);
       const entry = {
@@ -547,7 +556,7 @@ export function resolveTileStepIncident({
 
   if (roll < 0.83) {
     const hazardName = FLOOR_HAZARD_FLAVOR[floorId] || '미세 함정';
-    const evadeChance = Math.min(0.85, 0.35 + st.dodgeChance);
+    const evadeChance = Math.min(0.85, 0.35 + st.dodgeChance + 0.03 * getProficiencyLevel(state, 'explore'));
     if (rng() < evadeChance) {
       const sh = Math.round((4 + Math.floor(floorIdx / 2)) * ROOM_LOOT_SCALE);
       state.shards += sh;
@@ -679,7 +688,7 @@ export function getFloorExplorationStats(state, floorId = state.currentFloor || 
   return { visited, total, pct };
 }
 
-export function switchFloor(state, floorId) {
+export function switchFloor(state, floorId, { contracts = [] } = {}) {
   if (!VALID_FLOORS.includes(floorId)) {
     return {
       ok: false,
@@ -703,6 +712,8 @@ export function switchFloor(state, floorId) {
     };
   }
 
+  const reason = validateContracts(state, floorId, contracts);
+  if (reason) return { ok: false, reason };
   const fState = getFloorState(state, floorId);
   if (fState.needsReroll) {
     regenerateFloor(state, floorId, undefined, { force: true });
@@ -712,6 +723,7 @@ export function switchFloor(state, floorId) {
 
   state.currentFloor = floorId;
   state.inDungeon = true;
+  state.activeContracts = [...contracts];
   state.view = 'dungeon';
   state.tab = 'dungeon';
 
@@ -766,7 +778,7 @@ export function switchFloor(state, floorId) {
       text: `EX 심층 균열 [폐기된 영원회랑 · 심도 ${state.exDepth || 1}] 돌입!! 무한 심도 전설·신화 파밍 시작하자♡`,
     },
   };
-  return { ok: true, floorId, gem: quips[floorId] };
+  return { ok: true, floorId, gem: quips[floorId], activeContracts: [...state.activeContracts] };
 }
 
 export function returnToTown(state, facility = 'hub') {
@@ -782,6 +794,7 @@ export function returnToTown(state, facility = 'hub') {
   state.runBlessing = null;
   state.exDepth = 1;
   state.inDungeon = false;
+  state.activeContracts = [];
   state.view = 'town';
   state.tab = 'town';
   state.townFacility = facility || 'hub';
@@ -1198,7 +1211,8 @@ export function resolveFloorTileEvent({
     let healMult = 1.0;
     if (hasActiveCursePenalty(state, data, 'pain_circuit')) healMult *= 0.5;
     if (hasActiveCursePenalty(state, data, 'deaths_edge')) healMult *= 0.5;
-    const pctLabel = Math.round(50 * healMult);
+    const hpRatio = 0.5 * healMult * healingMultiplier(state);
+    const pctLabel = hpRatio * 100;
     return {
       type: 'modal',
       title: '💧 맑은 마력 샘 (1회용)',
@@ -1212,7 +1226,7 @@ export function resolveFloorTileEvent({
           action: () => {
             const st = getEffectiveStats(state, data);
             fState.flags.springUsed = true;
-            state.hp = Math.min(st.maxHp, state.hp + Math.round(st.maxHp * 0.5 * healMult));
+            state.hp = Math.min(st.maxHp, state.hp + Math.round(st.maxHp * hpRatio));
             state.mp = Math.min(st.maxMp, state.mp + Math.round(st.maxMp * 0.5));
             return { type: 'message', gem: { mood: 'happy', text: '후아~ 살 것 같다! 이제 수문장 때려잡으러 가자!' } };
           },

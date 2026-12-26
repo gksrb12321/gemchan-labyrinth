@@ -459,7 +459,7 @@ test('Stage 6-1 §3: Enhancement +5/+10 cumulative costs, roll boundaries, stabi
   s.catalysts = 10;
   for (const mKey of Object.keys(s.materials)) s.materials[mKey] = 5;
 
-  // +1..+5 cumulative = 300G / 120◆ / 0 cat, 0 RNG calls
+  // +1..+5 cumulative = 297G with alchemy / 120◆ / 0 cat, 0 RNG calls
   const wUid = s.equipped.weapon;
   const zeroRng = countingRng([0.99]);
   for (let i = 0; i < 5; i += 1) {
@@ -468,17 +468,17 @@ test('Stage 6-1 §3: Enhancement +5/+10 cumulative costs, roll boundaries, stabi
     assert.equal(r.outcome, 'success');
   }
   assert.equal(zeroRng.getCalls(), 0, '+1..+5 must make zero RNG calls');
-  assert.equal(5000 - s.gold, 300);
+  assert.equal(5000 - s.gold, 297);
   assert.equal(2000 - s.shards, 120);
   assert.equal(10 - s.catalysts, 0);
 
-  // +6..+10 cumulative total = 1700G / 680◆ / 6 cat
+  // +6..+10 cumulative total = 1656G with alchemy / 680◆ / 6 cat
   for (let i = 5; i < 10; i += 1) {
     const r = enhanceGear(s, data, wUid, { expectedLevel: i }, () => 0.0);
     assert.equal(r.ok, true);
     assert.equal(r.outcome, 'success');
   }
-  assert.equal(5000 - s.gold, 1700);
+  assert.equal(5000 - s.gold, 1656);
   assert.equal(2000 - s.shards, 680);
   assert.equal(10 - s.catalysts, 6);
   assert.deepEqual(getEnhanceBonus('weapon', 10), { maxHp: 0, maxMp: 0, atk: 13, calc: 3, agi: 0, def: 0 });
@@ -678,7 +678,7 @@ test('Stage 6-1 §4: Floor unlocks, inDungeon guards, boss rematch, EX depth, se
   assert.deepEqual(s.runBlessing, { id: 'meal', remaining: 3 });
 });
 
-test('Stage 6-1 §5: Save v6→v7 migration, deterministic FNV-1a relic roll, gear clamp, auto-save & UI smoke checks', () => {
+test('Stage 6-1 §5: Save v6→v8 migration, deterministic FNV-1a relic roll, gear clamp, auto-save & UI smoke checks', () => {
   const baseV6 = createInitialState(data, { seedB1F: 101, seedB2F: 202 });
   const rawV6 = {
     ...baseV6,
@@ -718,13 +718,13 @@ test('Stage 6-1 §5: Save v6→v7 migration, deterministic FNV-1a relic roll, ge
   assert.equal(m1.unidentifiedRelics[0].rolledRarity, m2.unidentifiedRelics[0].rolledRarity, 'FNV-1a relic roll deterministic');
   assert.notEqual(m1.unidentifiedRelics[0].rolledRarity, '신화', 'v<=6 migration must not retroactively roll mythic');
 
-  // Auto-save v7 on legacy load
+  // Auto-save v8 on legacy load
   const storage = makeMemoryStorage();
   storage.setItem('gemchan_labyrinth_save_v6', JSON.stringify(rawV6));
   const sm = createSaveManager({ storage, data });
   const loaded = sm.load();
   assert.equal(loaded.ok, true);
-  assert.ok(storage.getItem(SAVE_KEY), 'loading legacy v6 save must immediately persist v7');
+  assert.ok(storage.getItem(SAVE_KEY), 'loading legacy v6 save must immediately persist v8');
 
   // UI smoke checks
   const container = { innerHTML: '' };

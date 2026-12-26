@@ -1,12 +1,77 @@
 /**
- * Canonical game state factory (v6) supporting all 11 zones (B1F~B10F + EX Eternal Corridor),
+ * Canonical game state factory (v8) supporting all 11 zones (B1F~B10F + EX Eternal Corridor),
  * step-by-step exploration feed, Codex kill milestone rewards, slot-separated equipment filters,
  * farming-only relics, and Ending/EX endgame state.
  */
 
 import { generateFloorLayout } from './mapGenerator.js';
 
-export const CURRENT_SAVE_VERSION = 7;
+export const CURRENT_SAVE_VERSION = 8;
+
+export const FLOOR_MATERIAL_KEYS = Object.freeze({
+  B2F: 'spore_core', B3F: 'power_coil', B4F: 'frost_prism', B5F: 'gravity_lens',
+  B6F: 'memory_drop', B7F: 'ash_ember', B8F: 'silent_chime', B9F: 'golden_scale',
+  B10F: 'debug_fragment', EX: 'eternal_shard',
+});
+
+export const PROFICIENCY_KEYS = Object.freeze(['alchemy', 'appraisal', 'explore']);
+const XP_THRESHOLDS = [0, 20, 60, 120, 200, 300];
+
+export function normalizeProficiencyXp(value) {
+  return Number.isFinite(value) ? Math.max(0, Math.min(300, Math.trunc(value))) : 0;
+}
+
+export function getProficiencyLevel(state, key) {
+  if (!PROFICIENCY_KEYS.includes(key)) return 0;
+  const xp = normalizeProficiencyXp(state?.proficiencies?.[key]);
+  return XP_THRESHOLDS.findLastIndex((threshold) => xp >= threshold);
+}
+
+export function addProficiencyXp(state, key, amount) {
+  if (!PROFICIENCY_KEYS.includes(key)) return null;
+  const beforeXp = normalizeProficiencyXp(state.proficiencies?.[key]);
+  const beforeLevel = getProficiencyLevel(state, key);
+  if (Number.isInteger(amount) && amount > 0) {
+    state.proficiencies ??= { alchemy: 0, appraisal: 0, explore: 0 };
+    state.proficiencies[key] = normalizeProficiencyXp(beforeXp + amount);
+  }
+  return {
+    beforeXp, afterXp: normalizeProficiencyXp(state.proficiencies?.[key]),
+    beforeLevel, afterLevel: getProficiencyLevel(state, key),
+  };
+}
+
+export function proficiencyPrice(state, key, gold) {
+  const price = Math.round(gold * (100 - 3 * getProficiencyLevel(state, key)) / 100);
+  return key === 'appraisal' ? Math.max(5, price) : price;
+}
+
+export function validateContracts(state, floorId, contracts) {
+  if (!Array.isArray(contracts)) return 'invalid_contracts';
+  if (contracts.length > 2) return 'too_many_contracts';
+  for (const id of contracts) {
+    if (!['fortified', 'famine', 'fury'].includes(id)) return 'invalid_contract';
+  }
+  if (new Set(contracts).size !== contracts.length) return 'duplicate_contract';
+  if (contracts.length && floorId !== 'EX' && state[`${floorId.toLowerCase()}Cleared`] !== true) {
+    return 'contract_locked';
+  }
+  return null;
+}
+
+// A combat keeps its own snapshot, even if the expedition state later changes.
+export function healingMultiplier(state, combat = null) {
+  const contracts = combat ? combat.contracts : state.inDungeon && state.activeContracts;
+  return contracts && contracts.includes('famine') ? 0.75 : 1;
+}
+
+export function validPresetName(name) {
+  return typeof name === 'string' && name.trim().length > 0 && [...name.trim()].length <= 20;
+}
+
+export function validId(id) {
+  return typeof id === 'string' && id.trim().length > 0;
+}
 
 export const FLOOR_IDS = Object.freeze([
   'B1F',
@@ -127,6 +192,9 @@ export function createInitialState(data, seeds) {
     saveVersion: CURRENT_SAVE_VERSION,
     seedMode,
     inDungeon: false,
+    presets: [null, null, null],
+    proficiencies: { alchemy: 0, appraisal: 0, explore: 0 },
+    activeContracts: [],
     view: 'town',
     tab: 'town',
     inventoryTab: 'gear',
@@ -224,8 +292,8 @@ export function createInitialState(data, seeds) {
     },
 
     inventoryGear: [
-      { uid: 'g1', id: 'staff_novice', extraSlots: 0, enhance: 0, fractured: false, engravings: [] },
-      { uid: 'g2', id: 'robe_academy', extraSlots: 0, enhance: 0, fractured: false, engravings: [] },
+      { uid: 'g1', id: 'staff_novice', extraSlots: 0, enhance: 0, fractured: false, locked: false, engravings: [] },
+      { uid: 'g2', id: 'robe_academy', extraSlots: 0, enhance: 0, fractured: false, locked: false, engravings: [] },
     ],
     equipped: { weapon: 'g1', armor: 'g2', acc1: null, acc2: null },
     engravingsBag: [
@@ -262,7 +330,7 @@ export function getAllEquippedGear(state) {
   for (const slotKey of EQUIP_SLOT_ORDER) {
     const uid = state.equipped?.[slotKey];
     if (!uid) continue;
-    const gear = state.inventoryGear.find((g) => g.uid === uid);
+    const gear = state.inventoryGear.find((g) => g?.uid === uid);
     if (gear) list.push(gear);
   }
   return list;
@@ -271,8 +339,9 @@ export function getAllEquippedGear(state) {
 export function getAllEquippedEngravings(state) {
   const list = [];
   for (const gear of getAllEquippedGear(state)) {
-    for (const eng of gear.engravings || []) {
-      list.push(eng);
+    if (!Array.isArray(gear.engravings)) continue;
+    for (const eng of gear.engravings) {
+      if (eng) list.push(eng);
     }
   }
   return list;
@@ -327,7 +396,7 @@ export function getSealedCurseTarget(state, data) {
   for (const slotKey of EQUIP_SLOT_ORDER) {
     const uid = state.equipped?.[slotKey];
     if (!uid) continue;
-    const gear = state.inventoryGear.find((g) => g.uid === uid);
+    const gear = state.inventoryGear.find((g) => g?.uid === uid);
     if (!gear) continue;
     const engs = gear.engravings || [];
     for (let engIndex = 0; engIndex < engs.length; engIndex += 1) {
