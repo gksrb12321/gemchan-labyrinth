@@ -1,5 +1,5 @@
 /**
- * Town Library engine: unlock skill tomes (with reqLv & skillBook checks)
+ * Town Library engine: decode ordinary skills, read inventory books
  * and equip/swap combat skill loadout (4 slots).
  */
 
@@ -69,9 +69,42 @@ export function tryDropSkillBook(
   return null;
 }
 
+export function useSkillBook(state, data, skillId) {
+  if (state?.inDungeon) return { ok: false, reason: 'in_dungeon' };
+  const skill = data?.skillsById?.[skillId];
+  if (!skill || skill.id !== skillId) return { ok: false, reason: 'unknown_skill' };
+  if (!Array.isArray(state?.unlockedSkills)) return { ok: false, reason: 'invalid_state' };
+  if (state.unlockedSkills.includes(skillId)) return { ok: false, reason: 'already_unlocked' };
+  if (skill.requiresSkillBook !== true) return { ok: false, reason: 'not_skill_book' };
+  const index = Array.isArray(state.skillBooks) ? state.skillBooks.indexOf(skillId) : -1;
+  if (index < 0) return { ok: false, reason: 'missing_skill_book' };
+
+  state.skillBooks.splice(index, 1);
+  state.unlockedSkills.push(skillId);
+  return {
+    ok: true,
+    skillId,
+    consumedBook: true,
+    gem: { mood: 'happy', text: `[${skill.name}] 습득 완료! 도서관에서 전투 슬롯에 넣어 봐♡` },
+  };
+}
+
+export function getVisibleDecodeSkills(state, data) {
+  const unlocked = new Set(state.unlockedSkills);
+  const skills = [];
+  let nextUnlockLv = null;
+  for (const skill of data.skills) {
+    if (skill.requiresSkillBook || unlocked.has(skill.id)) continue;
+    const level = skill.reqLv || 1;
+    if (level <= (state.lv || 1)) skills.push(skill);
+    else if (nextUnlockLv === null || level < nextUnlockLv) nextUnlockLv = level;
+  }
+  return { skills, nextUnlockLv };
+}
+
 export function getSkillLearnEligibility(state, data, skillId) {
   const skill = data?.skillsById?.[skillId] || null;
-  if (!skill) {
+  if (!skill || skill.id !== skillId) {
     return {
       skill: null,
       unlocked: false,
@@ -96,8 +129,8 @@ export function getSkillLearnEligibility(state, data, skillId) {
 
   let blockReason = null;
   if (unlocked) blockReason = 'already_unlocked';
+  else if (requiresSkillBook) blockReason = 'use_skill_book';
   else if (!lvOk) blockReason = 'level_too_low';
-  else if (requiresSkillBook && !hasBook) blockReason = 'missing_skill_book';
   else if (!shardsOk) blockReason = 'insufficient_shards';
 
   return {
@@ -124,8 +157,9 @@ export function learnSkill(state, data, skillId) {
   }
   const elig = getSkillLearnEligibility(state, data, skillId);
   const { skill } = elig;
-  if (elig.blockReason === 'unknown_skill') return { ok: false, reason: 'unknown_skill' };
-  if (elig.blockReason === 'already_unlocked') return { ok: false, reason: 'already_unlocked' };
+  if (['unknown_skill', 'already_unlocked', 'use_skill_book'].includes(elig.blockReason)) {
+    return { ok: false, reason: elig.blockReason };
+  }
 
   if (elig.blockReason === 'level_too_low') {
     return {
@@ -135,17 +169,6 @@ export function learnSkill(state, data, skillId) {
       gem: {
         mood: 'annoyed',
         text: `[${skill.name}] 술식은 Lv.${elig.reqLv}부터 해독할 수 있거든? 레벨 좀 더 올리고 와~`,
-      },
-    };
-  }
-
-  if (elig.blockReason === 'missing_skill_book') {
-    return {
-      ok: false,
-      reason: 'missing_skill_book',
-      gem: {
-        mood: 'annoyed',
-        text: `[${skill.name}]은(는) 희귀 스킬북이 있어야 해독할 수 있어! 던전 정예·보스나 보라 상자를 노려 봐~`,
       },
     };
   }
@@ -162,19 +185,11 @@ export function learnSkill(state, data, skillId) {
   }
 
   state.shards -= elig.cost;
-  let consumedBook = false;
-  if (elig.requiresSkillBook && Array.isArray(state.skillBooks)) {
-    const bIdx = state.skillBooks.indexOf(skillId);
-    if (bIdx !== -1) {
-      state.skillBooks.splice(bIdx, 1);
-      consumedBook = true;
-    }
-  }
   state.unlockedSkills.push(skillId);
   return {
     ok: true,
     skillId,
-    consumedBook,
+    consumedBook: false,
     gem: {
       mood: 'happy',
       text: `후훗, [${skill.name}] 술식 해석 완료♡ 바로 전투 슬롯에 꽂아 써 봐!`,
@@ -229,7 +244,7 @@ export function equipSkillToSlot(state, data, slotIndex, skillId) {
 export function getLibrarySnapshot(state, data) {
   const unlockedSet = new Set(state.unlockedSkills);
   const equippedSet = new Set(state.equippedSkills);
-  const locked = data.skills.filter((s) => !unlockedSet.has(s.id));
+  const { skills: locked, nextUnlockLv } = getVisibleDecodeSkills(state, data);
   const skillBooks = (state.skillBooks || [])
     .map((id) => data.skillsById[id])
     .filter(Boolean);
@@ -242,6 +257,8 @@ export function getLibrarySnapshot(state, data) {
     })),
     reserve: data.skills.filter((s) => unlockedSet.has(s.id) && !equippedSet.has(s.id)),
     locked,
+    visibleDecode: locked,
+    nextUnlockLv,
     skillBooks,
     lockedDetails: locked.map((s) => getSkillLearnEligibility(state, data, s.id)),
   };

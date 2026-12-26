@@ -1,6 +1,19 @@
-# Stage 6.0 완료 인수인계
+# Stage 7-1 엔진 구현 완료
 
-Stage 6-4 UI/UX 개편까지 완료했다. 기존 세이브 v7(`gemchan_labyrinth_save_v7`)을 유지한다.
+기준 커밋은 `94fbf5b`(Stage 6.0)이다. 기존 세이브 v7(`gemchan_labyrinth_save_v7`), 장비·스킬 데이터와 스킬북 드롭 규칙을 유지한다.
+
+## Stage 7-1 능력치와 스킬 계수
+
+- `src/engine/stats.js`의 `describeSkillStatScaling(skill, stats, data)`에 `getDetailedStatsBreakdown(state, data).final`을 전달한다. 전투와 공유하는 `getSkillBasePower`에서 공격은 1타, 보호막은 출력과 내구를 합산한 값을 구한다. `terms`와 `raw`는 반올림 전 값이고 `base`만 반올림한다. 유틸은 `raw`와 `base`가 `null`이다.
+- 시전 직전 연산 게이지, 적 독 중첩과 현재 보호막은 `detailLines`에 조건식으로 남긴다. 오버클럭·적 방어·필드 등을 적용한 전투 예측은 기존 `previewPlayerSkillEffect`를 사용한다.
+- `getStatInspectionData(state, data)`는 `computeBreakdown`을 한 번 호출해 `byStat` 7개와 `byDerived` 4그룹 11개 지표를 반환한다. 장착 스킬 영향은 앞 4칸의 원래 인덱스를 유지한다. 지표의 `sources`는 직접 항이며 `parts`는 스탯의 세부 출처다. 하위 행을 다시 합산하지 않는다. 조건 미충족·봉인 행은 `active=false`와 사유를 담는다.
+- 확률과 피격률은 비율로, 지속 피해 저항은 0 또는 50으로, 면역은 불리언으로 반환한다. 조회 함수는 입력을 변경하거나 난수를 사용하거나 저장하지 않는다. 능력치 상세 화면에 연결할 때는 이 조회 결과를 사용한다.
+
+## Stage 7-1 스킬북과 도서관
+
+- 도시에서 **가방 → 소모품 → 보유 스킬북 → 사용**을 누르면 `useSkillBook`이 책 한 권을 소비하고 즉시 해금한다. `triple_dart`와 `flare_nova`는 레벨·파편 조건 없이 습득한다. 장착 슬롯은 유지되며 도서관 편성에서 직접 장착한다. 탐사 중에는 사용할 수 없다.
+- `getVisibleDecodeSkills`는 현재 레벨 이하 미해독 일반 스킬을 원본 순서로 반환한다. `getLibrarySnapshot`의 `visibleDecode`와 `locked`는 같은 배열이며 `lockedDetails`는 같은 순서의 해독 조건이다. 파편이 부족하면 버튼만 비활성화한다. 빈 목록은 `nextUnlockLv`에 따라 다음 해독 레벨 또는 완료를 표시한다.
+- `learnSkill`은 미해금 책 전용 스킬을 `use_skill_book`으로 차단한다. 레벨업 알림에는 새로 해독 가능한 일반 스킬만 표시한다.
 
 ## Stage 6-4 UI/UX
 
@@ -22,9 +35,10 @@ Stage 6-4 UI/UX 개편까지 완료했다. 기존 세이브 v7(`gemchan_labyrint
 - **신규 던전 이벤트 15종 (`data/events.json`, `events.js`, `mapGenerator.js`, `appraiser.js`)**: 기존 25종과 ID 충돌 없이 총 40종 확장(`evt_field_anvil`~`evt_relic_roulette`), 전 층 `eventPool` 배분 반영(보장 이벤트·개수 유지). `APPRAISAL_TABLES['event:gear']` 추가(`[5500,4100,320,70,10,0,0]`, 신화 제외) 및 모든 신규 유물 지급을 `grantEventRelic` → `grantUnidentifiedRelic(..., { source: 'event' })` N회 선추첨 최고 등급 유지 경로로 통일. `resolveDungeonEvent` 재방문(`clearedTiles`) 가드 및 `state` 정합성 방어 보정(HP 하한 1, `runBlessing.remaining > 0`, `gearsById`/`engravingsBag`/`catalysts` 방어 등) 적용.
 - **전투 미리보기 & 턴 종료 DoT (`combat.js`, `engravingHooks.js`, `renderCombat.js`, `components.css`)**: 순수 API `previewPlayerSkillEffect(state, combat, skill, data)`·`previewEndTurnDots(state, combat, data)` 추가. 실전과 공통 헬퍼(`getSkillCastEligibility`, `planCastGauge`, `computeCalcGain`, `computeShieldGain`, `resolveSupportEffects`, `computeSkillRaw`, `buildSkillHitOptions`, `classifyEnemyHit`, `computeHitMultiplier`, `computeEnemyHitDamage`, `computeBarrierSplit`, `resolveEnemyHit`, `resolvePlayerSkillCast`, `computePlayerDamageAmount`, `computeDotTick`, `resolveEndTurnFieldsAndPlayerDots`, `resolveEnemyDots`, `resolveEndTurnBeforeEnemy`, `getCombatOutcomeBeforeRewards`) 공유. `createPreviewContext`·`chooseCombatBranch`·`getCastDiceFactor`·`recordPreviewEffect`·`emitGemDialogue`로 무상태·무RNG 보장(`pickDialogue` 호출 자체 차단, `engravingHooks.js` 확률 분기 및 구조화 이벤트 연결). 스킬 버튼 예상 수치/오버클럭 금색/반사/조건부/치명 예시 배지, 플레이어 상태줄·적 카드 하단 DoT 알약 배지(0 초과 시만 표시, 치명/처치 강조), 예고 패널 DoT 내역·적 행동 취소 대체·턴 종료 버튼 배지 반영.
 
-## 검증
+## Stage 7-1 검증
 
-- `node --check`로 `src/main.js`, 엔진, UI 모듈과 Stage 6 테스트의 문법을 확인했다.
-- `npm test`는 테스트 파일 14개를 모두 통과했다. `node --test --test-isolation=none tests/*.test.js`로 개별 테스트 85개 통과도 확인했다. 신규 `tests/stage6_4_ui.test.js` 5개는 등급 색상, 장착 상세, 0개 숨김, 도시 화면 분리와 공방 강화 견적을 검증한다.
-- `npm run sim`은 1,000판을 통과했다. 이벤트 61,724회, 최고 깊이 5, 루프 차단 0회, AP 0 시작 0회, NaN 0건으로 기준 커밋 `477dcae`와 동일하다.
-- Chromium에서 320px·375px·430px 너비로 시설 이동, 장착 상세 열기·닫기와 해제, 강화 실행·재화 차감, 새로고침 후 복원, 귀환 취소·확인, 보상 팝업의 6등급 색상을 확인했다.
+- `node --check`로 `src/main.js`, 엔진·UI 모듈과 테스트 전체의 문법을 확인했다.
+- `npm test`에서 15개 파일이 통과했고 `node --test --test-isolation=none tests/*.test.js`에서 99개 개별 테스트가 모두 통과했다. 신규 `tests/stage7_1_inspect_skillbook.test.js` 14개는 16종 스킬, 전투 `onHit` 피해량, 출처·상하한·순수성, 책 사용·실패 우선순위, 레벨별 목록과 UI를 검증한다.
+- 장비 63종과 각인 44종을 포함한 5,000개 조합에서 `94fbf5b`의 능력치 계산과 현재 반환값이 일치했다.
+- `npm run sim` 1,000판에서 이벤트 61,724회, 최고 깊이 5, 루프 차단 0회, AP 0 시작 0회, NaN 0건을 확인했다.
+- Chromium 320px·375px·430px에서 Lv.1·파편 0으로 스킬북 사용, 새로고침 후 해금 유지, 수동 장착, 탐사 중 사용 차단을 확인했다.

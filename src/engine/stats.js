@@ -1,14 +1,12 @@
 /**
  * Core character stats, damage mitigation math (DESIGN.md exact),
- * and full stat breakdown for the Detailed Stats screen (Stage 1~4 full 36 gears & 32 engravings).
+ * with optional source tracing for stat and skill inspection.
  */
 
 import {
   getAllEquippedGear,
   getAllEquippedEngravings,
   getActiveCurseCount,
-  findEquippedEngraving,
-  hasGear,
   isCursePenaltyActive,
 } from './state.js';
 
@@ -32,13 +30,40 @@ export function getEnhanceBonus(slot, gearOrLevel) {
   return bonus;
 }
 
+function defenseRatio(effectiveDef) {
+  return 100 / (100 + effectiveDef * 2);
+}
+
 export function calcMitigatedDamage(rawDamage, def, damageTakenMult = 1.0, minEffectiveDef = -40) {
   const effectiveDef = Math.max(minEffectiveDef, def);
-  const mitigation = 100 / (100 + effectiveDef * 2);
+  const mitigation = defenseRatio(effectiveDef);
   return Math.max(1, Math.round(rawDamage * mitigation * damageTakenMult));
 }
 
+const CRIT_CAP = 0.95;
+const DODGE_CAP = 0.75;
+const AGI_FLOOR = 0;
+const RING_CRIT = 0.25;
+const GEAR_STATS = ['maxHp', 'maxMp', 'atk', 'calc', 'agi', 'def'];
+const STAT_NAMES = { calc: '연산력', agi: '민첩', def: '내구' };
+
+function source(kind, id, label, value, options = {}) {
+  return { kind, id, uid: null, label, op: 'add', value, active: true, note: '', parts: [], ...options };
+}
+
+function itemSource(kind, item, db, value, options) {
+  return source(kind, item.id, db?.name || item.id, value, { uid: item.uid ?? null, ...options });
+}
+
+function limit(id, label, value, op) {
+  return source('limit', id, label, value, { op });
+}
+
 export function getDetailedStatsBreakdown(state, data) {
+  return computeBreakdown(state, data);
+}
+
+function computeBreakdown(state, data, trace = null) {
   const { baseStatsLv1: base, levelGrowth: grow, combatConstants: cc } = data.statsConfig;
   const lvOffset = Math.max(0, (state.lv || 1) - 1);
 
@@ -74,37 +99,48 @@ export function getDetailedStatsBreakdown(state, data) {
     (e) => e.state === 'overcome' || data.engravingsById[e.id]?.mutated
   ).length;
 
-  for (const gear of getAllEquippedGear(state)) {
+  // Only the inspector allocates source rows. Child rows are in original stat units.
+  if (trace) {
+    for (const [key, label] of Object.entries(STAT_NAMES)) {
+      trace[key] = [
+        source('base', key, `기본 ${label}`, base[key]),
+        source('growth', key, `레벨 성장 ${label}`, growth[key]),
+      ];
+    }
+    trace.critChance = [];
+    trace.dodgeChance = [];
+    trace.critMultiplier = [source('base', 'critMultiplier', '기본 치명타 배율', cc.critMultiplier)];
+    trace.dmgTakenMult = [source('base', 'dmgTakenMult', '기본 피격 배율', engBonus.dmgTakenMult)];
+  }
+
+  const equipped = getAllEquippedGear(state);
+  for (const gear of equipped) {
     const db = data.gearsById[gear.id];
     if (!db) continue;
     const s = db.stats || {};
-    gearBonus.maxHp += s.maxHp || 0;
-    gearBonus.maxMp += s.maxMp || 0;
-    gearBonus.atk += s.atk || 0;
-    gearBonus.calc += s.calc || 0;
-    gearBonus.agi += s.agi || 0;
-    gearBonus.def += s.def || 0;
-
     const enh = getEnhanceBonus(db.slot, gear);
-    gearBonus.maxHp += enh.maxHp;
-    gearBonus.maxMp += enh.maxMp;
-    gearBonus.atk += enh.atk;
-    gearBonus.calc += enh.calc;
-    gearBonus.agi += enh.agi;
-    gearBonus.def += enh.def;
-    if (gear.fractured) {
-      gearBonus.def -= 3;
+    for (const key of GEAR_STATS) {
+      gearBonus[key] += s[key] || 0;
+      gearBonus[key] += enh[key];
+      if (trace?.[key]) {
+        if (s[key]) trace[key].push(itemSource('gear', gear, db, s[key]));
+        if (enh[key]) trace[key].push(itemSource('enhance', gear, db, enh[key], { note: `강화 +${gear.enhance}` }));
+      }
     }
-
+    if (gear.fractured) {
+      const penalty = -3;
+      gearBonus.def += penalty;
+      trace?.def.push(itemSource('fracture', gear, db, penalty, { note: '균열' }));
+    }
     if (db.passiveId === 'staff_abyss_curse_atk') {
       gearBonus.atk += activeCurses * 6;
     }
     if (db.passiveId === 'locket_overcome_allstats' && overcomeCount > 0) {
       const bonus = overcomeCount * 3;
-      gearBonus.atk += bonus;
-      gearBonus.calc += bonus;
-      gearBonus.agi += bonus;
-      gearBonus.def += bonus;
+      for (const key of ['atk', 'calc', 'agi', 'def']) {
+        gearBonus[key] += bonus;
+        trace?.[key]?.push(itemSource('passive', gear, db, bonus, { note: `극복·변이 ${overcomeCount}개 × 3` }));
+      }
     }
   }
 
@@ -112,34 +148,45 @@ export function getDetailedStatsBreakdown(state, data) {
     const mult = eng.state === 'purified' ? 0.5 : 1.0;
     const penaltyActive = isCursePenaltyActive(state, data, eng);
 
+    function add(field, value, key, active = true, note = '') {
+      if (active) engBonus[field] += value;
+      if (!trace) return;
+      if (!active) {
+        note = eng.state === 'active' ? '인장 반지로 저주 봉인' : '정화·극복으로 페널티 해제';
+      }
+      trace[key].push(itemSource('engraving', eng, data.engravingsById[eng.id], value, { active, note }));
+    }
+
     if (eng.id === 'c_atk_1') engBonus.atkFlat += 2;
     if (eng.id === 'c_atk_2') engBonus.atkFlat += 4;
-    if (eng.id === 'c_calc_1') engBonus.calcFlat += 3;
-    if (eng.id === 'c_calc_2') engBonus.calcFlat += 6;
-    if (eng.id === 'c_agi_1') engBonus.agiFlat += 3;
+    if (eng.id === 'c_calc_1') add('calcFlat', 3, 'calc');
+    if (eng.id === 'c_calc_2') add('calcFlat', 6, 'calc');
+    if (eng.id === 'c_agi_1') add('agiFlat', 3, 'agi');
     if (eng.id === 'c_def_1') {
-      engBonus.defFlat += 2;
+      add('defFlat', 2, 'def');
       engBonus.maxHpFlat += 5;
     }
     if (eng.id === 'c_hp_1') engBonus.maxHpFlat += 12;
     if (eng.id === 'c_mp_1') engBonus.maxMpFlat += 8;
-    if (eng.id === 'c_crit_1') engBonus.critChanceBonus += 0.04;
-    if (eng.id === 'c_dodge_1') engBonus.dodgeBonus += 0.04;
+    if (eng.id === 'c_crit_1') add('critChanceBonus', 0.04, 'critChance');
+    if (eng.id === 'c_dodge_1') add('dodgeBonus', 0.04, 'dodgeChance');
 
-    if (eng.id === 'breaker_wedge' && penaltyActive) engBonus.dmgTakenMult += 0.2;
-    if (eng.id === 'glass_cannon' && penaltyActive) engBonus.dmgTakenMult += 0.25;
-    if (eng.id === 'counter_barrier' && penaltyActive) engBonus.defFlat -= 6;
-    if (eng.id === 'frost_shackle' && penaltyActive) engBonus.agiFlat -= 6;
+    if (eng.id === 'breaker_wedge') add('dmgTakenMult', 0.2, 'dmgTakenMult', penaltyActive);
+    if (eng.id === 'glass_cannon') add('dmgTakenMult', 0.25, 'dmgTakenMult', penaltyActive);
+    if (eng.id === 'counter_barrier') add('defFlat', -6, 'def', penaltyActive);
+    if (eng.id === 'frost_shackle') add('agiFlat', -6, 'agi', penaltyActive);
     if (eng.id === 'relic_eye' && penaltyActive) engBonus.maxMpFlat -= 15;
     if (eng.id === 'iron_price' && penaltyActive) engBonus.atkPct *= 0.85;
     if (eng.id === 'taboo_greed' && penaltyActive) engBonus.enemyCritChanceBonus += 0.15;
-    if (eng.id === 'unstable_amp') engBonus.critDamageBonus += 0.6 * mult;
+    if (eng.id === 'unstable_amp') {
+      add('critDamageBonus', 0.6 * mult, 'critMultiplier', true, trace && `0.6 × ${mult}`);
+    }
     if (eng.id === 'wraith_step') {
-      engBonus.dodgeBonus += 0.25 * mult;
+      add('dodgeBonus', 0.25 * mult, 'dodgeChance', true, trace && `25% × ${mult}`);
       if (penaltyActive) engBonus.maxHpPct *= 0.8;
     }
     if (eng.id === 'mut_abyss_phantom') {
-      engBonus.dodgeBonus += 0.28;
+      add('dodgeBonus', 0.28, 'dodgeChance');
       engBonus.maxHpPct *= 0.92;
     }
   }
@@ -151,29 +198,69 @@ export function getDetailedStatsBreakdown(state, data) {
   const rawAtk = base.atk + growth.atk + gearBonus.atk + engBonus.atkFlat;
   const atk = Math.max(1, Math.round(rawAtk * engBonus.atkPct));
   const calc = base.calc + growth.calc + gearBonus.calc + engBonus.calcFlat;
-  const agi = Math.max(0, base.agi + growth.agi + gearBonus.agi + engBonus.agiFlat);
+  const agi = Math.max(AGI_FLOOR, base.agi + growth.agi + gearBonus.agi + engBonus.agiFlat);
   const def = base.def + growth.def + gearBonus.def + engBonus.defFlat;
 
-  const lowHpCritBonus = hasGear(state, 'ring_pain') && state.hp <= maxHp * 0.5 ? 0.25 : 0;
-  const critChance = Math.min(
-    0.95,
-    cc.baseCritChance + calc * cc.critPerCalc + lowHpCritBonus + engBonus.critChanceBonus
-  );
-  const dodgeChance = Math.min(0.75, agi * cc.dodgePerAgi + engBonus.dodgeBonus);
+  const ring = equipped.find((g) => g.id === 'ring_pain');
+  const ringThreshold = maxHp * 0.5;
+  const lowHpCritBonus = ring && state.hp <= ringThreshold ? RING_CRIT : 0;
+  const calcCrit = calc * cc.critPerCalc;
+  const agiDodge = agi * cc.dodgePerAgi;
+  const critChance = Math.min(CRIT_CAP, cc.baseCritChance + calcCrit + lowHpCritBonus + engBonus.critChanceBonus);
+  const dodgeChance = Math.min(DODGE_CAP, agiDodge + engBonus.dodgeBonus);
   const critMultiplier = cc.critMultiplier + engBonus.critDamageBonus;
-  const overclockMultiplier = hasGear(state, 'staff_zero_point')
-    ? 2.2
-    : hasGear(state, 'staff_astra')
-      ? 2.0
-      : cc.overclockMultiplier;
+  const staff = equipped.find((g) => g.id === 'staff_zero_point') || equipped.find((g) => g.id === 'staff_astra');
+  const overclockMultiplier = staff ? (staff.id === 'staff_zero_point' ? 2.2 : 2) : cc.overclockMultiplier;
 
   const effectiveDef = Math.max(cc.minEffectiveDef, def);
-  const defIncomingRatio = 100 / (100 + effectiveDef * 2);
+  const defIncomingRatio = defenseRatio(effectiveDef);
   const effectiveIncomingRatio = defIncomingRatio * engBonus.dmgTakenMult;
-  const dotResistPct = hasGear(state, 'cape_alchemist') ? 50 : 0;
-  const cryoImmune = hasGear(state, 'coat_cryo');
-  const silenceImmune = hasGear(state, 'cloak_silence');
-  const plagueFixedDot = Boolean(findEquippedEngraving(state, 'mut_plague_alchemist'));
+  const cape = equipped.find((g) => g.id === 'cape_alchemist');
+  const coat = equipped.find((g) => g.id === 'coat_cryo');
+  const cloak = equipped.find((g) => g.id === 'cloak_silence');
+  const dotResistPct = cape ? 50 : 0;
+  const cryoImmune = Boolean(coat);
+  const silenceImmune = Boolean(cloak);
+  const plagueFixedDot = allEquippedEngs.some((e) => e.id === 'mut_plague_alchemist');
+
+  if (trace) {
+    trace.agi.push(limit('agi', '민첩 하한', AGI_FLOOR, 'max'));
+    if (ring) {
+      const active = lowHpCritBonus > 0;
+      trace.critChance.unshift(itemSource('passive', ring, data.gearsById[ring.id], RING_CRIT, {
+        active, note: `HP ${state.hp} / ${maxHp} · HP ${ringThreshold} 이하 ${active ? '충족' : '미충족'}`,
+      }));
+    }
+    trace.critChance.unshift(
+      source('base', 'baseCritChance', '기본 치명타율', cc.baseCritChance),
+      source('stat', 'calc', STAT_NAMES.calc, calcCrit, { parts: trace.calc, note: `${calc} × ${percent(cc.critPerCalc)}` })
+    );
+    trace.critChance.push(limit('critChance', '치명타율 상한', CRIT_CAP, 'min'));
+    trace.dodgeChance.unshift(source('stat', 'agi', STAT_NAMES.agi, agiDodge, {
+      parts: trace.agi, note: `${agi} × ${percent(cc.dodgePerAgi)}`,
+    }));
+    trace.dodgeChance.push(limit('dodgeChance', '회피율 상한', DODGE_CAP, 'min'));
+    trace.effectiveDef = effectiveDef;
+    trace.defIncomingRatio = [
+      source('stat', 'def', STAT_NAMES.def, def, { op: 'set', parts: trace.def }),
+      limit('minEffectiveDef', '유효 내구 하한', cc.minEffectiveDef, 'max'),
+    ];
+    trace.effectiveIncomingRatio = [
+      source('metric', 'defIncomingRatio', '방어 적용 피격률', defIncomingRatio, { op: 'set' }),
+      source('metric', 'dmgTakenMult', '받는 피해 배율', engBonus.dmgTakenMult, { op: 'mul' }),
+    ];
+    const selected = (gear, key, label, value) => [gear
+      ? itemSource('passive', gear, data.gearsById[gear.id], value, { op: 'set' })
+      : source('base', key, label, value, { op: 'set' })];
+    trace.overclockMultiplier = selected(staff, 'overclockMultiplier', '기본 오버클럭 배율', overclockMultiplier);
+    trace.dotResistPct = selected(cape, 'dotResistPct', '기본 지속 피해 저항', dotResistPct);
+    trace.cryoImmune = selected(coat, 'cryoImmune', '기본 냉기 면역', cryoImmune);
+    trace.silenceImmune = selected(cloak, 'silenceImmune', '기본 침묵 면역', silenceImmune);
+    trace.plagueFixedDot = plagueFixedDot
+      ? allEquippedEngs.filter((e) => e.id === 'mut_plague_alchemist')
+          .map((e) => itemSource('engraving', e, data.engravingsById[e.id], true, { op: 'set' }))
+      : [source('base', 'plagueFixedDot', '기본 고정 피해', false, { op: 'set' })];
+  }
 
   return {
     base,
@@ -218,4 +305,230 @@ export function clampVitals(state, data) {
   state.hp = Math.max(0, Math.min(st.maxHp, state.hp));
   state.mp = Math.max(0, Math.min(st.maxMp, state.mp));
   return st;
+}
+
+// Combat uses the unrounded result. Only inspection needs the individual terms.
+export function getSkillBasePower(skill, stats, terms = null) {
+  const shield = skill.kind === 'defense';
+  const atkRatio = shield ? skill.shieldAtkRatio || 0.9 : skill.atkRatio || 1;
+  const atk = stats.atk * atkRatio;
+  terms?.push({ stat: 'atk', coefficient: atkRatio, amount: atk });
+  if (!shield) return atk;
+  const defRatio = skill.shieldDefRatio || 1.5;
+  const def = stats.def * defRatio;
+  terms?.push({ stat: 'def', coefficient: defRatio, amount: def });
+  return atk + def;
+}
+
+// Suppress binary floating point noise in text only.
+const numberText = (n) => String(Number(n.toPrecision(14)));
+const coefficientText = (n) => Number.isInteger(n) ? n.toFixed(1) : numberText(n);
+const percent = (ratio) => `${(ratio * 100).toFixed(1)}%`;
+
+export function describeSkillStatScaling(skill, stats, data) {
+  const registered = data?.skillsById?.[skill?.id];
+  if (!registered || registered.id !== skill?.id || registered.kind !== skill.kind) return null;
+  if (!['magic', 'physical', 'defense', 'utility'].includes(skill.kind)) return null;
+  // Validate numeric fields against the catalog, including skill-specific effects.
+  for (const [key, value] of Object.entries(registered)) {
+    if (typeof value === 'number' && !Number.isFinite(skill[key])) return null;
+  }
+  if (Object.values(skill).some((n) => typeof n === 'number' && !Number.isFinite(n))) return null;
+
+  const gauge = `게이지 +${skill.calcGain}`;
+  const detailLines = [];
+  if (skill.kind === 'utility') {
+    const crit = skill.nextCritBonus != null;
+    const bonus = numberText((crit ? skill.nextCritBonus : skill.nextMagicBonus) * 100);
+    const next = crit ? `다음 치명 +${bonus}%p` : `다음 마법 +${bonus}%`;
+    detailLines.push(`기본 연산 ${gauge}`, crit
+      ? `다음 공격 치명타율 +${bonus}%p`
+      : `다음 마법 위력 +${bonus}%, 치명 변화 없음`);
+    return { shortLabel: `${gauge} · ${next}`, detailLines, effect: 'utility', terms: [], raw: null, base: null, hits: 0 };
+  }
+
+  const shield = skill.kind === 'defense';
+  if (!Number.isFinite(stats?.atk) || (shield && !Number.isFinite(stats.def))) return null;
+  const terms = [];
+  const raw = getSkillBasePower(skill, stats, terms);
+  if (!Number.isFinite(raw)) return null;
+  const base = Math.round(raw);
+  const hits = shield ? 0 : skill.hits || 1;
+  const atk = coefficientText(terms[0].coefficient);
+  let shortLabel = `출력 ×${atk}`;
+  if (shield) {
+    const def = coefficientText(terms[1].coefficient);
+    shortLabel += ` + 내구 ×${def}`;
+    detailLines.push(`출력 ${stats.atk} × ${atk} + 내구 ${stats.def} × ${def} = 보호막 ${base}`);
+  } else {
+    detailLines.push(`마력 출력 ${stats.atk} × ${atk} = 기본 ${base}`);
+  }
+
+  if (hits > 1) {
+    shortLabel += ` ×${hits}`;
+    detailLines.push(`${numberText(raw)} → ${base}씩 ${hits}타 · 표시 합 ${base * hits} · 타격별 판정`);
+  }
+  if (skill.calcScaleBonus) {
+    shortLabel += ' + 연산 게이지 비례';
+    detailLines.push(`${numberText(raw)} × (1 + G/100 × ${skill.calcScaleBonus}) · G는 시전 직전 연산 게이지`);
+  }
+  if (skill.overclockBonusCalcSplash) {
+    detailLines.push(`오버클럭 시 추가 ×${numberText(1 + skill.overclockBonusCalcSplash)}`);
+  }
+  if (skill.detonateEnemyPoisonRatio) {
+    shortLabel += ` + 독당 출력 ×${skill.detonateEnemyPoisonRatio}`;
+    const perStack = stats.atk * skill.detonateEnemyPoisonRatio;
+    detailLines.push(`${numberText(raw)} + ${numberText(perStack)} × 적 독 중첩 · 독 유지`);
+  }
+  if (skill.shieldDamageRatio) {
+    shortLabel += ` + 보호막 ×${skill.shieldDamageRatio}`;
+    detailLines.push(`${numberText(raw)} + 현재 보호막 × ${skill.shieldDamageRatio}`);
+  }
+  if (skill.critRefundAp) detailLines.push(`치명 시 AP +${skill.critRefundAp}`);
+  if (skill.mpRestore) detailLines.push(`MP +${skill.mpRestore}`);
+  if (skill.barrierMult) detailLines.push(`적 보호막 또는 반사 결계 존재 시 ×${coefficientText(skill.barrierMult)}`);
+  if (skill.applyEnemyPoison) detailLines.push(`적 독 +${skill.applyEnemyPoison}`);
+  if (skill.applyEnemyBurn) {
+    const bonus = skill.canOverclock ? ` · 오버클럭 시 +${skill.applyEnemyBurn * 2}` : '';
+    detailLines.push(`적 화상 +${skill.applyEnemyBurn}${bonus}`);
+  }
+  if (skill.drainEnemyCalc) detailLines.push(`턴당 첫 유효 적중 시 적 게이지 −${skill.drainEnemyCalc}`);
+  if (skill.cleansePoison) detailLines.push(`독 최대 ${skill.cleansePoison} 정화`);
+  if (skill.cleanseChill) detailLines.push(`냉기 최대 ${skill.cleanseChill} 해제`);
+  if (skill.nextTurnBonusAp) detailLines.push(`다음 턴 AP +${skill.nextTurnBonusAp} 예약, 중복 불가`);
+  if (skill.guardFocus) detailLines.push('집중 방어');
+  detailLines.push(`기본 연산 ${gauge}`);
+  if (skill.canOverclock) {
+    const threshold = data.statsConfig?.combatConstants?.calcOverclockAt;
+    if (!Number.isFinite(threshold) || !Number.isFinite(stats.overclockMultiplier)) return null;
+    const scale = skill.calcScaleBonus ? ` · G=${threshold}` : '';
+    detailLines.push(`게이지 ${threshold} 이상 오버클럭 ×${coefficientText(stats.overclockMultiplier)}${scale} · 발동 시 게이지 획득 생략`);
+  }
+  return { shortLabel, detailLines, effect: shield ? 'shield' : 'damage', terms, raw, base, hits };
+}
+
+// Convert recorded terms to text without reapplying their bonuses or rounding their values.
+function describeMetrics({ final: f, derived: d }, trace) {
+  function metric(key, unit, formula) {
+    return { value: d[key] ?? f[key], unit, formula, sources: trace[key] };
+  }
+
+  function sum(key, unit) {
+    const sources = trace[key];
+    const format = unit === 'ratio' ? percent : numberText;
+    const terms = sources.filter((row) => row.active && row.kind !== 'limit').map((row) => {
+      if (row.kind === 'stat') return `(${row.note})`;
+      if (row.kind === 'engraving' && row.note) return `(${row.note})`;
+      return format(row.value);
+    });
+    const cap = sources.at(-1);
+    const expression = cap.op === 'min'
+      ? `min(${format(cap.value)}, ${terms.join(' + ')})`
+      : terms.join(' + ');
+    return metric(key, unit, `${expression} = ${format(f[key])}`);
+  }
+
+  function selected(key, unit, suffix = '') {
+    const row = trace[key][0];
+    const value = unit === 'flag' ? (row.value ? '적용' : '미적용') :
+      unit === 'percent' ? `${row.value}%` : `×${coefficientText(row.value)}`;
+    return metric(key, unit, `${row.label} → ${value}${suffix}`);
+  }
+
+  const ratio = d.defIncomingRatio;
+  const change = ratio > 1 ? `증폭 ${percent(ratio - 1)}` : `감쇄 ${percent(1 - ratio)}`;
+  const defense = `E = max(${trace.defIncomingRatio.at(-1).value}, ${f.def}) = ${trace.effectiveDef}`;
+  const reduction = `100 / (100 + 2 × ${trace.effectiveDef}) = ${percent(ratio)} · ${change}`;
+  const incoming = `${percent(ratio)} × ${numberText(f.dmgTakenMult)} = ${percent(d.effectiveIncomingRatio)}`;
+  const damage = `기본 외부 공격 max(1, round(원 피해 × (100 / (100 + 2 × ${trace.effectiveDef})) × ${numberText(f.dmgTakenMult)}))`;
+  return {
+    crit: {
+      critChance: sum('critChance', 'ratio'),
+      critMultiplier: sum('critMultiplier', 'multiplier'),
+    },
+    overclock_dodge: {
+      overclockMultiplier: selected('overclockMultiplier', 'multiplier'),
+      dodgeChance: sum('dodgeChance', 'ratio'),
+    },
+    incoming_ratio: {
+      defIncomingRatio: metric('defIncomingRatio', 'ratio', `${defense} · ${reduction}`),
+      dmgTakenMult: sum('dmgTakenMult', 'multiplier'),
+      effectiveIncomingRatio: metric('effectiveIncomingRatio', 'ratio', `${incoming} · ${damage}`),
+    },
+    resist: {
+      dotResistPct: selected('dotResistPct', 'percent'),
+      cryoImmune: selected('cryoImmune', 'flag'),
+      silenceImmune: selected('silenceImmune', 'flag'),
+      plagueFixedDot: selected('plagueFixedDot', 'flag', f.plagueFixedDot
+        ? ' · 독 보유 중 지속 피해 1 고정, 지속 피해 감쇄보다 우선' : ''),
+    },
+  };
+}
+
+function addSkillImpacts(byStat, skill, slotIndex, scaling, ap) {
+  function add(key, text) {
+    byStat[key].impacts.push({
+      kind: 'skill', slotIndex, skillId: skill.id, text: `${skill.name} · ${text}`, scaling,
+    });
+  }
+  const uses = skill.ap === 0 ? '무료' : `기본 AP로 ${Math.floor(ap / skill.ap)}회`;
+  add('ap', `AP ${skill.ap} · ${uses}`);
+  add('maxMp', `MP ${skill.mp} 소모` + (skill.mpRestore ? ` · MP +${skill.mpRestore} 회복` : ''));
+  if (scaling.effect === 'utility') {
+    add('atk', '출력 비례 없음');
+    return;
+  }
+  const [output, defense] = scaling.terms;
+  if (defense) {
+    const total = `${numberText(output.amount)} + ${numberText(defense.amount)} → 보호막 ${scaling.base}`;
+    add('atk', `출력 ×${output.coefficient} · ${total}`);
+    add('def', `내구 ×${defense.coefficient} · ${total}`);
+  } else {
+    const multi = scaling.hits > 1 ? ` × ${scaling.hits}타 (표시 합 ${scaling.base * scaling.hits})` : '';
+    add('atk', `출력 ×${output.coefficient} · ${numberText(output.amount)} → 기본 ${scaling.base}${multi}`);
+  }
+}
+
+export function getStatInspectionData(state, data) {
+  const trace = {};
+  const breakdown = computeBreakdown(state, data, trace);
+  const { final: f, derived: d } = breakdown;
+  const byDerived = describeMetrics(breakdown, trace);
+  const stat = (key, role) => ({ role, value: f[key], impacts: [] });
+  const byStat = {
+    maxHp: stat('maxHp', '생존 한도'),
+    maxMp: stat('maxMp', '마력 한도'),
+    ap: stat('ap', '턴 기본 행동력'),
+    atk: stat('atk', '기본 피해·보호막'),
+    calc: stat('calc', '치명타율'),
+    agi: stat('agi', '회피율'),
+    def: stat('def', '피격 배율·보호막'),
+  };
+  const resource = (text) => ({ kind: 'resource', text });
+  const derived = (group, metric, text) => ({ kind: 'derived', group, metric, text });
+  byStat.maxHp.impacts.push(resource(`HP ${state.hp} / ${f.maxHp}`));
+  const ring = trace.critChance.find((row) => row.id === 'ring_pain');
+  if (ring) {
+    byStat.maxHp.impacts.push(derived('crit', 'critChance', `${ring.label} · ${ring.note} · 치명타율 +${percent(ring.active ? ring.value : 0)}p`));
+  }
+  byStat.maxMp.impacts.push(resource(`MP ${state.mp} / ${f.maxMp} · 회복 여유 ${Math.max(0, f.maxMp - state.mp)}`));
+  byStat.ap.impacts.push(resource(`기본 AP ${f.ap}`));
+  function contribution(rows) {
+    const row = rows.find((r) => r.kind === 'stat');
+    return `${row.note} = +${percent(row.value)}p`;
+  }
+  byStat.calc.impacts.push(derived('crit', 'critChance', contribution(trace.critChance)));
+  byStat.agi.impacts.push(derived('overclock_dodge', 'dodgeChance', contribution(trace.dodgeChance)));
+  byStat.def.impacts.push(
+    derived('incoming_ratio', 'defIncomingRatio', `유효 DEF ${trace.effectiveDef} · 방어 적용 피격률 ${percent(d.defIncomingRatio)}`),
+    derived('incoming_ratio', 'effectiveIncomingRatio', `최종 피격률 ${percent(d.effectiveIncomingRatio)}`)
+  );
+
+  (state.equippedSkills || []).slice(0, 4).forEach((id, slotIndex) => {
+    const skill = data.skillsById[id];
+    if (!skill) return;
+    const scaling = describeSkillStatScaling(skill, f, data);
+    if (scaling) addSkillImpacts(byStat, skill, slotIndex, scaling, f.ap);
+  });
+  return { byStat, byDerived };
 }

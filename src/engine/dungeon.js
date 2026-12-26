@@ -1255,7 +1255,7 @@ export function resolveFloorTileEvent({
             amount: 1,
           },
           ...(droppedBook
-            ? [{ type: 'skillbook', name: droppedBook.name, desc: '도서관에서 해독 가능', amount: 1 }]
+            ? [{ type: 'skillbook', name: droppedBook.name, desc: '도시에서 가방을 열어 바로 습득', amount: 1 }]
             : []),
         ],
         gemLine,

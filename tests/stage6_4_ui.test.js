@@ -97,6 +97,7 @@ test('Consumables omit zero stock, actions and materials, including fully empty 
 
 test('Town renders only the selected facility tab and protects equipped gear from dismantling', () => {
   const s = createInitialState(data);
+  s.lv = 2; // First ordinary decode becomes visible.
   s.inventoryGear.push({ ...s.inventoryGear[0], uid: 'spare' });
   for (const [facility, sub, first, second] of [
     ['shop', 'tools', /data-shop-id="shop_potion"/, /data-shop-id="shop_stabilizer"/],

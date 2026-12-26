@@ -13,15 +13,14 @@ import {
   getAllEquippedEngravings,
   hasActiveCursePenalty,
   hasGear,
-  hasSkillBook,
   nextUid,
 } from './state.js';
 import { getRelicEyeMultiplier, grantUnidentifiedRelic, rollPrimaryRelicDrop } from './appraiser.js';
 import { returnPlayerToFloorSpawn, returnToTown } from './dungeon.js';
-import { calcMitigatedDamage, getEffectiveStats } from './stats.js';
+import { calcMitigatedDamage, getEffectiveStats, getSkillBasePower } from './stats.js';
 import { registerCombatHooks, TELEGRAPH_INTENTS } from './engravingHooks.js';
 import { getCodexMasteryBonus } from './codex.js';
-import { tryDropSkillBook } from './library.js';
+import { getVisibleDecodeSkills, tryDropSkillBook } from './library.js';
 import { pickDialogue } from './dataLoader.js';
 import { INN_BLESSINGS } from './workshop.js';
 
@@ -2172,9 +2171,7 @@ function planCastGauge(state, combat, skill, data) {
 }
 
 function computeShieldGain(state, combat, skill, st) {
-  let val = Math.round(
-    st.atk * (skill.shieldAtkRatio || 0.9) + st.def * (skill.shieldDefRatio || 1.5)
-  );
+  let val = Math.round(getSkillBasePower(skill, st));
   const ip = findEquippedEngraving(state, 'iron_price');
   const rc = findEquippedEngraving(state, 'mut_reflect_citadel');
   if (ip) val = Math.round(val * (ip.state === 'purified' ? 1.225 : 1.45));
@@ -2276,7 +2273,7 @@ function resolveSupportEffects(ctx, skill, st) {
 }
 
 function computeSkillRaw(st, combat, skill, cast) {
-  let raw = st.atk * (skill.atkRatio || 1.0);
+  let raw = getSkillBasePower(skill, st);
   if (skill.calcScaleBonus) {
     const gaugeForScale = cast.isOverclock ? cast.ocThreshold : cast.preCastGauge;
     raw *= 1 + (gaugeForScale / 100) * skill.calcScaleBonus;
@@ -3110,14 +3107,8 @@ export function checkCombatEnd(ctx) {
         agi: { from: prevStats.agi, to: nextStats.agi },
         def: { from: prevStats.def, to: nextStats.def },
       };
-      newSkills = (data.skills || [])
-        .filter(
-          (sk) =>
-            !(state.unlockedSkills || []).includes(sk.id) &&
-            (sk.reqLv || 1) > prevLv &&
-            (sk.reqLv || 1) <= state.lv &&
-            (!sk.requiresSkillBook || hasSkillBook(state, sk.id))
-        )
+      newSkills = getVisibleDecodeSkills(state, data).skills
+        .filter((sk) => (sk.reqLv || 1) > prevLv)
         .map((sk) => sk.name);
     }
 

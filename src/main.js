@@ -42,7 +42,7 @@ import {
   useFieldManaPotion,
   useFieldPotion,
 } from './engine/workshop.js';
-import { equipSkillToSlot, learnSkill } from './engine/library.js';
+import { equipSkillToSlot, learnSkill, useSkillBook } from './engine/library.js';
 import { appraiseRelic, dismantleGear } from './engine/appraiser.js';
 import { claimAllCodexRewards, claimCodexReward } from './engine/codex.js';
 import { runBalanceSimulation } from './engine/simulator.js';
@@ -123,7 +123,7 @@ function diffRewardItems(before, state, data) {
   }
   for (const skId of (state.skillBooks || []).slice(before.bookLen)) {
     const sk = data.skillsById?.[skId];
-    items.push({ type: 'skillbook', name: sk?.name || skId, desc: '도서관에서 해독 가능', amount: 1 });
+    items.push({ type: 'skillbook', name: sk?.name || skId, desc: '도시에서 가방을 열어 바로 습득', amount: 1 });
   }
   return items;
 }
@@ -367,7 +367,7 @@ async function boot() {
           items.push({
             type: 'skillbook',
             name: info.droppedSkillBook.name,
-            desc: '도서관에서 해독 가능',
+            desc: '도시에서 가방을 열어 바로 습득',
             amount: 1,
           });
         }
@@ -872,8 +872,9 @@ async function boot() {
       render();
       return;
     }
-    if (action === 'learn-skill') {
-      const res = learnSkill(state, data, target.dataset.skillId);
+    if (action === 'learn-skill' || action === 'use-skill-book') {
+      const learn = action === 'use-skill-book' ? useSkillBook : learnSkill;
+      const res = learn(state, data, target.dataset.skillId);
       if (res.gem) setGem(res.gem.mood, res.gem.text);
       persist();
       render();

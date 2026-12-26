@@ -248,8 +248,10 @@ export function renderInventoryView(container, state, data) {
           .map(
             (sk) => `
       <div class="item-row row-between">
-        <div><strong>📘 [${sk.name}] 스킬북</strong><div class="muted">마법 도서관 해독 재료 (요구 Lv.${sk.reqLv || 1})</div></div>
-        <span class="badge b-overclock mono">보유</span>
+        <div><strong>📘 [${sk.name}] 스킬북</strong><div class="muted">${state.inDungeon ? '도시 귀환 후 사용 가능' : '레벨·파편 제한 없이 즉시 습득'}</div></div>
+        <button type="button" class="btn btn-sm btn-primary" data-action="use-skill-book" data-skill-id="${sk.id}" ${state.inDungeon || state.unlockedSkills.includes(sk.id) ? 'disabled' : ''}>
+          ${state.unlockedSkills.includes(sk.id) ? '습득 완료' : '사용'}
+        </button>
       </div>
     `
           )
@@ -291,7 +293,7 @@ export function renderInventoryView(container, state, data) {
     </section>
 
     <section class="card">
-      <div class="card-head"><span>📘 보유 스킬북 (${ownedBooks.length}권)</span><span class="muted">도서관 해독용</span></div>
+      <div class="card-head"><span>📘 보유 스킬북 (${ownedBooks.length}권)</span><span class="muted">도시에서 사용</span></div>
       ${booksHtml}
     </section>
   `;

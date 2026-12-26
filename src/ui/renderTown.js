@@ -10,7 +10,7 @@ import { FLOOR_IDS } from '../engine/state.js';
 import { getEffectiveStats } from '../engine/stats.js';
 import { getFloorExplorationStats } from '../engine/dungeon.js';
 import { getClaimableCodexRewards } from '../engine/codex.js';
-import { getLibrarySnapshot, getSkillLearnEligibility } from '../engine/library.js';
+import { getLibrarySnapshot } from '../engine/library.js';
 import { INN_BLESSINGS, getRestCost } from '../engine/workshop.js';
 import { renderWorkshopView } from './renderWorkshop.js';
 import { renderAppraiserView } from './renderAppraiser.js';
@@ -238,7 +238,7 @@ function renderLibraryScreen(container, state, data) {
   const snap = getLibrarySnapshot(state, data);
   const sub = state.librarySubView === 'decode' ? 'decode' : 'loadout';
   const bodyHtml =
-    sub === 'decode' ? renderDecodeSection(snap, state, data) : renderLoadoutSection(snap, state, data);
+    sub === 'decode' ? renderDecodeSection(snap) : renderLoadoutSection(snap, state, data);
 
   container.innerHTML = `
     ${renderFacilityHeadHtml(
@@ -324,45 +324,22 @@ function renderLoadoutSection(snap, state, data) {
   `;
 }
 
-function renderDecodeSection(snap, state, data) {
-  const ownedBooksHtml =
-    snap.skillBooks.length === 0
-      ? ''
-      : `
-    <section class="card">
-      <div class="card-head"><span>📘 보유 스킬북 (${snap.skillBooks.length}권)</span><span class="muted">해독 시 소모</span></div>
-      <div class="status-row">${snap.skillBooks
-        .map((sk) => `<span class="badge b-overclock">📘 ${sk.name}</span>`)
-        .join('')}</div>
-    </section>
-  `;
-
+function renderDecodeSection(snap) {
+  const emptyText = snap.nextUnlockLv === null ? '일반 스킬 해독 완료' : `다음 해독 Lv.${snap.nextUnlockLv}`;
   const lockedHtml =
     snap.locked.length === 0
-      ? '<div class="muted">도서관의 모든 마도서를 해독했어♡</div>'
+      ? `<div class="muted">${emptyText}</div>`
       : snap.locked
-          .map((sk) => {
-            const elig = getSkillLearnEligibility(state, data, sk.id);
-            const lvBadge = `<span class="badge ${elig.lvOk ? 'b-good' : 'b-danger'} mono">Lv.${elig.reqLv}</span>`;
-            const bookBadge = elig.requiresSkillBook
-              ? elig.hasBook
-                ? '<span class="badge b-overclock">📘 스킬북 보유</span>'
-                : '<span class="badge b-curse">📕 스킬북 필요</span>'
-              : '';
-            const btnLabel =
-              elig.blockReason === 'level_too_low'
-                ? `Lv.${elig.reqLv} 필요`
-                : elig.blockReason === 'missing_skill_book'
-                  ? '📕 스킬북 필요'
-                  : `◆ ${sk.learnCostShards} 해독`;
+          .map((sk, index) => {
+            const elig = snap.lockedDetails[index];
             return `
           <div class="item-row row-between">
             <div style="flex: 1; min-width: 170px;">
-              <strong>📖 ${sk.name}</strong> <span class="badge">${KIND_LABELS[sk.kind] || sk.kind}</span> ${lvBadge} ${bookBadge}
+              <strong>📖 ${sk.name}</strong> <span class="badge">${KIND_LABELS[sk.kind] || sk.kind}</span> <span class="badge b-good mono">Lv.${elig.reqLv}</span>
               <div class="muted">AP${sk.ap} · MP${sk.mp} — ${sk.desc}</div>
             </div>
             <button type="button" class="btn btn-sm btn-primary" data-action="learn-skill" data-skill-id="${sk.id}" ${elig.canLearn ? '' : 'disabled'}>
-              ${btnLabel}
+              ◆ ${elig.cost} 해독
             </button>
           </div>
         `;
@@ -370,7 +347,6 @@ function renderDecodeSection(snap, state, data) {
           .join('');
 
   return `
-    ${ownedBooksHtml}
     <section class="card">
       <div class="card-head"><span>미해독 고대 술식 서적 (${snap.locked.length}종)</span></div>
       ${lockedHtml}

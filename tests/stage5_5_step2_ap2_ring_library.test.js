@@ -23,7 +23,7 @@ import {
   grantBonusAp,
   useCombatSkill,
 } from '../src/engine/combat.js';
-import { learnSkill, tryDropSkillBook } from '../src/engine/library.js';
+import { learnSkill, tryDropSkillBook, useSkillBook } from '../src/engine/library.js';
 import { purifyEngraving, equipGear, unsocketEngraving } from '../src/engine/workshop.js';
 import { resolveFloorTileEvent } from '../src/engine/dungeon.js';
 import { migrateSaveState } from '../src/engine/save.js';
@@ -543,15 +543,13 @@ test('Spec 1.1/1.3/1.4/1.5 mechanics: skills, B7F 11-turn/15% cap, doppel x4, ak
   assert.equal(cDis.combat.disruptedTurns, 0, 'disrupted clears entering Turn 3');
 });
 
-test('Library reqLv & SkillBooks: level block, book block, consumption, drops, and save migration', () => {
+test('Inventory skill books: library block, consumption, drops, and save migration', () => {
   const state = createInitialState(data);
   state.shards = 200;
   state.lv = 4;
 
-  // triple_dart requires Lv.5 + skillBook
-  assert.equal(learnSkill(state, data, 'triple_dart').reason, 'level_too_low');
-  state.lv = 5;
-  assert.equal(learnSkill(state, data, 'triple_dart').reason, 'missing_skill_book');
+  assert.equal(learnSkill(state, data, 'triple_dart').reason, 'use_skill_book');
+  assert.equal(useSkillBook(state, data, 'triple_dart').reason, 'missing_skill_book');
 
   // Ice Golem kill drops triple_dart book (no dupes)
   const drop1 = tryDropSkillBook(state, data, { floorId: 'B4F', mobId: 'ice_golem', tier: '정예', source: 'combat' });
@@ -560,10 +558,11 @@ test('Library reqLv & SkillBooks: level block, book block, consumption, drops, a
   const dropDup = tryDropSkillBook(state, data, { floorId: 'B4F', mobId: 'boss_glacia', tier: '수문장', source: 'combat' });
   assert.equal(dropDup, null, 'duplicate skill book must not drop');
 
-  // Learn consumes the book
-  const learned = learnSkill(state, data, 'triple_dart');
+  // Inventory use consumes just the book, even below its old level gate.
+  const learned = useSkillBook(state, data, 'triple_dart');
   assert.equal(learned.ok, true);
   assert.equal(learned.consumedBook, true);
+  assert.equal(state.shards, 200);
   assert.ok(!state.skillBooks.includes('triple_dart'));
   assert.ok(state.unlockedSkills.includes('triple_dart'));
 
