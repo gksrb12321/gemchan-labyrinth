@@ -25,7 +25,7 @@ import { countItemsBySlot, groupItemsBySlot } from '../src/ui/gearSlots.js';
 
 const data = await loadGameData();
 
-test('Stage 6-1 catalog: 11 zones (B1F~B10F+EX), 63 gears (21W/19A/23Acc), 44 engravings (24+12+8), 25 events, 5 ambushes', () => {
+test('Stage 6-1 catalog: 11 zones (B1F~B10F+EX), 63 gears (21W/19A/23Acc), 44 engravings (24+12+8), 40 events, 5 ambushes', () => {
   assert.equal(data.floorOrder.length, 11);
   assert.equal(data.gears.length, 63);
   const slotCounts = countItemsBySlot(data.gears, (g) => g.slot);
@@ -38,7 +38,7 @@ test('Stage 6-1 catalog: 11 zones (B1F~B10F+EX), 63 gears (21W/19A/23Acc), 44 en
   assert.equal(data.engravings.filter((e) => e.tier === 'common').length, 12);
   assert.equal(data.engravings.filter((e) => e.mutated).length, 8);
   assert.equal(data.mutationRecipes.length, 8);
-  assert.equal(data.events.length, 25);
+  assert.equal(data.events.length, 40);
   assert.equal(data.ambushMonsters.length, 5);
   assert.ok(data.allMonsters.length >= 30);
   const validGroups = new Set([...data.floorOrder, '특수 난입']);
@@ -246,7 +246,7 @@ test('Stage 4 Legendaries (grimoire_blank, robe_scales, ribbon_gemchan, locket_p
   assert.ok(synState.codex.discoveredMutations.includes('rec_zero_point'), 'Codex records discovered mutation');
 });
 
-test('All 25 events resolve cleanly and gearSlots helper separates weapon/armor/acc', () => {
+test('All 40 events resolve cleanly and gearSlots helper separates weapon/armor/acc', () => {
   const state = createInitialState(data);
   state.gold = 300;
   state.shards = 150;

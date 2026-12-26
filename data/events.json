@@ -24,6 +24,21 @@
     { "id": "evt_ghost_researcher", "category": "npc", "floors": ["B3F", "B5F", "B7F", "B8F"], "title": "👻 유령 연구원의 2턴 디버깅 의뢰" },
     { "id": "evt_mage_mirror", "category": "gemchan", "floors": ["B6F", "B7F", "B8F"], "title": "🪞 고대 마도사의 거울 (환영전)" },
     { "id": "evt_space_rift", "category": "gemchan", "floors": ["B3F", "B5F", "B7F"], "title": "🌀 폭주 공간 균열" },
-    { "id": "evt_golden_puddle", "category": "risk", "floors": ["B2F", "B4F", "B6F", "B8F"], "title": "✨ 반짝이는 황금 마력 웅덩이" }
+    { "id": "evt_golden_puddle", "category": "risk", "floors": ["B2F", "B4F", "B6F", "B8F"], "title": "✨ 반짝이는 황금 마력 웅덩이" },
+    { "id": "evt_field_anvil", "category": "engraving", "floors": ["B1F", "B2F", "B3F", "B5F"], "title": "🔨 버려진 야외 간이 모루" },
+    { "id": "evt_heat_press", "category": "engraving", "floors": ["B7F", "B8F", "B9F", "B10F", "EX"], "title": "🌋 과열된 고대 단조 프레스" },
+    { "id": "evt_engraving_broker", "category": "npc", "floors": ["B2F", "B4F", "B6F", "B8F", "EX"], "title": "🕶️ 수상한 각인 브로커" },
+    { "id": "evt_academy_rival", "category": "gemchan", "floors": ["B1F", "B3F", "B5F", "B9F"], "title": "🎀 만년 차석 동창의 도전장" },
+    { "id": "evt_exam_trap", "category": "gemchan", "floors": ["B1F", "B4F", "B7F", "B10F"], "title": "📝 움직이는 졸업 시험지 함정" },
+    { "id": "evt_copycat_senior", "category": "gemchan", "floors": ["B2F", "B6F", "B8F", "B10F"], "title": "🖨️ 내 논문을 베낀 선배" },
+    { "id": "evt_overcharge_circle", "category": "risk", "floors": ["B1F", "B3F", "B6F", "B9F", "EX"], "title": "⚡ 과충전 마법진" },
+    { "id": "evt_alarm_bell", "category": "trap", "floors": ["B2F", "B5F", "B7F", "B9F", "EX"], "title": "🔔 봉인된 정예 경보종" },
+    { "id": "evt_toxic_valve", "category": "trap", "floors": ["B2F", "B4F", "B7F"], "title": "☣️ 역류하는 독안개 밸브" },
+    { "id": "evt_wandering_peddler", "category": "npc", "floors": ["B3F", "B5F", "B8F", "B10F"], "title": "🛒 떠돌이 소재 행상 마르모" },
+    { "id": "evt_ghost_librarian", "category": "npc", "floors": ["B3F", "B4F", "B6F", "B8F"], "title": "📘 유령 사서의 연체 창구" },
+    { "id": "evt_tithe_altar", "category": "risk", "floors": ["B1F", "B4F", "B6F", "B9F"], "title": "🪙 배고픈 헌금 제단" },
+    { "id": "evt_blood_vault", "category": "risk", "floors": ["B3F", "B5F", "B7F", "B10F"], "title": "🩸 혈맹의 봉인 금고" },
+    { "id": "evt_cursed_reliquary", "category": "risk", "floors": ["B5F", "B7F", "B9F", "EX"], "title": "⚱️ 저주받은 성유물함" },
+    { "id": "evt_relic_roulette", "category": "risk", "floors": ["B4F", "B6F", "B8F", "B10F", "EX"], "title": "🎲 유물 먹는 룰렛" }
   ]
 }

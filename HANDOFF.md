@@ -8,6 +8,7 @@
 - **술식 조율 & 상점 (`workshop.js`, `shop.json`, `stats.js`, `renderWorkshop.js`)**: +1~+10 강화(안전 +5 누계 300/120·0 RNG, +10 누계 1700/680·촉매 6), 균열(DEF -3) 및 보급품 2종(`shop_stabilizer` 80G, `shop_suppressant` 45G, 총 10종).
 - **세이브 v7 호환 (`save.js`)**: v1~v6 자동 마이그레이션(FNV-1a 결정론 유물 선추첨·신화 소급 금지, `enhance` 0–10 클램프, `endingCleared→b10fCleared`, 로드 직후 v7 저장, `raw` 원본 비변경 및 누락층 `seedMode` 준수).
 - **UI 동기화**: 6등급 색(`#FFFFFF/#54D88A/#6AA9FF/#C08BFF/#FF963D/#FF525F`) 통일, 감정 후보 풀 빈 유물 비활성, 도감 잠금 표시, 가방/스탯/분해에 `+단계`/`⚠️ 균열` 및 안정제·억제제 표시, 강화/신화 분해 확인 모달.
+- **신규 던전 이벤트 15종 (`data/events.json`, `events.js`, `mapGenerator.js`, `appraiser.js`)**: 기존 25종과 ID 충돌 없이 총 40종 확장(`evt_field_anvil`~`evt_relic_roulette`), 전 층 `eventPool` 배분 반영(보장 이벤트·개수 유지). `APPRAISAL_TABLES['event:gear']` 추가(`[5500,4100,320,70,10,0,0]`, 신화 제외) 및 모든 신규 유물 지급을 `grantEventRelic` → `grantUnidentifiedRelic(..., { source: 'event' })` N회 선추첨 최고 등급 유지 경로로 통일. `resolveDungeonEvent` 재방문(`clearedTiles`) 가드 및 `state` 정합성 방어 보정(HP 하한 1, `runBlessing.remaining > 0`, `gearsById`/`engravingsBag`/`catalysts` 방어 등) 적용.
 - **검증**: `node --check src/main.js src/engine/*.js src/ui/*.js` 통과.
-- **`npm test`**: **70/70 통과** (`fail 0`, 56.4s, 신규 `tests/stage6_1_loop_enhance_mythic.test.js` 6건 포함).
+- **`npm test`**: **74/74 통과** (`fail 0`, 59.4s, 신규 `tests/dungeon_events_pack2.test.js` 4건 포함 · `stage4_b5f_b8f_codex_slots.test.js` 40종 갱신).
 - **`npm run sim`**: **1,000판 통과** (61,724 이벤트 · 최고 깊이 5 · 루프 차단 0 · AP0 시작 0 · NaN 0).

@@ -126,6 +126,7 @@ export const APPRAISAL_TABLES = Object.freeze({
   'elite:engraving': row([0, 0, 0, 0, 0, 9500, 500]),
   'guardian:engraving': row([0, 0, 0, 0, 0, 9200, 800]),
   'final:engraving': row([0, 0, 0, 0, 0, 9000, 1000]),
+  'event:gear': row([5500, 4100, 320, 70, 10, 0, 0]),
   'event:engraving': row([0, 0, 0, 0, 0, 9400, 600]),
   'purple:relic_box': row([5100, 3600, 240, 50, 10, 1000, 0]),
   'codex:gear': row([6000, 4000, 0, 0, 0, 0, 0]),
