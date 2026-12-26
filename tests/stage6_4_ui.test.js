@@ -54,11 +54,19 @@ test('Equipped inspection shows one slot, effective bonuses, engraving and match
   assert.deepEqual(s, before);
   assert.match(html, /data-eq-slot="weapon"[^>]+aria-expanded="true"/);
   assert.equal(html.match(/aria-expanded="true"/g).length, 1);
-  assert.match(html, /출력<\/span><strong[^>]*>\+7<\/strong>/);
-  assert.match(html, /기본 \+4 · 강화 \+3/);
-  assert.match(html, /균열 −3/);
-  assert.match(html, /장착 각인 1\/1/);
-  assert.ok(html.includes(data.engravingsById[weapon.engravings[0].id].optDesc));
+  assert.match(html, /출력 \+7</);
+  assert.match(html, /각인 1\/1/);
+  const engDesc = data.engravingsById[weapon.engravings[0].id].optDesc;
+  assert.ok(!html.includes(engDesc) && !html.includes('기본 +4')); // The summary leaves the details to the other parts
+
+  s.inspectTab = 'stats';
+  const sources = render(renderInventoryView, s);
+  assert.match(sources, /출력<\/span><strong[^>]*>\+7<\/strong>/);
+  assert.match(sources, /기본 \+4 · 강화 \+3/);
+  assert.match(sources, /균열 −3/);
+  s.inspectTab = 'engravings';
+  assert.ok(render(renderInventoryView, s).includes(engDesc));
+  s.inspectTab = 'summary';
   assert.match(html, /data-action="unequip-gear" data-eq-slot="weapon"/);
   for (const sub of ['enhance', 'engrave']) {
     assert.ok(html.includes('data-facility="workshop" data-sub="' + sub + '" data-slot="weapon"'));
@@ -121,6 +129,7 @@ test('Town renders only the selected facility tab and protects equipped gear fro
 test('Workshop lobby routes to four distinct screens and quotes the selected gear level', () => {
   const s = createInitialState(data);
   s.townFacility = 'workshop';
+  s.workshopEngUid = s.engravingsBag[0].uid; // The transfer button belongs to a picked engraving
   const menu = render(renderTownView, s);
   const actions = { enhance: 'enhance-gear', engrave: 'socket-eng', mutate: 'synthesize-mut', expand: 'expand-slot' };
   for (const [sub, action] of Object.entries(actions)) {

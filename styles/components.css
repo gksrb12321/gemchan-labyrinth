@@ -1617,7 +1617,7 @@ textarea.save-area {
   min-width: 150px;
 }
 
-/* One-screen views (bag, stats, library, engraving workshop): the page is locked, only the marked middle area scrolls when it must */
+/* One-screen views (bag, stats, library, workshop): the page is locked, only the marked middle area scrolls when it must */
 @media (min-height: 561px) {
   html:has(.one-screen),
   body:has(.one-screen) {
@@ -1678,14 +1678,14 @@ textarea.save-area {
 
 /* Bag: 4-column square slot grid */
 .bag-screen .filter-chips,
-.engrave-screen .filter-chips {
+.workshop-screen .filter-chips {
   display: grid;
   grid-template-columns: repeat(4, auto);
   margin-bottom: 7px;
 }
 
 .bag-screen .chip-btn,
-.engrave-screen .chip-btn {
+.workshop-screen .chip-btn {
   padding: 5px 2px;
   white-space: nowrap;
 }
@@ -1997,6 +1997,41 @@ textarea.save-area {
   font-size: 12px;
 }
 
+/* Gear card parts: the summary is open first, the rest waits behind a tap */
+.inspect-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  margin-bottom: 7px;
+  padding: 2px;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+}
+
+.inspect-tabs button {
+  min-height: 30px;
+  padding: 0 2px;
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.inspect-tabs button.active { background: var(--gold-soft); color: var(--gold); }
+.inspect-tabs button:disabled { opacity: 0.45; cursor: default; }
+.inspect-passive { margin-top: 6px; font-size: 12px; color: var(--gold); word-break: keep-all; }
+.inspect-empty { margin-top: 6px; }
+.diff-chip small { margin-left: 4px; font-size: 10.5px; font-weight: 600; opacity: 0.9; }
+
+/* The gear stats and engravings take the place of the slots and the grid */
+.one-screen.is-focused > .inspect-card { max-height: none; }
+.inspect-actions.has-more { grid-auto-columns: auto; grid-template-columns: 88px minmax(0, 1fr); }
+
 /* Stats: tappable rows and cards that open an inline source card */
 .stats-screen .card { margin-bottom: 7px; padding: 9px 10px; }
 .stats-screen .card-head { margin-bottom: 5px; font-size: 13.5px; }
@@ -2177,12 +2212,16 @@ textarea.save-area {
   cursor: pointer;
 }
 
-/* Library and engraving workshop: in-game pickers instead of OS dropdowns */
-.library-screen .back-bar,
-.engrave-screen .back-bar {
-  margin-bottom: 6px;
-  padding-bottom: 5px;
+/* Library and workshop: pick from a grid, then act in one card */
+.picker-head {
+  display: grid;
+  grid-template-columns: 40px 1fr 1fr;
+  gap: 5px;
+  margin-bottom: 7px;
 }
+
+.picker-head .btn { padding: 0; }
+.workshop-screen .back-bar { margin-bottom: 6px; padding-bottom: 5px; }
 
 .kind-magic { --tone: #8fa9ff; }
 .kind-physical { --tone: var(--amber); }
@@ -2333,16 +2372,27 @@ textarea.save-area {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 6px;
+  gap: 0 8px;
   margin-top: 4px;
   font-size: 12px;
+  color: var(--text-secondary);
 }
 
-.skill-ratio span { flex-shrink: 0; font-size: 11px; font-weight: 700; color: var(--text-secondary); }
-.skill-ratio strong { color: var(--tone); }
-.skill-ratio b { color: var(--gold); }
-.skill-detail .muted { font-size: 11px; line-height: 1.4; }
+.skill-ratio b { font-size: 13.5px; color: var(--gold); }
 
+.skill-lines {
+  margin: 7px 0 0;
+  padding: 6px 0 0 16px;
+  border-top: 1px dashed var(--border-strong);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  word-break: keep-all;
+}
+
+.library-screen:has(.skill-lines) > .inspect-card { max-height: none; }
+
+.library-screen .inv-scroll.has-gap { margin-top: 7px; }
 .library-screen .inv-scroll.is-fit { flex: 0 1 auto; min-height: 50px; }
 
 .library-notes { margin-top: 8px; display: grid; gap: 4px; }
@@ -2376,11 +2426,8 @@ textarea.save-area {
 .gear-strip .cell-ico { font-size: 17px; }
 .gear-strip .cell-name { -webkit-line-clamp: 1; font-size: 10.5px; }
 
+/* Selected gear: one line per engraving, a tap opens the curse and the buttons */
 .socket-panel {
-  flex-shrink: 1; /* Gives way to the storage grid and the preview, then scrolls inside */
-  min-height: 84px;
-  display: flex;
-  flex-direction: column;
   margin-top: 5px;
   padding: 6px 8px;
   background: var(--surface-inset);
@@ -2388,83 +2435,108 @@ textarea.save-area {
   border-radius: var(--radius-sm);
 }
 
-.socket-head {
-  flex-shrink: 0;
+.work-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 5px;
-  font-size: 12.5px;
+  gap: 3px 5px;
+  font-size: 13px;
 }
 
-.socket-count { margin-left: auto; font-size: 11px; color: var(--text-secondary); }
+.work-head > .muted,
+.work-head > .btn:only-of-type { margin-left: auto; }
+.work-head > .muted { font-size: 11.5px; }
+.work-head > .muted + .btn { margin-left: 0; }
 
-.socket-body {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
-}
-
-.socket-card {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 5px;
-  padding: 5px 7px;
-  line-height: 1.4;
-}
-
-.socket-main { flex: 1; min-width: 0; word-break: keep-all; }
-.socket-main .is-curse { color: #f6b6ca; }
-.socket-main .muted { font-size: 11px; }
-.socket-name { font-size: 12.5px; }
-.socket-actions { flex-shrink: 0; display: grid; gap: 4px; }
-.socket-actions .btn { min-height: 32px; line-height: 1.15; }
-.socket-actions small { display: block; font-size: 10px; }
-
-.socket-empties {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
-  gap: 5px;
-  margin-top: 5px;
-}
-
+.socket-row,
 .socket-empty {
+  width: 100%;
   min-height: 34px;
-  background: none;
-  border: 1.5px dashed var(--border-strong);
+  margin-top: 5px;
   border-radius: var(--radius-sm);
-  color: var(--text-secondary);
   font-family: inherit;
   font-size: 12px;
+}
+
+.socket-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  background: var(--surface-2);
+  border: 1px solid color-mix(in srgb, var(--tone, var(--border-strong)) 50%, transparent);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.socket-row strong { color: var(--tone, var(--text-primary)); }
+.socket-row i { font-style: normal; color: var(--text-secondary); }
+.socket-more > summary { list-style: none; }
+.socket-more > summary::-webkit-details-marker { display: none; }
+.socket-more > summary::after { content: '▾'; color: var(--text-secondary); }
+.socket-more[open] > summary::after { content: '▴'; }
+.socket-more[open] .socket-opt { visibility: hidden; } /* The open part repeats it in full */
+.socket-more:first-child > summary { margin-top: 0; }
+.socket-opt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--text-secondary); }
+
+.socket-empty {
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.socket-empties { display: flex; gap: 5px; } /* Free sockets share one line */
+
+.socket-detail { padding: 6px 4px 2px; }
+.socket-detail strong { display: none; } /* The row above already names it */
+.socket-detail .row-between { margin-bottom: 3px; }
+
+.socket-detail .eng-slot-card,
+#engrave-preview .eng-slot-card { margin: 0; padding: 0; border: 0; background: none; }
+
+#engrave-preview { position: relative; }
+#engrave-preview .inspect-close { top: 0; right: 0; z-index: 1; }
+#engrave-preview .inspect-body { margin-top: 0; }
+#engrave-preview .row-between { justify-content: flex-start; padding-right: 30px; font-size: 14px; }
+
+/* Work card: what changes, the odds, the price, one button */
+.work-main { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); word-break: keep-all; }
+.work-main strong { margin-right: 5px; font-size: 15px; color: var(--gold); }
+.work-main b { color: var(--emerald); }
+.work-main .is-bad { color: var(--crimson); }
+
+.work-odds { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; margin-top: 3px; font-size: 11.5px; color: var(--text-secondary); }
+.work-odds b { font-size: 13.5px; color: var(--emerald); }
+
+.work-costs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+
+.work-costs span {
+  padding: 1px 7px;
+  background: var(--surface-2);
+  border-radius: 99px;
+  font-size: 11.5px;
   font-weight: 700;
 }
 
-.socket-empty.is-ready { border-color: var(--gold); background: var(--gold-soft); color: var(--gold); cursor: pointer; }
+.work-costs .is-short { color: #ff9eaa; background: var(--crimson-soft); }
+.work-costs .is-owned { color: var(--emerald); background: var(--emerald-soft); }
+.work-card .stab-toggle { min-height: 32px; margin-top: 4px; font-size: 12px; }
 
-.socket-full {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 5px;
-}
-
-.engrave-screen .inv-scroll { min-height: 122px; }
-.engrave-screen .inv-grid .inv-cell { aspect-ratio: auto; height: 58px; gap: 1px; padding: 4px 3px 3px; }
-.engrave-screen .inv-grid .cell-ico { font-size: 17px; }
-.engrave-screen .inv-grid .cell-count { top: 0; bottom: auto; border-radius: 0 0 0 var(--radius-sm); }
-.engrave-screen > .inspect-card { flex-shrink: 0; }
-.engrave-screen .inspect-close { top: 0; right: 0; z-index: 1; }
-.engrave-screen .inspect-card .inspect-body { margin-top: 0; }
-.engrave-screen .inspect-card .eng-slot-card { padding: 0; border: 0; background: none; }
-.engrave-screen .inspect-card .eng-slot-card strong { font-size: 14px; }
-.engrave-screen .inspect-card .eng-slot-card .row-between { justify-content: flex-start; padding-right: 30px; }
+.workshop-screen .inv-grid .inv-cell { aspect-ratio: auto; height: 66px; gap: 1px; padding: 6px 3px 3px; }
+.workshop-screen .inv-grid .cell-ico { font-size: 18px; }
+.workshop-screen .inv-grid .cell-foot { font-size: 10px; color: var(--text-secondary); }
+.workshop-screen .inv-grid .cell-name { -webkit-line-clamp: 1; }
+.workshop-screen[data-sub='mutate'] .inv-grid .inv-cell { height: 72px; }
+.workshop-screen[data-sub='mutate'] .inv-grid .cell-name { -webkit-line-clamp: 2; }
+.inv-cell.is-dim { opacity: 0.72; }
 
 .loadout-slot:focus-visible,
 .skill-tile:focus-visible,
-.socket-empty:focus-visible {
+.socket-row:focus-visible,
+.inspect-tabs button:focus-visible {
   outline: 2px solid var(--text-primary);
   outline-offset: -2px;
 }
@@ -2480,15 +2552,12 @@ textarea.save-area {
   .stats-screen .derived-box .derived-val { font-size: 14px; line-height: 1.3; }
   .stat-inspect th { padding-block: 0; }
   .stat-hint { display: none; }
-  .engrave-screen .inv-scroll { min-height: 64px; }
-  .engrave-screen:has(.inspect-card) .section-line,
-  .engrave-screen:has(.inspect-card) .slot-filter-bar,
   .bag-screen:has(.inspect-card) .slot-filter-bar { display: none; } /* Room for the open panel */
-  .engrave-screen:has(.inspect-card) .inv-scroll { margin-top: 6px; }
-  .library-screen:has(.inspect-card) .loadout-grid ~ .section-line { display: none; }
-  .library-screen:has(.inspect-card) .loadout-grid ~ .inv-scroll { min-height: 86px; margin-top: 6px; }
-  .library-screen .inspect-card { padding-block: 6px; }
-  .library-screen .inspect-actions { margin-top: 5px; }
+  .workshop-screen .inv-scroll,
+  .library-screen .inv-scroll { min-height: 72px; }
+  .library-screen .inspect-card,
+  .workshop-screen .inspect-card { padding-block: 7px; }
+}
 }
 
 /* Stats: loadout tab */
@@ -2602,22 +2671,27 @@ textarea.save-area {
   font-weight: 600;
 }
 
-/* The close button is placed inside the card. Below 561px the card is already sticky. */
-@media (min-height: 561px) {
-  .engrave-screen > .inspect-card { position: relative; }
-}
-
 /* Smallest phones and phones with the address bar showing */
 @media (max-height: 650px) {
-  #app:has(.library-screen .inspect-card) .gem-strip,
-  #app:has(.engrave-screen .inspect-card) .gem-strip { display: none; } /* The open card needs the room */
-  .library-screen:has(.inspect-card) .loadout-grid ~ .inv-scroll { min-height: 64px; }
-  .library-screen .loadout-slot { padding-block: 4px; gap: 0; }
+  #app:has(.library-screen) .gem-strip,
+  #app:has(.workshop-screen) .gem-strip,
+  #app:has(.bag-screen .inspect-card) .gem-strip,
+  .workshop-screen:has(#engrave-preview) .slot-filter-bar { display: none; } /* The cards need the room */
   .gear-strip .inv-cell { height: 52px; gap: 0; padding: 5px 3px 2px; }
   .gear-strip .cell-ico { font-size: 14px; }
   .gear-strip .cell-name { flex-shrink: 0; }
-  .engrave-screen .inv-scroll { min-height: 60px; }
-  .engrave-screen > .inspect-card { flex-shrink: 0.05; min-height: 100px; padding-block: 6px; }
-  .engrave-screen .inspect-actions { margin-top: 5px; }
-  .socket-panel { min-height: 68px; }
+  .one-screen > .inspect-card { max-height: none; }
+  .bag-screen .inv-scroll { min-height: 58px; }
+  .socket-row,
+  .socket-empty { min-height: 32px; margin-top: 4px; }
+}
+
+/* Shorter still: the card already names the gear it is compared with */
+@media (max-height: 600px) {
+  .bag-screen:has(#item-inspect) .equipped-paperdoll { display: none; }
+  .bag-screen:has(#equip-inspect) .inv-scroll { min-height: 32px; }
+  .inspect-tabs { margin-bottom: 4px; }
+  .inspect-tabs button { min-height: 28px; }
+  .one-screen .inspect-actions { margin-top: 6px; }
+  .workshop-screen .inv-scroll { min-height: 60px; }
 }

@@ -60,7 +60,17 @@ test('Loadout shows four slots, every owned skill with its slot badge, and one e
   s.librarySkillId = 'bolt';
   const swap = render(renderTownView, s);
   assert.match(buttonOf(swap, 'quick-equip-skill'), /1번 ↔ 3번/);
-  assert.ok(swap.includes(describeSkillStatScaling(data.skillsById.bolt, stats, data).detailLines[0]));
+  const bolt = describeSkillStatScaling(data.skillsById.bolt, stats, data);
+  assert.ok(swap.includes(`기본 피해 ${bolt.base}`) && swap.includes(bolt.shortLabel));
+  assert.equal(swap.includes(bolt.detailLines[0]), false);
+  assert.doesNotMatch(buttonOf(swap, 'select-library-slot', 'data-slot-index="1"'), /loadout-scale/); // Names only while choosing
+
+  s.librarySkillDetail = true; // The full maths takes the place of the tiles
+  const maths = render(renderTownView, s);
+  for (const line of bolt.detailLines) assert.ok(maths.includes(line), line);
+  assert.doesNotMatch(maths, /class="skill-tile /);
+  assert.ok(buttonOf(maths, 'quick-equip-skill'));
+  s.librarySkillDetail = false;
 
   s.librarySkillId = s.equippedSkills[2];
   assert.doesNotMatch(render(renderTownView, s), /quick-equip-skill/);
@@ -100,11 +110,23 @@ test('Engraving workshop shows the selected gear sockets and names the gear on t
   Object.assign(s, { workshopGearUid: 'm1', workshopEngUid: 'b' });
   const html = render(renderTownView, s);
   assert.match(buttonOf(html, 'data-gear-uid="m1"', 'aria-expanded="true"'), /rarity-mythic[\s\S]*\+7/);
-  assert.ok(buttonOf(html, 'unsocket-eng', 'data-eng-uid="x1"'));
-  assert.ok(buttonOf(html, 'purify-eng', 'data-eng-uid="x1"'));
-  assert.equal(countOf(html, /\+ 빈 슬롯/g), max - 1);
+  assert.match(html, new RegExp(`빈 슬롯 ${max - 1}<`));
+  assert.equal(buttonOf(html, 'unsocket-eng'), undefined); // Folded while a storage engraving is picked
   assert.match(buttonOf(html, 'btn-gold', 'socket-eng'), /data-gear-uid="m1" data-eng-uid="b"\s*>\[영점의 연산봉\]에 전승하기/);
   for (const field of ['optDesc', 'curseDesc', 'overcomeDesc']) assert.ok(html.includes(data.engravingsById.iron_price[field]));
+
+  s.workshopEngUid = null;
+  const idle = render(renderTownView, s);
+  assert.equal(countOf(idle, /\+ 빈 슬롯/g), max - 1);
+  assert.ok(buttonOf(idle, 'socket-row', 'data-eng-uid="x1"').includes(data.engravingsById.glass_cannon.optDesc));
+  assert.doesNotMatch(idle, /unsocket-eng|purify-eng/);
+  s.workshopEngUid = 'x1'; // A socketed engraving opens in place with its own buttons
+  const opened = render(renderTownView, s);
+  assert.ok(opened.includes(data.engravingsById.glass_cannon.curseDesc));
+  assert.ok(buttonOf(opened, 'unsocket-eng', 'data-eng-uid="x1"'));
+  assert.ok(buttonOf(opened, 'purify-eng', 'data-eng-uid="x1"'));
+  assert.doesNotMatch(opened, /engrave-preview/);
+  s.workshopEngUid = 'b';
 
   s.inventoryGear.at(-1).engravings = Array.from({ length: max }, (_, i) => eng(`f${i}`, 'c_hp_1'));
   const full = render(renderTownView, s);
@@ -124,7 +146,10 @@ test('Crit and dodge appear once as a total with the stat share inside it', () =
     renderInventoryView(box, state, custom);
     return box.innerHTML;
   };
+  const chips = (html) => (html.match(/<span class="diff-chip[\s\S]*?<\/small><\/span>|<span class="diff-chip[^<]*<\/span>/g) || []).map((r) => r.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
   s.selectedInvItem = 'gear:g1';
+  assert.deepEqual(chips(show(s)), ['연산 +4 → 치명타율 +2%']);
+  s.inspectTab = 'stats';
   assert.deepEqual(rows(show(s)), ['치명타율 총 +2% 연산 +4 효과']);
   assert.doesNotMatch(show(s), /<span>치명타율<\/span>/);
   s.inventoryGear[0].engravings.push(eng('k', 'c_crit_1'));
@@ -133,8 +158,51 @@ test('Crit and dodge appear once as a total with the stat share inside it', () =
   s.lv = Array.from({ length: 200 }, (_, i) => i + 1).find((n) => getEffectiveStats({ ...s, lv: n }, custom).critChance >= 0.95);
   assert.match(rows(show(s))[0], /상한 95% 적용/);
   s.lv = 1;
-  s.equipped.weapon = null; // Not equipped: the swap comparison uses the same line
-  assert.equal(rows(show(s)).filter((r) => r.startsWith('치명타율 총 +6%')).length, 2);
+  s.equipped.weapon = null; // Not equipped: the comparison shows the same single total
+  assert.equal(rows(show(s)).length, 1);
+  s.inspectTab = 'summary';
+  assert.deepEqual(chips(show(s)), ['연산 ▲4', '치명타율 총 ▲6%']);
+});
+
+test('The gear card opens one part at a time and hides the grid for the long ones', () => {
+  const s = fresh({ selectedEquippedSlot: 'weapon' });
+  s.inventoryGear[0].engravings.push(eng('k', 'glass_cannon'));
+  const curse = data.engravingsById.glass_cannon.curseDesc;
+  const show = (tab) => render(renderInventoryView, Object.assign(s, { inspectTab: tab }));
+  for (const [tab, grid, hasCurse] of [['summary', true, false], ['stats', false, false], ['engravings', false, true], ['broken', true, false]]) {
+    const html = show(tab);
+    assert.equal(html.includes('class="inv-grid"'), grid, tab);
+    assert.equal(html.includes(curse), hasCurse, tab);
+    assert.equal(countOf(html, /aria-selected="true" data-action="inspect-tab"/g), 1);
+    assert.ok(buttonOf(html, 'unequip-gear'));
+  }
+  s.selectedEquippedSlot = null; // No card open: a leftover tab must not hide the grid
+  assert.match(show('stats'), /class="inv-grid"/);
+});
+
+test('Enhance, expand and mutate work on one selected item at a time', () => {
+  const s = fresh({ townFacility: 'workshop', workshopSubView: 'enhance', workshopGearUid: 'm1', gold: 999, shards: 999 });
+  s.inventoryGear.push(gear('m1', 'staff_zero_point', { enhance: 2 }), gear('m2', 'ring_pain', { fractured: true }));
+  const enhance = render(renderTownView, s);
+  assert.equal(countOf(enhance, /data-action="enhance-gear"/g), 1);
+  assert.ok(buttonOf(enhance, 'enhance-gear', 'data-gear-uid="m1"'));
+  s.workshopGearUid = 'm2';
+  const broken = render(renderTownView, s);
+  assert.ok(buttonOf(broken, 'data-gear-uid="m2"', '수리'));
+  assert.doesNotMatch(broken, /enhance-gear/);
+  Object.assign(s, { workshopSubView: 'expand', workshopGearUid: 'm1', catalysts: 1 });
+  assert.equal(countOf(render(renderTownView, s), /data-action="expand-slot"/g), 1);
+
+  s.workshopSubView = 'mutate';
+  const idx = data.mutationRecipes.length - 1;
+  const recipe = data.mutationRecipes[idx];
+  s.engravingsBag = [eng('p', recipe.a, 'overcome'), eng('q', recipe.b, 'overcome')];
+  const mutate = render(renderTownView, s); // The recipe that can be made is offered first
+  assert.equal(countOf(mutate, /data-action="select-recipe"/g), data.mutationRecipes.length);
+  assert.ok(buttonOf(mutate, 'synthesize-mut', `data-recipe-idx="${idx}"`));
+  assert.doesNotMatch(buttonOf(mutate, 'synthesize-mut'), / disabled/);
+  s.workshopRecipeIdx = 0;
+  assert.match(buttonOf(render(renderTownView, s), 'synthesize-mut'), /data-recipe-idx="0" disabled/);
 });
 
 /** Just enough DOM to boot src/main.js and click what it renders. */
@@ -190,6 +258,8 @@ test('main.js: slot and tile taps equip a skill, gear and engraving taps transfe
 
   app.click('data-slot-index="3"');
   app.click('skill-tile', 'data-skill-id="focus_pulse"');
+  app.click('toggle-skill-detail');
+  assert.equal(app.load().librarySkillDetail, true);
   app.click('quick-equip-skill');
   assert.equal(app.load().equippedSkills[3], 'focus_pulse');
   app.click('skill-tile', 'data-skill-id="focus_pulse"');
@@ -205,6 +275,13 @@ test('main.js: slot and tile taps equip a skill, gear and engraving taps transfe
   assert.deepEqual(after.inventoryGear.at(-1).engravings.map((e) => e.uid), ['e2']);
   assert.deepEqual(after.engravingsBag.map((e) => e.uid), ['e1']);
   assert.equal(after.workshopEngUid, null);
+  app.click('socket-row', 'data-eng-uid="e2"');
   app.click('unsocket-eng', 'data-eng-uid="e2"');
   assert.equal(app.load().engravingsBag.length, 2);
+  assert.equal(app.load().workshopEngUid, null);
+
+  app.click('data-sub="menu"');
+  app.click('data-sub="mutate"');
+  app.click('select-recipe', 'data-recipe-idx="2"');
+  assert.equal(app.load().workshopRecipeIdx, 2);
 });

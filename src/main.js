@@ -287,6 +287,7 @@ async function boot() {
     state.townFacility = facility;
     setFacilitySubView(facility, sub);
     state.librarySkillId = null;
+    state.librarySkillDetail = false;
     state.workshopEngUid = null;
     if (facility === 'workshop') {
       state.workshopSlotFilter = slot || 'all';
@@ -667,6 +668,7 @@ async function boot() {
       return;
     }
     cancelWalk();
+    state.inspectTab = 'summary';
     state.view = nextView;
     state.tab = nextView;
     if (nextView === 'town') {
@@ -726,6 +728,25 @@ async function boot() {
     if (action === 'select-library-skill') {
       const { skillId } = target.dataset;
       state.librarySkillId = !skillId || skillId === state.librarySkillId ? null : skillId;
+      state.librarySkillDetail = false;
+      persist();
+      render();
+      return;
+    }
+    if (action === 'toggle-skill-detail') {
+      state.librarySkillDetail = !state.librarySkillDetail;
+      persist();
+      render();
+      return;
+    }
+    if (action === 'select-recipe') {
+      state.workshopRecipeIdx = Number(target.dataset.recipeIdx);
+      persist();
+      render();
+      return;
+    }
+    if (action === 'inspect-tab') {
+      state.inspectTab = target.dataset.inspectTab;
       persist();
       render();
       return;
@@ -747,6 +768,7 @@ async function boot() {
       const { eqSlot, slot } = target.dataset;
       const closing = target.getAttribute('aria-expanded') === 'true';
       state.selectedInvItem = null;
+      state.inspectTab = 'summary';
       state.selectedEquippedSlot = closing ? null : eqSlot;
       state.gearSlotFilter = closing ? 'all' : slot;
       persist();
@@ -756,12 +778,14 @@ async function boot() {
     if (action === 'inspect-item') {
       const closing = target.getAttribute('aria-expanded') === 'true';
       state.selectedInvItem = closing ? null : target.dataset.itemKey;
+      state.inspectTab = 'summary';
       if (closing) state.selectedEquippedSlot = null;
       persist();
       render();
       return;
     }
     if (action === 'close-inspect') {
+      state.inspectTab = 'summary';
       state.selectedInvItem = null;
       state.selectedEquippedSlot = null;
       persist();
@@ -794,6 +818,7 @@ async function boot() {
       const { eqSlot } = target.dataset;
       if (!state.equipped[eqSlot]) return;
       state.equipped[eqSlot] = null;
+      state.inspectTab = 'summary';
       state.selectedEquippedSlot = null;
       clampVitals(state, data);
       persist();
@@ -802,6 +827,7 @@ async function boot() {
     }
     if (action === 'inv-tab') {
       state.inventoryTab = target.dataset.invTab;
+      state.inspectTab = 'summary';
       persist();
       render();
       return;
@@ -1020,6 +1046,7 @@ async function boot() {
     if (action === 'learn-skill' || action === 'use-skill-book') {
       const learn = action === 'use-skill-book' ? useSkillBook : learnSkill;
       const res = learn(state, data, target.dataset.skillId);
+      state.librarySkillDetail = false;
       if (res.gem) setGem(res.gem.mood, res.gem.text);
       persist();
       render();
@@ -1040,6 +1067,7 @@ async function boot() {
         Number(target.dataset.slotIndex),
         target.dataset.skillId
       );
+      state.librarySkillDetail = false;
       if (res.gem) setGem(res.gem.mood, res.gem.text);
       persist();
       render();
@@ -1048,6 +1076,7 @@ async function boot() {
     if (action === 'equip-gear') {
       const preferredSlot = state.view === 'inventory' ? state.selectedEquippedSlot : null;
       equipGear(state, data, target.dataset.gearUid, preferredSlot);
+      state.inspectTab = 'summary';
       persist();
       render();
       return;
@@ -1093,6 +1122,7 @@ async function boot() {
     }
     if (action === 'unsocket-eng') {
       unsocketEngraving(state, data, target.dataset.gearUid, target.dataset.engUid);
+      state.workshopEngUid = null;
       persist();
       render();
       return;

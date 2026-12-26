@@ -269,7 +269,7 @@ function getRateChanges(data, before, after) {
     const statDiff = after[stat] - before[stat];
     const fromStat = toPercent(statDiff * data.statsConfig.combatConstants[perStat]);
     if (after[key] >= cap || before[key] >= cap) {
-      return { label, total, sources: [`상한 ${toPercent(cap)}% 적용`] };
+      return { label, total, statLabel: null, sources: [`상한 ${toPercent(cap)}% 적용`] };
     }
     const direct = toPercent((total - fromStat) / 100);
     const shares = [
@@ -278,7 +278,8 @@ function getRateChanges(data, before, after) {
     ].filter((s) => s.value !== 0);
     // A lone source is the total itself: a second number would look like another bonus
     const sources = shares.map((s) => (shares.length === 1 ? s.name : `${s.name} ${signed(s.value)}%`));
-    return { label, total, sources };
+    // statLabel is set when that stat alone explains the whole change
+    return { label, total, statLabel: direct === 0 ? statLabel : null, sources };
   }).filter((r) => r.total !== 0);
 }
 
@@ -329,24 +330,83 @@ function getGearContribution(state, data, eqKey, gear, db) {
 function getSwapDiff(state, data, eqKey, gear) {
   const now = getEffectiveStats(state, data);
   const next = statsWithSlot(state, data, eqKey, gear.uid);
-  const stats = INSPECT_STATS.map(([key, label]) => ({ label, diff: next[key] - now[key] }));
-  return { stats: stats.filter((d) => d.diff !== 0), rates: getRateChanges(data, now, next) };
+  const stats = INSPECT_STATS.map(([key, label]) => ({ label, total: next[key] - now[key] }));
+  return { stats, rates: getRateChanges(data, now, next) };
 }
 
-function renderSwapDiffHtml(state, data, slot, gear) {
-  const current = getEquippedGear(state, data, slot.eqKey);
-  const { stats, rates } = getSwapDiff(state, data, slot.eqKey, gear);
+/** Totals only. A rate that comes from one stat sits inside that stat's chip, so it is never read as a second bonus. */
+function renderChangeChipsHtml({ stats, rates }, format) {
+  const chip = (label, total, unit = '', inner = '') =>
+    `<span class="diff-chip ${total > 0 ? 'is-up' : 'is-down'}">${label} ${format(total)}${unit}${inner}</span>`;
   const chips = stats
+    .filter((s) => s.total !== 0)
+    .map((s) => {
+      const rate = rates.find((r) => r.statLabel === s.label);
+      return chip(s.label, s.total, '', rate ? `<small>→ ${rate.label} ${format(rate.total)}%</small>` : '');
+    });
+  const mixed = rates.filter((r) => !r.statLabel).map((r) => chip(`${r.label} 총`, r.total, '%'));
+  return `<div class="diff-row">${[...chips, ...mixed].join('') || '<span class="muted">능력치 변화 없음</span>'}</div>`;
+}
+
+const arrow = (n) => `${n > 0 ? '▲' : '▼'}${Math.abs(n)}`;
+
+/** What the player needs right after a tap: is it better, and what is special about it. */
+function renderGearSummaryHtml(state, data, gear, db, slot, isEquipped) {
+  const current = getEquippedGear(state, data, slot.eqKey);
+  return `
+    <div class="inspect-label">${isEquipped ? '이 장비로 오르는 능력치' : `지금 낀 ${current ? getShortName(current.db.name) : '빈 슬롯'}에서 바꾸면`}</div>
+    ${
+      isEquipped
+        ? renderChangeChipsHtml(getGearContribution(state, data, slot.eqKey, gear, db), signed)
+        : renderChangeChipsHtml(getSwapDiff(state, data, slot.eqKey, gear), arrow)
+    }
+    ${db.passive ? `<div class="inspect-passive">✦ ${db.passive}</div>` : ''}
+  `;
+}
+
+function renderGearStatsHtml(state, data, gear, db, slot) {
+  const { stats, rates } = getGearContribution(state, data, slot.eqKey, gear, db);
+  const statsHtml = stats
     .map(
-      ({ label, diff }) =>
-        `<span class="diff-chip ${diff > 0 ? 'is-up' : 'is-down'}">${label} ${diff > 0 ? '▲' : '▼'}${Math.abs(diff)}</span>`
+      (s) => `
+        <div class="inspect-stat">
+          <span>${s.label}</span><strong class="${s.total < 0 ? 'is-minus' : ''}">${s.text}</strong>
+          ${s.parts.length > 0 ? `<small>${s.parts.join(' · ')}</small>` : ''}
+        </div>
+      `
     )
     .join('');
+  return statsHtml || rates.length > 0
+    ? `<div class="inspect-stats">${statsHtml}</div>${renderRateChangesHtml(rates)}`
+    : '<div class="muted">상승 스탯 없음</div>';
+}
+
+/** One line per engraving, one of them open at a time. <details> needs no state for this. */
+function renderGearEngravingsHtml(state, data, gear, maxSlots) {
+  const empty = maxSlots - gear.engravings.length;
+  const known = gear.engravings.filter((eng) => data.engravingsById[eng.id]);
   return `
-    <div class="inspect-label">${slot.label} 교체 비교 · 지금 ${current ? current.db.name : '빈 슬롯'}</div>
-    ${chips || rates.length === 0 ? `<div class="diff-row">${chips || '<span class="muted">능력치 변화 없음</span>'}</div>` : ''}
-    ${renderRateChangesHtml(rates)}
+    ${known
+      .map((eng, i) => {
+        const edb = data.engravingsById[eng.id];
+        const look = getEngravingLook(eng, edb);
+        return `
+          <details class="socket-more" name="gear-engraving" ${i === 0 ? 'open' : ''}>
+            <summary class="socket-row ${look.tone}"><span aria-hidden="true">${look.icon}</span><strong>${edb.name}</strong><span class="socket-opt">${edb.optDesc}</span></summary>
+            <div class="socket-detail">${renderEngravingDetailHtml(state, data, eng)}</div>
+          </details>
+        `;
+      })
+      .join('')}
+    ${empty > 0 ? `<div class="muted inspect-empty">빈 슬롯 ${empty}칸 · 공방에서 전승해 봐~</div>` : ''}
   `;
+}
+
+const INSPECT_TABS = Object.freeze(['summary', 'stats', 'engravings']);
+
+/** Which part of the gear card is open. The bag hides its grid for every part except the summary. */
+export function getInspectTab(state) {
+  return INSPECT_TABS.includes(state.inspectTab) ? state.inspectTab : 'summary';
 }
 
 /** Engraving name, state, bonus, and (for a live curse) its penalty and overcome progress. */
@@ -380,52 +440,54 @@ function getTargetSlot(state, db, preferredSlot) {
   return PAPERDOLL_SLOTS.find((ps) => ps.eqKey === key);
 }
 
+/** One card, three parts: summary first, the stat sources and the engravings only when asked for. */
 function renderGearInspectHtml(state, data, gear, db, slot, isEquipped) {
   const rCls = getRarityBadgeClass(db.rarity);
-  const engravings = gear.engravings || [];
   const maxSlots = db.slots + (gear.extraSlots || 0);
-
-  const { stats, rates } = getGearContribution(state, data, slot.eqKey, gear, db);
-  const statsHtml = stats
-    .map(
-      (s) => `
-        <div class="inspect-stat">
-          <span>${s.label}</span><strong class="${s.total < 0 ? 'is-minus' : ''}">${s.text}</strong>
-          ${s.parts.length > 0 ? `<small>${s.parts.join(' · ')}</small>` : ''}
-        </div>
-      `
-    )
-    .join('');
+  const enh = getEnhanceLevel(gear);
+  const tab = getInspectTab(state);
+  const tabs = [
+    ['summary', '요약'],
+    ['stats', '능력치 내역'],
+    ['engravings', maxSlots > 0 ? `각인 ${gear.engravings.length}/${maxSlots}` : '각인 슬롯 없음'],
+  ];
+  const body =
+    tab === 'stats'
+      ? renderGearStatsHtml(state, data, gear, db, slot)
+      : tab === 'engravings'
+        ? renderGearEngravingsHtml(state, data, gear, maxSlots)
+        : renderGearSummaryHtml(state, data, gear, db, slot, isEquipped);
 
   const equipBtn = isEquipped
     ? `<button type="button" class="btn btn-sm" data-action="unequip-gear" data-eq-slot="${slot.eqKey}">해제</button>`
     : `<button type="button" class="btn btn-sm btn-primary" data-action="equip-gear" data-gear-uid="${gear.uid}">${db.slot === 'acc' ? `${slot.label}에 장착` : '장착'}</button>`;
+  const workshopBtn = (sub, label, cls = '') =>
+    `<button type="button" class="btn btn-sm ${cls}" data-action="open-facility" data-facility="workshop" data-sub="${sub}" data-slot="${slot.filterKey}" data-gear-uid="${gear.uid}">${label}</button>`;
 
   return renderInspectPanelHtml({
     id: isEquipped ? 'equip-inspect' : 'item-inspect',
     tone: `rarity-card ${rCls}`,
     title: `
       <strong class="rarity-name ${rCls}">${db.name}</strong>
-      <span class="badge b-overclock mono">+${getEnhanceLevel(gear)}</span>
-      <span class="badge ${rCls}">${db.rarity}</span>
-      ${isEquipped ? `<span class="badge">${slot.label} 장착중</span>` : ''}
+      ${enh > 0 ? `<span class="badge b-overclock mono">+${enh}</span>` : ''}
+      ${isEquipped ? '<span class="badge">장착중</span>' : ''}
       ${gear.fractured ? '<span class="badge b-danger">⚠️ 균열</span>' : ''}
     `,
     body: `
-      ${isEquipped ? '' : renderSwapDiffHtml(state, data, slot, gear)}
-      <div class="inspect-label">${isEquipped ? '최종 상승 스탯' : '장착 시 상승 스탯'}</div>
-      ${statsHtml || rates.length > 0 ? `<div class="inspect-stats">${statsHtml}</div>${renderRateChangesHtml(rates)}` : '<div class="muted">상승 스탯 없음</div>'}
-      ${db.passive ? `<div class="inspect-label">고유 패시브</div><div class="inspect-text">${db.passive}</div>` : ''}
-      <div class="inspect-label">장착 각인 ${engravings.length}/${maxSlots}</div>
-      ${
-        engravings.map((eng) => renderEngravingDetailHtml(state, data, eng)).join('') ||
-        `<div class="muted">${maxSlots > 0 ? '비어 있어. 공방에서 전승해 봐~' : '각인 슬롯이 없는 장비야.'}</div>`
-      }
+      <div class="inspect-tabs" role="tablist">
+        ${tabs
+          .map(
+            ([key, label]) =>
+              `<button type="button" role="tab" class="${key === tab ? 'active' : ''}" aria-selected="${key === tab}" data-action="inspect-tab" data-inspect-tab="${key}" ${key === 'engravings' && maxSlots === 0 ? 'disabled' : ''}>${label}</button>`
+          )
+          .join('')}
+      </div>
+      ${body}
     `,
     actions: `
       ${equipBtn}
-      <button type="button" class="btn btn-sm btn-gold" data-action="open-facility" data-facility="workshop" data-sub="enhance" data-slot="${slot.filterKey}">🔨 강화 →</button>
-      <button type="button" class="btn btn-sm" data-action="open-facility" data-facility="workshop" data-sub="engrave" data-slot="${slot.filterKey}" data-gear-uid="${gear.uid}">💜 각인 공방 →</button>
+      ${workshopBtn('enhance', '🔨 강화', 'btn-gold')}
+      ${maxSlots > 0 ? workshopBtn('engrave', '💜 각인') : ''}
     `,
   });
 }

@@ -782,14 +782,6 @@ body:has(#app.in-combat) {
   background: var(--surface-2);
 }
 
-.enhance-panel {
-  margin-top: 8px;
-  padding: 8px;
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--border-strong);
-  background: var(--surface-inset);
-}
-
 .boss-clear-banner {
   margin-top: 9px;
   padding: 10px;

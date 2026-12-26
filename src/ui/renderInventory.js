@@ -1,6 +1,7 @@
 /**
  * Dedicated Inventory Screen (가방): one screen, no page scroll. Every tab is a 4-column grid of square cells,
  * and tapping a cell (or an equipped slot) opens the single inspect panel below the grid.
+ * The gear panel starts with a short summary. Its other parts (state.inspectTab) take the place of the grid.
  * 1) Gear — 4 equipped slots + body-slot filter + grid; the panel compares unequipped gear with the slot
  * 2) Engravings — bag + curse/overcome progress
  * 3) Unidentified Relics — pre-rolled rarity colours, jump straight to Appraiser
@@ -18,6 +19,7 @@ import {
   getEngravingLook,
   getEquippedSlotKey,
   getGearTargetSlotKey,
+  getInspectTab,
   getRarityBadgeClass,
   getShortName,
   groupItemsBySlot,
@@ -28,6 +30,7 @@ import {
   renderGridCellHtml,
   renderInspectPanelHtml,
   renderInvGridHtml,
+  renderKeepingScroll,
   renderRelicMainHtml,
   renderSlotFilterBarHtml,
   renderSocketDotsHtml,
@@ -91,6 +94,7 @@ function getGearTab(state, data, openKey) {
     `,
     cells,
     label: '보유 장비',
+    focused: Boolean(inspected || state.equipped[openSlot]) && getInspectTab(state) !== 'summary',
     emptyText: '이 부위 장비가 없어. 던전 파밍·감정소·도감 보상으로 구해 봐~',
     panel: inspected
       ? renderBagGearInspectHtml(state, data, inspected, state.selectedEquippedSlot)
@@ -304,30 +308,24 @@ export function renderInventoryView(container, state, data) {
     `
   ).join('');
 
-  // Rendering replaces the grid, so a long bag would jump back to the top on every tap.
-  const oldScreen = container.querySelector?.('.bag-screen');
-  const oldTop = oldScreen?.dataset.tab === tab ? oldScreen.querySelector('.inv-scroll').scrollTop : 0;
-
-  container.innerHTML = `
-    <div class="one-screen bag-screen" data-tab="${tab}">
-      <div class="sub-tabs" style="--tabs: 4;" role="tablist">${tabsHtml}</div>
+  // While the player reads the stat sources or engravings, the slots and the grid would only take room away.
+  const listHtml = view.focused
+    ? ''
+    : `
       ${view.top || ''}
-      <div class="inv-scroll">
+      <div class="inv-scroll" data-scroll-key="bag-${tab}">
         ${view.cells.length > 0 ? '' : `<div class="muted inv-empty">${view.emptyText}</div>`}
         ${renderInvGridHtml(view.cells, view.label)}
       </div>
+    `;
+  renderKeepingScroll(
+    container,
+    `
+    <div class="one-screen bag-screen ${view.focused ? 'is-focused' : ''}" data-tab="${tab}">
+      <div class="sub-tabs" style="--tabs: 4;" role="tablist">${tabsHtml}</div>
+      ${listHtml}
       ${view.panel}
     </div>
-  `;
-
-  const scroller = container.querySelector?.('.inv-scroll');
-  if (!scroller) return;
-  scroller.scrollTop = oldTop;
-  // The open panel makes the grid shorter: keep the tapped cell in sight.
-  const cell = scroller.querySelector('.inv-cell.is-open');
-  if (!cell) return;
-  const frame = scroller.getBoundingClientRect();
-  const box = cell.getBoundingClientRect();
-  if (box.bottom > frame.bottom) scroller.scrollTop += box.bottom - frame.bottom + 4;
-  else if (box.top < frame.top) scroller.scrollTop -= frame.top - box.top + 4;
+  `
+  );
 }

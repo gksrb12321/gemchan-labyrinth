@@ -4,7 +4,8 @@
  * - Each facility has its own sub-view:
  *   Workshop uses a lobby menu; Library, Shop and Appraiser use two tabs under the back bar.
  * - Library is one screen without OS dropdowns: state.librarySlotIndex is the slot to fill,
- *   state.librarySkillId is the open skill tile (shared by the loadout and decode tabs).
+ *   state.librarySkillId is the open skill tile (shared by the loadout and decode tabs),
+ *   state.librarySkillDetail shows its full maths in place of the tiles.
  * - Stage 5 Farming-Only Policy: Shop sells ONLY expedition supplies (no weapons, armors, accessories, or engravings!).
  */
 
@@ -237,7 +238,12 @@ function renderShopScreen(container, state, data) {
   `;
 }
 
-/* ---------- Library: one screen, no page scroll ---------- */
+/* ---------- Library: one screen, only what the current step needs ---------- */
+
+const LIBRARY_TABS = Object.freeze([
+  { sub: 'loadout', label: () => '⚡ 전투 편성' },
+  { sub: 'decode', label: (snap) => `📖 서적 해독 (${snap.visibleDecode.length})` },
+]);
 
 function renderLibraryScreen(container, state, data) {
   const snap = getLibrarySnapshot(state, data);
@@ -250,14 +256,13 @@ function renderLibraryScreen(container, state, data) {
     container,
     `
     <div class="one-screen library-screen" data-tab="${sub}">
-      ${renderFacilityHeadHtml(
-        '📚 마법 도서관',
-        [
-          { sub: 'loadout', label: '⚡ 전투 4슬롯 편성' },
-          { sub: 'decode', label: `📖 고대 서적 해독 (${snap.visibleDecode.length})` },
-        ],
-        sub
-      )}
+      <div class="picker-head">
+        <button type="button" class="btn btn-sm" data-action="town-facility" data-facility="hub" aria-label="도시 광장으로">←</button>
+        ${LIBRARY_TABS.map(
+          (t) =>
+            `<button type="button" class="sub-tab-btn ${t.sub === sub ? 'active' : ''}" data-action="facility-sub" data-sub="${t.sub}">${t.label(snap)}</button>`
+        ).join('')}
+      </div>
       ${bodyHtml}
     </div>
   `
@@ -283,26 +288,33 @@ function renderSkillTileHtml(skill, { open, badge = '', extraClass = '' }) {
   `;
 }
 
-/** Short skill card: description, stat ratio, and what that ratio is worth with the current stats. */
-function renderSkillDetailHtml(skill, stats, data, { badge = '', actionHtml }) {
+/** What the skill is worth right now, in one phrase. Conditions stay in the expanded lines. */
+function getPowerText(scaling) {
+  if (scaling.effect === 'shield') return `보호막 ${scaling.base}`;
+  if (scaling.effect === 'damage') return `기본 피해 ${scaling.base}${scaling.hits > 1 ? ` × ${scaling.hits}타` : ''}`;
+  return '';
+}
+
+/** Skill card: description and current power. state.librarySkillDetail swaps the list below for the full maths. */
+function renderSkillDetailHtml(skill, state, stats, data, actionHtml) {
   const scaling = describeSkillStatScaling(skill, stats, data);
-  const [current, ...rest] = scaling?.detailLines || [];
+  const expanded = Boolean(state.librarySkillDetail);
+  const power = scaling && getPowerText(scaling);
   return `
     <div class="inspect-card skill-detail kind-${skill.kind}" id="library-skill-detail">
       <div class="inspect-title">
-        <strong>${skill.name}</strong> ${kindBadgeHtml(skill)} ${costHtml(skill)} ${badge}
+        <strong>${skill.name}</strong> ${kindBadgeHtml(skill)} ${costHtml(skill)}
         <button type="button" class="inspect-close" data-action="select-library-skill" data-skill-id="" aria-label="상세 닫기">✕</button>
       </div>
-      <div class="inspect-body" data-scroll-key="skill-${skill.id}">
+      <div class="inspect-body">
         <div class="inspect-text">${skill.desc}</div>
-        ${
-          scaling
-            ? `<div class="skill-ratio"><span>스탯 반영</span><strong>${scaling.shortLabel}</strong><b>${current}</b></div>
-               ${rest.length > 0 ? `<div class="muted">${rest.join(' / ')}</div>` : ''}`
-            : ''
-        }
+        ${scaling ? `<div class="skill-ratio">${power ? `<b>${power}</b>` : ''}<span>${scaling.shortLabel}</span></div>` : ''}
+        ${expanded && scaling ? `<ul class="skill-lines">${scaling.detailLines.map((line) => `<li>${line}</li>`).join('')}</ul>` : ''}
       </div>
-      <div class="inspect-actions">${actionHtml}</div>
+      <div class="inspect-actions has-more">
+        <button type="button" class="btn" data-action="toggle-skill-detail" aria-expanded="${expanded}">${expanded ? '접기 ▴' : '계산식 ▾'}</button>
+        ${actionHtml}
+      </div>
     </div>
   `;
 }
@@ -313,7 +325,8 @@ function getSelectedSlot(state, maxSlots) {
   return Number.isInteger(index) && index >= 0 && index < maxSlots ? index : 0;
 }
 
-function renderLoadoutSlotHtml(skill, index, selected, stats, data) {
+/** `compact` is for choosing a target while a skill card is open: only the number and name matter then. */
+function renderLoadoutSlotHtml(skill, index, { selected, compact, stats, data }) {
   const common = `data-action="select-library-slot" data-slot-index="${index}" aria-pressed="${selected}"`;
   const cls = `loadout-slot ${selected ? 'is-selected' : ''}`;
   if (!skill) {
@@ -323,11 +336,11 @@ function renderLoadoutSlotHtml(skill, index, selected, stats, data) {
       </button>
     `;
   }
-  const scaling = describeSkillStatScaling(skill, stats, data);
+  const scaling = compact ? null : describeSkillStatScaling(skill, stats, data);
   return `
     <button type="button" class="${cls} kind-${skill.kind}" ${common}>
-      <span class="loadout-top"><span class="slot-num">${index + 1}</span><strong>${skill.name}</strong>${kindBadgeHtml(skill)}</span>
-      <span class="loadout-scale">${costHtml(skill)} ${scaling?.shortLabel || ''}</span>
+      <span class="loadout-top"><span class="slot-num">${index + 1}</span><strong>${skill.name}</strong>${compact ? '' : kindBadgeHtml(skill)}</span>
+      ${compact ? '' : `<span class="loadout-scale">${costHtml(skill)} ${scaling?.shortLabel || ''}</span>`}
     </button>
   `;
 }
@@ -340,7 +353,7 @@ function renderEquipButtonHtml(skill, slotIndex, equippedIds) {
   }
   const label =
     equippedAt !== -1
-      ? `선택 슬롯(${slotNo}번)과 자리 교체 · ${equippedAt + 1}번 ↔ ${slotNo}번`
+      ? `${equippedAt + 1}번 ↔ ${slotNo}번 자리 교체`
       : `선택 슬롯(${slotNo}번)에 ${equippedIds[slotIndex] ? '교체' : '장착'}`;
   return `<button type="button" class="btn btn-gold" data-action="quick-equip-skill" data-slot-index="${slotIndex}" data-skill-id="${skill.id}">${label}</button>`;
 }
@@ -352,7 +365,12 @@ function renderLoadoutSection(snap, state, stats, data) {
   const picked = owned.find((sk) => sk.id === state.librarySkillId);
 
   const slotsHtml = Array.from({ length: snap.maxSlots }, (_, i) =>
-    renderLoadoutSlotHtml(data.skillsById[equippedIds[i]], i, i === slotIndex, stats, data)
+    renderLoadoutSlotHtml(data.skillsById[equippedIds[i]], i, {
+      selected: i === slotIndex,
+      compact: Boolean(picked),
+      stats,
+      data,
+    })
   ).join('');
 
   const tilesHtml = owned
@@ -368,15 +386,15 @@ function renderLoadoutSection(snap, state, stats, data) {
 
   return `
     <div class="loadout-grid" role="group" aria-label="전투 4슬롯">${slotsHtml}</div>
+    ${picked ? '' : `<div class="section-line"><strong>보유 술식 ${owned.length}종</strong><span>칸을 고르고 술식을 눌러 봐~</span></div>`}
     ${
-      picked
-        ? renderSkillDetailHtml(picked, stats, data, { actionHtml: renderEquipButtonHtml(picked, slotIndex, equippedIds) })
-        : `<div class="pick-hint">바꿀 칸을 고르고 아래 술식을 눌러 봐~ <b>지금 ${slotIndex + 1}번 선택</b></div>`
+      picked && state.librarySkillDetail
+        ? ''
+        : `<div class="inv-scroll ${picked ? 'has-gap' : ''}" data-scroll-key="owned-skills">
+             <div class="skill-tiles" role="group" aria-label="보유 술식">${tilesHtml}</div>
+           </div>`
     }
-    <div class="section-line"><strong>보유 술식</strong><span>${owned.length}종</span></div>
-    <div class="inv-scroll" data-scroll-key="owned-skills">
-      <div class="skill-tiles" role="group" aria-label="보유 술식">${tilesHtml}</div>
-    </div>
+    ${picked ? renderSkillDetailHtml(picked, state, stats, data, renderEquipButtonHtml(picked, slotIndex, equippedIds)) : ''}
   `;
 }
 
@@ -398,26 +416,29 @@ function renderDecodeSection(snap, state, stats, data) {
 
   let detailHtml = '';
   if (picked) {
-    const { cost, canLearn, reqLv } = eligibility.get(picked.id);
-    detailHtml = renderSkillDetailHtml(picked, stats, data, {
-      badge: `<span class="badge b-good mono">Lv.${reqLv}</span>`,
-      actionHtml: `<button type="button" class="btn btn-primary" data-action="learn-skill" data-skill-id="${picked.id}" ${canLearn ? '' : 'disabled'}>${canLearn ? `◆${cost}로 해독하기` : `파편 부족 · ◆${state.shards || 0}/${cost}`}</button>`,
-    });
-  } else if (skills.length > 0) {
-    detailHtml = '<div class="pick-hint">서적을 누르면 효과와 해독 버튼이 나와~</div>';
+    const { cost, canLearn } = eligibility.get(picked.id);
+    detailHtml = renderSkillDetailHtml(
+      picked,
+      state,
+      stats,
+      data,
+      `<button type="button" class="btn btn-primary" data-action="learn-skill" data-skill-id="${picked.id}" ${canLearn ? '' : 'disabled'}>${canLearn ? `◆${cost}로 해독하기` : `파편 부족 · ◆${state.shards || 0}/${cost}`}</button>`
+    );
   }
 
   const emptyText =
     snap.nextUnlockLv === null ? '일반 스킬 해독 완료! 역시 천재라니까♡' : '지금 레벨에서 읽을 수 있는 서적은 다 해독했어~';
 
   return `
-    <div class="section-line"><strong>지금 해독 가능한 서적</strong><span>보유 ◆${state.shards || 0}</span></div>
     ${
-      skills.length > 0
-        ? `<div class="inv-scroll is-fit" data-scroll-key="decode-skills">
-             <div class="skill-tiles" role="group" aria-label="해독 가능한 서적">${tilesHtml}</div>
-           </div>`
-        : `<div class="pick-hint">${emptyText}</div>`
+      skills.length === 0
+        ? `<div class="pick-hint">${emptyText}</div>`
+        : picked && state.librarySkillDetail
+          ? ''
+          : `<div class="section-line"><strong>해독 가능 ${skills.length}종</strong><span>${picked ? '' : '서적을 누르면 효과가 나와~'}</span></div>
+             <div class="inv-scroll is-fit" data-scroll-key="decode-skills">
+               <div class="skill-tiles" role="group" aria-label="해독 가능한 서적">${tilesHtml}</div>
+             </div>`
     }
     ${detailHtml}
     <div class="library-notes">
