@@ -25,13 +25,13 @@ import { countItemsBySlot, groupItemsBySlot } from '../src/ui/gearSlots.js';
 
 const data = await loadGameData();
 
-test('Stage 6-1 catalog: 11 zones (B1F~B10F+EX), 63 gears (21W/19A/23Acc), 44 engravings (24+12+8), 40 events, 5 ambushes', () => {
+test('Stage 6-1 catalog: 11 zones (B1F~B10F+EX), 103 gears (35W/31A/37Acc), 44 engravings (24+12+8), 40 events, 5 ambushes', () => {
   assert.equal(data.floorOrder.length, 11);
-  assert.equal(data.gears.length, 63);
+  assert.equal(data.gears.length, 103);
   const slotCounts = countItemsBySlot(data.gears, (g) => g.slot);
-  assert.equal(slotCounts.weapon, 21, '21 weapons');
-  assert.equal(slotCounts.armor, 19, '19 armors');
-  assert.equal(slotCounts.acc, 23, '23 accessories');
+  assert.equal(slotCounts.weapon, 35, '35 weapons');
+  assert.equal(slotCounts.armor, 31, '31 armors');
+  assert.equal(slotCounts.acc, 37, '37 accessories');
 
   assert.equal(data.engravings.length, 44);
   assert.equal(data.engravings.filter((e) => !e.mutated && e.tier !== 'common').length, 24);
@@ -273,9 +273,9 @@ test('All 40 events resolve cleanly and gearSlots helper separates weapon/armor/
     groupedAll.map((g) => g.meta.key),
     ['weapon', 'armor', 'acc']
   );
-  assert.equal(groupedAll[0].items.length, 21);
-  assert.equal(groupedAll[1].items.length, 19);
-  assert.equal(groupedAll[2].items.length, 23);
+  assert.equal(groupedAll[0].items.length, 35);
+  assert.equal(groupedAll[1].items.length, 31);
+  assert.equal(groupedAll[2].items.length, 37);
 
   const weaponOnly = groupItemsBySlot(data.gears, (g) => g.slot, 'weapon');
   assert.equal(weaponOnly.length, 1);

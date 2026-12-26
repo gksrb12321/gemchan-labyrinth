@@ -47,9 +47,9 @@ function createMockCockpit(panelIds, toggleIds) {
   return { cockpit, panels, buttons, backdrop };
 }
 
-test('Stage 7-2 cockpit renders describeSkillStatScaling for all 16 skills on buttons and sheets', () => {
+test('Stage 7-2 cockpit renders describeSkillStatScaling for all 56 skills on buttons and sheets', () => {
   const allSkillIds = data.skills.map((s) => s.id);
-  assert.equal(allSkillIds.length, 16);
+  assert.equal(allSkillIds.length, 56);
 
   for (let i = 0; i < allSkillIds.length; i += 4) {
     const batch = allSkillIds.slice(i, i + 4);

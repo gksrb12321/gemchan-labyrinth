@@ -1,0 +1,47 @@
+{
+  "pairs": 500,
+  "baseSeed": 20300000,
+  "bossesOnly": false,
+  "encounters": 67000,
+  "timeouts": 0,
+  "routes": {
+    "original_blade_bossStop": {
+      "B2F": 500
+    },
+    "original_blade_allStop": {
+      "B2F": 500
+    },
+    "original_blade_all10InWindow": {
+      "0": 500
+    },
+    "original_strategy_bossStop": {
+      "clear": 500
+    },
+    "original_strategy_allStop": {
+      "clear": 500
+    },
+    "original_strategy_all10InWindow": {
+      "1": 478,
+      "0": 22
+    },
+    "new_blade_bossStop": {
+      "B2F": 500
+    },
+    "new_blade_allStop": {
+      "B2F": 500
+    },
+    "new_blade_all10InWindow": {
+      "0": 500
+    },
+    "new_strategy_bossStop": {
+      "clear": 500
+    },
+    "new_strategy_allStop": {
+      "clear": 500
+    },
+    "new_strategy_all10InWindow": {
+      "1": 468,
+      "0": 32
+    }
+  }
+}

@@ -23,11 +23,13 @@ import {
 } from './state.js';
 import { getEffectiveStats } from './stats.js';
 import { resolveDungeonEvent } from './events.js';
+import { placeEventPacks, resolvePackedEvent, restorePackedMap } from './eventPack.js';
 import { tryDropSkillBook } from './library.js';
 import { pickDialogue } from './dataLoader.js';
 import { grantUnidentifiedRelic } from './appraiser.js';
 import { INN_BLESSINGS } from './workshop.js';
 import { recordFloorExploration } from './exploration.js';
+import { roomMonster } from './tactics.js';
 
 export { getFloorExplorationStats } from './exploration.js';
 
@@ -166,10 +168,13 @@ function getActiveFlags(state, floorOrLayout) {
 }
 
 export function isMistTile(floorState, x, y) {
-  return Boolean(floorState?.layout?.mistTiles?.[`${x},${y}`]);
+  const key = roomKey(x, y);
+  if (floorState?.flags?.ventilation?.clear?.includes(key)) return false;
+  return Boolean(floorState?.layout?.mistTiles?.[key]);
 }
 
 export function isZoneTile(floorState, x, y) {
+  if (floorState?.floorId === 'B2F') return isMistTile(floorState, x, y);
   return Boolean(
     floorState?.layout?.zoneTiles?.[`${x},${y}`] || floorState?.layout?.mistTiles?.[`${x},${y}`]
   );
@@ -203,6 +208,7 @@ export function getTileChar(state, floorOrLayout, x, y) {
   const zoneCh = FLOOR_ZONE_CHAR[fId];
   const baseFloor = zoneCh && isZoneTile(fState, x, y) ? zoneCh : '.';
 
+  if (fState?.layout?.packedMap?.[key]) return flags.clearedTiles?.[key] ? baseFloor : '?';
   if (ch === 'L' && flags.gateOpen) return baseFloor;
   if (ch === 'E' && flags.eliteDead) return baseFloor;
   if (ch === 'B' && flags.bossDead) return baseFloor;
@@ -322,7 +328,10 @@ export function getRoomOrb(state, floorOrLayout, x, y) {
   if (ch === 'H') return 'safe';
   if (ch === 'L') return 'event';
   if (EVENT_TILES.has(ch)) {
-    const eventId = getLayout(state, floorOrLayout).eventMap?.[roomKey(x, y)];
+    const layout = getLayout(state, floorOrLayout);
+    const packed = layout.packedMap?.[roomKey(x, y)];
+    if (packed) return packed.startsWith('chest_') ? 'reward' : 'event';
+    const eventId = layout.eventMap?.[roomKey(x, y)];
     if (SAFE_EVENTS.has(eventId)) return 'safe';
     return REWARD_EVENTS.has(eventId) ? 'reward' : 'event';
   }
@@ -470,7 +479,7 @@ export function resolveTileStepIncident({
   const fState = ensureNodeFloor(state, floorId);
   const key = roomKey(x, y);
   const isPlainRoom = PLAIN_ROOM_CHARS.has(fState.layout.map[y]?.[x]);
-  if (!isPlainRoom || fState.flags.stepIncidents[key]) {
+  if (!isPlainRoom || fState.layout.packedMap?.[key] || fState.flags.stepIncidents[key]) {
     return resolveQuietRoom(state, floorId, x, y, rng);
   }
   fState.flags.stepIncidents[key] = true;
@@ -675,7 +684,7 @@ export function resolveTileStepIncident({
   };
 }
 
-export function switchFloor(state, floorId, { contracts = [] } = {}) {
+export function switchFloor(state, floorId, { contracts = [], data } = {}) {
   if (!VALID_FLOORS.includes(floorId)) {
     return {
       ok: false,
@@ -708,6 +717,7 @@ export function switchFloor(state, floorId, { contracts = [] } = {}) {
     ensureNodeFloor(state, floorId);
   }
 
+  placeEventPacks(getFloorState(state, floorId), data, PLAIN_ROOM_CHARS);
   state.currentFloor = floorId;
   state.inDungeon = true;
   recordFloorExploration(state, floorId);
@@ -833,7 +843,7 @@ export function regenerateFloor(state, floorId = state.currentFloor, newSeed, { 
   };
 }
 
-export function advanceExDepth(state) {
+export function advanceExDepth(state, data) {
   if (!state.inDungeon || state.currentFloor !== 'EX') {
     return {
       ok: false,
@@ -852,6 +862,7 @@ export function advanceExDepth(state) {
   state.exDepth = (state.exDepth || 1) + 1;
   state.exMaxDepth = Math.max(state.exMaxDepth || 1, state.exDepth);
   const res = regenerateFloor(state, 'EX', undefined, { force: true });
+  if (res.ok) placeEventPacks(getFloorState(state, 'EX'), data, PLAIN_ROOM_CHARS);
   return {
     ...res,
     exDepth: state.exDepth,
@@ -891,6 +902,9 @@ export function resolveFloorTileEvent({
   const isFinished =
     fState.layout.map[y]?.[x] === tile && getTileChar(state, fState.layout, x, y) !== tile;
   if (isFinished) return { type: 'none' };
+  if (fState.layout.packedMap?.[key]) {
+    return resolvePackedEvent({ state, data, floorState: fState, tileKey: key, rng, inToxicMist });
+  }
 
   // Special Ambushes on regular monster tiles
   if (MOB_TILE_MAP[tile]) {
@@ -948,7 +962,7 @@ export function resolveFloorTileEvent({
 
     return {
       type: 'combat',
-      mobId: MOB_TILE_MAP[tile],
+      mobId: roomMonster(state, data, fState.layout, x, y, MOB_TILE_MAP[tile]),
       floorId,
       inToxicMist,
       onWin: () => {
@@ -1017,18 +1031,20 @@ export function resolveFloorTileEvent({
       },
     }[floorId];
 
+    const eliteId = roomMonster(state, data, fState.layout, x, y, eliteConfig.mobId);
+    const variant = eliteId !== eliteConfig.mobId ? data.monstersById[eliteId] : null;
     return {
       type: 'modal',
       gem: { mood: 'panic', text: '자, 잠깐! 저 녀석 체급이 장난 아닌데?! 진짜 정면 승부 걸 거야?!' },
-      title: eliteConfig.title,
-      body: eliteConfig.body,
+      title: variant ? `⚠️ ${floorId} 전술 조우 · ${variant.name}` : eliteConfig.title,
+      body: variant ? `HP ${variant.maxHp} · DEF ${variant.def}\n${variant.tactic}` : eliteConfig.body,
       choices: [
         {
           label: '⚔️ 정면으로 도전한다!',
           cls: 'btn-danger',
           action: () => ({
             type: 'combat',
-            mobId: eliteConfig.mobId,
+            mobId: eliteId,
             floorId,
             inToxicMist,
             onWin: () => {
@@ -1143,41 +1159,52 @@ export function resolveFloorTileEvent({
       },
     }[floorId];
 
+    const variant = state.tacticalMode && data.tacticalVariants?.[bossConfig.mobId]?.[0];
+    const challenge = (mob = null) => ({
+      type: 'combat',
+      mobId: mob?.id || bossConfig.mobId,
+      floorId,
+      inToxicMist: floorId === 'B2F',
+      onWin: () => {
+        if (fState.flags.bossDead) return;
+        fState.flags.bossDead = true;
+        if (bossConfig.flag) {
+          const firstClear = !state[bossConfig.flag];
+          state[bossConfig.flag] = true;
+          if (firstClear) state.catalysts += 1;
+          if (floorId === 'B10F') {
+            const firstEnding = !state.endingCleared;
+            state.endingCleared = true;
+            if (firstClear && firstEnding) {
+              state.pendingEndingModal = true;
+            }
+          }
+        } else if (floorId === 'EX') {
+          state.catalysts += 1;
+        }
+      },
+      winGem: mob
+        ? { mood: 'overclock', text: `${floorId} [${mob.name}] 격파! 수문장을 넘어섰어♡` }
+        : bossConfig.winGem,
+    });
     return {
       type: 'modal',
       gem: bossConfig.introGem,
       title: bossConfig.title,
-      body: bossConfig.body,
+      body: variant
+        ? `${bossConfig.body}\n\n다른 상대 · ${variant.name}\n${variant.tactic}\n둘 중 한 명을 격파하면 이 층을 돌파합니다.`
+        : bossConfig.body,
       choices: [
         {
-          label: '⚔️ 수문장 디버깅 개시!',
+          label: variant ? `⚔️ ${data.monstersById[bossConfig.mobId].name}` : '⚔️ 수문장 디버깅 개시!',
           cls: 'btn-primary',
-          action: () => ({
-            type: 'combat',
-            mobId: bossConfig.mobId,
-            floorId,
-            inToxicMist: floorId === 'B2F',
-            onWin: () => {
-              if (fState.flags.bossDead) return;
-              fState.flags.bossDead = true;
-              if (bossConfig.flag) {
-                const firstClear = !state[bossConfig.flag];
-                state[bossConfig.flag] = true;
-                if (firstClear) state.catalysts += 1;
-                if (floorId === 'B10F') {
-                  const firstEnding = !state.endingCleared;
-                  state.endingCleared = true;
-                  if (firstClear && firstEnding) {
-                    state.pendingEndingModal = true;
-                  }
-                }
-              } else if (floorId === 'EX') {
-                state.catalysts += 1;
-              }
-            },
-            winGem: bossConfig.winGem,
-          }),
+          action: () => challenge(),
         },
+        ...(variant ? [{
+          label: `⚔️ ${variant.name}`,
+          cls: 'btn-gold',
+          action: () => challenge(variant),
+        }] : []),
         { label: '일단 물러난다', action: () => ({ type: 'none' }) },
       ],
     };
@@ -1212,11 +1239,14 @@ export function resolveFloorTileEvent({
       }`,
       choices: [
         {
-          label: `💧 마시고 회복하기 (HP +${pctLabel}% / MP +50%)`,
+          label: `💧 마시고 회복하기 (HP +${pctLabel}% / MP +50%)\n다음 적 보호막 +12`,
+          disabled: state.hp >= getEffectiveStats(state, data).maxHp && state.mp >= getEffectiveStats(state, data).maxMp,
           cls: 'btn-primary',
           action: () => {
             const st = getEffectiveStats(state, data);
+            if (fState.flags.springUsed || (state.hp >= st.maxHp && state.mp >= st.maxMp)) return { type: 'none' };
             fState.flags.springUsed = true;
+            state.carryEnemyShield = (state.carryEnemyShield || 0) + 12;
             state.hp = Math.min(st.maxHp, state.hp + Math.round(st.maxHp * hpRatio));
             state.mp = Math.min(st.maxMp, state.mp + Math.round(st.maxMp * 0.5));
             return { type: 'message', gem: { mood: 'happy', text: '후아~ 살 것 같다! 이제 수문장 때려잡으러 가자!' } };
@@ -1282,4 +1312,15 @@ export function resolveFloorTileEvent({
 
 export function resolveB1FTileEvent(args) {
   return resolveFloorTileEvent({ ...args, floorId: 'B1F' });
+}
+
+/** Pending choices are derived from position, not serialized event handlers. */
+export function resumePackedEvent(state, data) {
+  if (!state.inDungeon) return null;
+  const floorState = ensureNodeFloor(state, state.currentFloor);
+  restorePackedMap(floorState, data, PLAIN_ROOM_CHARS);
+  const {x, y} = floorState.playerPos;
+  const tileKey = roomKey(x, y);
+  if (!floorState.layout.packedMap?.[tileKey] || floorState.flags.clearedTiles[tileKey]) return null;
+  return resolvePackedEvent({state, data, floorState, tileKey, inToxicMist: isMistTile(floorState, x, y)});
 }

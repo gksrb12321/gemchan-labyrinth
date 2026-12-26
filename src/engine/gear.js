@@ -47,15 +47,27 @@ export function rollGearTraits(level, fraction) {
   };
 }
 
-export function getGearInfo(gear) {
+export function canInscribe(data, gear, id) {
+  const db = data?.gearsById?.[gear.id];
+  const mod = data?.affixesById?.[id];
+  return typeof id === 'string' && !!db && mod?.id === id && ['prefix','suffix'].includes(mod.type) &&
+    mod.slots.includes(db.slot) && !db.affixIds?.includes(id);
+}
+
+export function getGearInfo(gear, data) {
+  if (canInscribe(data, gear, gear.inscription)) {
+    const mod = data.affixesById[gear.inscription];
+    return `Lv.${gear.level} · 품질 ${gear.quality} · ${mod.name} (${mod.desc})`;
+  }
   const { level, quality, affixId } = normalizeGearTraits(gear);
   const affix = AFFIXES[affixId];
+  if (gear.inscription) return `Lv.${level} · 품질 ${quality} · 수식어 이식`;
   const suffix = affix ? ` · ${affix.name} (${affix.label} +${affix.value})` : '';
   return `Lv.${level} · 품질 ${quality}${suffix}`;
 }
 
 // Keep each source separate for the stats view and the bag's comparison panel.
-export function getGearTraitBonuses(slot, gear) {
+export function getGearTraitBonuses(slot, gear, data) {
   const { level, quality, affixId } = normalizeGearTraits(gear);
   const affix = AFFIXES[affixId];
   const key = { weapon: 'atk', armor: 'maxHp', acc: 'maxMp' }[slot];
@@ -63,6 +75,6 @@ export function getGearTraitBonuses(slot, gear) {
   return {
     level: { [key]: Math.floor((level - 1) / 2) * unit },
     quality: { [key]: Math.floor(quality / 25) * unit },
-    affix: affix ? { [affix.key]: affix.value } : {},
+    affix: canInscribe(data, gear, gear.inscription) ? data.affixesById[gear.inscription].stats : affix ? { [affix.key]: affix.value } : {},
   };
 }

@@ -3,6 +3,8 @@
  * Supports all 5 Gem-chan moods + B1F, B2F, and Ambush monsters with bespoke SVG fallbacks.
  */
 
+import { tacticalMonsterArt } from './tacticalArt.js';
+
 const MOOD_META = {
   smug: { file: 'gemchan_smug.png', label: '우쭐', eye: 'smug', mouth: 'smirk', aura: '#e8be5a' },
   happy: { file: 'gemchan_confident.png', label: '득의', eye: 'happy', mouth: 'grin', aura: '#52cf8e' },
@@ -238,7 +240,7 @@ export function renderGemAvatar(container, mood = 'smug') {
 }
 
 export function renderMobArtHtml(mobId, name) {
-  return `<div class="mob-art" data-mob-art="${mobId}" title="${name}">${mobSvg(mobId)}</div>`;
+  return `<div class="mob-art" data-mob-art="${mobId}" title="${name}">${tacticalMonsterArt(mobId) || mobSvg(mobId)}</div>`;
 }
 
 export function hydrateMobArt(rootEl) {

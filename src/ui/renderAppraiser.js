@@ -134,7 +134,7 @@ function renderDismantleSection(spareGear, state, data) {
       ${renderBatchDismantleBtn(state, data, '일반', '일반 일괄 분해')}
       ${renderBatchDismantleBtn(state, data, '고급', '일반+고급 일괄 분해')}
     </div>
-    <div class="batch-note">${icon('shield')} 장착·잠금·강화 장비는 자동 보호</div>
+    <div class="batch-note">${icon('shield')} 장착·잠금·강화·프리셋·품질 100·이식 장비 자동 보호</div>
     <div class="inv-scroll" data-scroll-key="dismantle">
       ${groupsHtml || '<div class="muted">분해할 여분 장비가 없어. (장착 중인 장비는 보호돼!)</div>'}
     </div>

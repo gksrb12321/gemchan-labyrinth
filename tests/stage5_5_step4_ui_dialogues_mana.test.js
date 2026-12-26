@@ -38,9 +38,9 @@ test('Step 4 UI patch: EXP progress formula, toast-stack offset, index.html EXP 
   }
 });
 
-test('Step 4 dialogues: dialogues.json loads all 34 keys and pickDialogue supports deterministic rng and fallback', () => {
+test('Step 4 dialogues: dialogues.json loads all 59 keys and pickDialogue supports deterministic rng and fallback', () => {
   const keys = Object.keys(data.dialogues || {});
-  assert.equal(keys.length, 34, `Expected 34 dialogue keys, got ${keys.length}`);
+  assert.equal(keys.length, 59, `Expected 59 dialogue keys, got ${keys.length}`);
   for (const key of keys) {
     assert.ok(Array.isArray(data.dialogues[key]) && data.dialogues[key].length > 0, `Empty key: ${key}`);
   }

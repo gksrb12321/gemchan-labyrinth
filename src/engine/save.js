@@ -19,10 +19,12 @@ import {
   markTilesVisited,
   nextUid,
 } from './state.js';
+import { normalizeBooks } from './books.js';
 import { clampVitals } from './stats.js';
-import { getEnhanceLevel, normalizeGearTraits } from './gear.js';
+import { normalizeSkillMastery } from './skillMastery.js';
+import { canInscribe, getEnhanceLevel, normalizeGearTraits } from './gear.js';
 import { INVENTORY_LISTS, normalizeInventoryLists } from './inventory.js';
-import { restoreFloorExploration } from './exploration.js';
+import { restoreFloorExploration, restoreFloorTotals } from './exploration.js';
 import {
   BUCKET_TO_RARITY,
   RELIC_KINDS,
@@ -272,6 +274,7 @@ export function migrateSaveState(raw, data) {
   );
   migrated.codex = {
     seenMobs: { ...(src.codex?.seenMobs || {}) },
+    floorTotals: restoreFloorTotals(src.codex?.floorTotals),
     floorExploration: restoreFloorExploration(migrated, src.codex?.floorExploration, sourceVersion),
     discoveredMutations: mergedMutations,
     claimedRewards: { ...(src.codex?.claimedRewards || {}) },
@@ -336,6 +339,7 @@ export function migrateSaveState(raw, data) {
   for (const gear of migrated.inventoryGear) {
     // Old gear keeps its stats. Only newly appraised gear rolls traits.
     Object.assign(gear, normalizeGearTraits(sourceVersion >= 9 ? gear : null));
+    if (sourceVersion < 9 || gear.affixId || !canInscribe(data, gear, gear.inscription)) delete gear.inscription;
     gear.enhance = getEnhanceLevel(gear);
     gear.fractured = Boolean(gear.fractured);
     gear.locked = sourceVersion >= 8 && gear.locked === true;
@@ -390,6 +394,8 @@ export function migrateSaveState(raw, data) {
     }
   }
 
+  if (data?.skillsById) normalizeSkillMastery(migrated, data);
+
   const v8 = sourceVersion >= 8;
   migrated.presets = [0, 1, 2].map((i) =>
     v8 && Array.isArray(src.presets) ? normalizePreset(src.presets[i]) : null
@@ -406,6 +412,9 @@ export function migrateSaveState(raw, data) {
     clampVitals(migrated, data);
   }
 
+  migrated.carryEnemyShield = Number.isSafeInteger(src.carryEnemyShield) && src.carryEnemyShield > 0 ? src.carryEnemyShield : 0;
+  migrated.tacticalMode = src.tacticalMode === true;
+  normalizeBooks(migrated, data);
   return migrated;
 }
 

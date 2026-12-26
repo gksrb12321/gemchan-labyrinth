@@ -4,6 +4,7 @@
  * 6-tier pre-rolled relics, reward popups, Ending modal, and v9 save manager.
  */
 
+import { openBookIndex } from './ui/bookTracking.js';
 import { loadGameData, pickDialogue } from './engine/dataLoader.js';
 import { createInitialState, getFloorState, isCommonEngraving } from './engine/state.js';
 import { createSaveManager } from './engine/save.js';
@@ -23,6 +24,7 @@ import {
   regenerateFloor,
   resolveFloorTileEvent,
   resolveTileStepIncident,
+  resumePackedEvent,
   returnToTown,
   stepOneTile,
   switchFloor,
@@ -46,9 +48,12 @@ import {
   useFieldPotion,
 } from './engine/workshop.js';
 import { equipSkillToSlot, learnSkill, useSkillBook } from './engine/library.js';
+import { getSkillTrainingQuote, selectSkillBranch, trainSkill } from './engine/skillMastery.js';
 import { RARITY_ORDER, appraiseBatch, appraiseRelic, dismantleBatch, dismantleGear, toggleGearLock } from './engine/appraiser.js';
 import { claimAllCodexRewards, claimCodexReward } from './engine/codex.js';
-import { runBalanceSimulation } from './engine/simulator.js';
+import { claimSurvey } from './engine/exploration.js';
+import { openGuide } from './ui/guide.js';
+import { balanceSimulationSteps } from './engine/simulator.js';
 import { createModalController } from './ui/modal.js';
 import { configureAssetManifest } from './ui/assets.js';
 import { updateGemSpeech, updateHeaderView } from './ui/renderHeader.js';
@@ -56,12 +61,13 @@ import { showLevelUpBanner, showRewardPopup } from './ui/rewardPopup.js';
 import { getEquippedSlotKey, getShortName } from './ui/gearSlots.js';
 import { setListControl } from './ui/listControls.js';
 import { playHitFx, readVitals } from './ui/hitFx.js';
-import { previewDismantle } from './ui/renderAppraiser.js';
+import { openFusion } from './ui/fusion.js';
 import { renderDungeonView } from './ui/renderDungeon.js';
 import { renderInventoryView } from './ui/renderInventory.js';
 import { renderStatsView } from './ui/renderStats.js';
 import { applyCombatPanelState, renderCombatView } from './ui/renderCombat.js';
 import { renderTownView } from './ui/renderTown.js';
+import { setSkillFilter } from './ui/skillFilters.js';
 import { renderSystemView } from './ui/renderSystem.js';
 
 const STEP_WALK_INTERVAL_MS = 160;
@@ -171,7 +177,7 @@ async function boot() {
   }
 
   try {
-    const manifestRes = await fetch('./assets/manifest.json');
+    const manifestRes = globalThis.GEMCHAN_DATA ? { ok: false } : await fetch('./assets/manifest.json');
     if (manifestRes.ok) configureAssetManifest(await manifestRes.json());
   } catch {
     // SVG fallback stays active
@@ -183,6 +189,24 @@ async function boot() {
   let state = loaded.ok && loaded.state ? loaded.state : createInitialState(data);
   let combatCtx = null;
   let lastSimReport = null;
+  let simJob = null;
+  function simulateChunk(job) {
+    if (job !== simJob || state.view !== 'system') return;
+    const start = performance.now();
+    do {
+      const step = job.iterator.next();
+      if (step.done) {
+        lastSimReport = step.value;
+        simJob = null;
+        setGem('overclock', '1,000판 검증 완료! 수치 이상 ' + lastSimReport.anomalies + '건이야.');
+        render();
+        return;
+      }
+      job.progress = step.value;
+    } while (performance.now() - start < 24);
+    document.getElementById('btn-run-sim').textContent = job.progress + '/1000 · 중지';
+    setTimeout(() => simulateChunk(job), 8);
+  }
   const stabilizerChoices = {};
   let scrollBeforeCombat = 0;
   const combatUi = { openPanel: null };
@@ -263,6 +287,7 @@ async function boot() {
   }
 
   function render() {
+    if (state.view !== 'system') simJob = null;
     const inCombat = Boolean(combatCtx);
     syncCombatMode(inCombat);
     updateHeaderView(state, data, inCombat);
@@ -279,7 +304,7 @@ async function boot() {
     } else if (state.view === 'town') {
       renderTownView(mainEl, state, data, { stabilizerChoices });
     } else {
-      renderSystemView(mainEl, state, saveManager, lastSimReport);
+      renderSystemView(mainEl, state, saveManager, lastSimReport, simJob?.progress ?? null);
     }
   }
 
@@ -335,13 +360,26 @@ async function boot() {
     );
   }
 
+  function announceFloor(res) {
+    if (res.ok) setGem(res.gem?.mood || 'smug', pickDialogue(data, 'explore_enter_' + state.currentFloor, {fallback: res.gem?.text}));
+    else if (res.gem) setGem(res.gem.mood, res.gem.text);
+    else setGem('annoyed', '출정 조건을 다시 확인해 줘!');
+  }
+
+  function restoreExploration() {
+    const pending = resumePackedEvent(state, data);
+    render();
+    if (pending) handleEventOutcome(pending);
+    else checkPendingEnding();
+  }
+
   function openEndingModal() {
     state.pendingEndingModal = false;
     persist();
     const seenMobs = Object.values(state.codex?.seenMobs || {}).filter((m) => m.kills > 0).length;
     const totalMobs = (data.allMonsters || []).length;
     const body = [
-      `축하해!! 천재 마법사 젬쨩이 지하 10층 [근원 술식 코어 '디버그 제로']의 최종 보스 [오메가 버그]를 완벽하게 디버깅 완료했어♡`,
+      `축하해!! 천재 마법사 젬쨩이 지하 10층 [근원 술식 코어 '디버그 제로']의 최종 보스를 완벽하게 디버깅 완료했어♡`,
       `• 도달 레벨: Lv.${state.lv} · 연승 기록: ${state.winStreak}연전`,
       `• 몬스터 도감 토벌: ${seenMobs}/${totalMobs}종 · EX 영원회랑 최고 심도: ${state.exMaxDepth || 1}`,
       `이제 엔드게임 파밍 구역 [EX 심층 균열: 폐기된 영원회랑]에서 무한 심도와 전설·신화 장비·촉매 파밍에 도전해 봐!`,
@@ -352,8 +390,8 @@ async function boot() {
         cls: 'btn-gold',
         onSelect: () => {
           const enterEx = () => {
-            const res = switchFloor(state, 'EX');
-            if (res.gem) setGem(res.gem.mood, res.gem.text);
+            const res = switchFloor(state, 'EX', { data });
+            announceFloor(res);
           };
           if (state.inDungeon) {
             requestExit('hub', {
@@ -436,6 +474,8 @@ async function boot() {
         for (const r of extraRelics) {
           items.push({ type: 'relic', name: r.label, rarity: r.rolledRarity, amount: 1 });
         }
+        items.push(...diffRewardItems(beforeBonus, state, data).filter(item =>
+          ['item', 'gear', 'engraving', 'skillbook'].includes(item.type)));
         if (info.droppedSkillBook) {
           items.push({
             type: 'skillbook',
@@ -462,6 +502,9 @@ async function boot() {
       },
       onGem: (mood, text) => setGem(mood, text),
     });
+    if (['수문장', '최종 보스'].includes(combatCtx.combat.enemy.tier)) {
+      setGem('overclock', pickDialogue(data, 'combat_start_boss_' + floorId));
+    }
     resetCombatUi();
     render();
   }
@@ -479,6 +522,7 @@ async function boot() {
       showRewardPopup(outcome.reward);
     }
     if (outcome.type === 'combat') {
+      persist();
       startCombat({
         mobId: outcome.mobId,
         floorId: outcome.floorId || state.currentFloor,
@@ -713,6 +757,7 @@ async function boot() {
     if (!target) return;
     const action = target.dataset.action;
 
+    if (action === 'guide') return openGuide(modal);
     // Navigation & floor switching
     if (action === 'open-view') {
       openView(target.dataset.view);
@@ -739,6 +784,39 @@ async function boot() {
       const { skillId } = target.dataset;
       state.selectedLibrarySkillId = !skillId || skillId === state.selectedLibrarySkillId ? null : skillId;
       state.librarySkillDetail = false;
+      persist();
+      render();
+      return;
+    }
+    if (action === 'skill-filter') {
+      const { field, value } = target.dataset;
+      if (setSkillFilter(state, field, value)) {
+        persist();
+        render();
+        const picker = mainEl.querySelector(`[data-skill-filter="${field}"]`) || mainEl.querySelector('[data-skill-filter="more"]');
+        picker?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (action === 'train-skill') {
+      const skill = data.skillsById[target.dataset.skill];
+      const quote = getSkillTrainingQuote(state, skill);
+      if (!quote?.canPay) return;
+      modal.open(`[${skill.name}] 숙련 Lv.${quote.nextLevel}`,
+        `남은 ${quote.nextXp - quote.xp} XP를 마력 파편 ${quote.cost}개로 채울까? 전투에서 시전해도 숙련도가 올라가.`, [
+          { label: `◆${quote.cost} 사용`, cls: 'btn-gold', onSelect: () => {
+            const res = trainSkill(state, data, skill.id, quote.xp);
+            if (res.gem) setGem(res.gem.mood, res.gem.text);
+            persist();
+            render();
+          } },
+          { label: '취소' },
+        ]);
+      return;
+    }
+    if (action === 'skill-branch') {
+      const res = selectSkillBranch(state, data, target.dataset.skill, target.dataset.branch);
+      if (res.gem) setGem(res.gem.mood, res.gem.text);
       persist();
       render();
       return;
@@ -886,6 +964,16 @@ async function boot() {
       openView('dungeon');
       return;
     }
+    if (action === 'claim-survey') {
+      const floor = target.dataset.floor;
+      if (claimSurvey(state, floor)) {
+        persist();
+        render();
+        showRewardPopup({source: 'codex', title: floor + ' 완전 탐사', items: [{type: 'catalysts', amount: 1}]});
+        setGem('happy', floor + '를 한 번에 전부 탐사했어! 심연의 촉매 하나를 받았어♡');
+      }
+      return;
+    }
     if (action === 'claim-codex-reward') {
       const res = claimCodexReward(
         state,
@@ -927,12 +1015,26 @@ async function boot() {
       render();
       return;
     }
+    if (action === 'book-index' && !state.inDungeon) {
+      openBookIndex(modal, state, data, (id) => {
+        state.trackedBook = id;
+        setGem('smug', id ? '[' + data.skillsById[id].name + '] 추적 시작! 찾은 책은 가방에서 읽으면 돼~' : '추적 해제! 지금까지 모은 기록은 남겨 뒀어.');
+        persist();
+        render();
+      });
+      return;
+    }
+    if (action === 'set-tactics' && !state.inDungeon) {
+      state.tacticalMode = target.dataset.mode === 'tactical';
+      persist();
+      render();
+      return;
+    }
     if (action === 'confirm-sortie') {
       cancelWalk();
-      const res = switchFloor(state, target.dataset.floor, { contracts: state.sortieContracts || [] });
+      const res = switchFloor(state, target.dataset.floor, { data, contracts: state.sortieContracts || [] });
       if (res.ok) state.sortieContracts = [];
-      if (res.gem) setGem(res.gem.mood, res.gem.text);
-      else if (!res.ok) setGem('annoyed', '그 계약으로는 출정할 수 없어! 다시 골라 봐~');
+      announceFloor(res);
       persist();
       render();
       return;
@@ -963,8 +1065,8 @@ async function boot() {
         title: `⬇️ ${nextFloor}로 내려가기`,
         confirmLabel: `${nextFloor} 출정`,
         onAfterReturn: () => {
-          const res = switchFloor(state, nextFloor);
-          if (res.gem) setGem(res.gem.mood, res.gem.text);
+          const res = switchFloor(state, nextFloor, { data });
+          announceFloor(res);
         },
       });
       return;
@@ -991,8 +1093,8 @@ async function boot() {
     }
     if (action === 'next-ex-depth') {
       cancelWalk();
-      const res = advanceExDepth(state);
-      if (res.gem) setGem(res.gem.mood, res.gem.text);
+      const res = advanceExDepth(state, data);
+      announceFloor(res);
       persist();
       render();
       return;
@@ -1018,7 +1120,11 @@ async function boot() {
     // Combat actions
     if (action === 'use-skill' && combatCtx) {
       const before = readVitals(combatCtx);
-      useCombatSkill(combatCtx, target.dataset.skillId);
+      const cast = useCombatSkill(combatCtx, target.dataset.skillId);
+      if (cast.ok && data.skillsById[cast.skillId] && !combatCtx.combat.resolved &&
+          combatCtx.combat.skillsCastThisTurn === 2 && state.mp >= 4) {
+        setGem('happy', pickDialogue(data, 'combo_success'));
+      }
       if (combatCtx.combat.resolved) combatCtx = null;
       resetCombatUi();
       persist();
@@ -1029,7 +1135,7 @@ async function boot() {
     }
     if (action === 'end-turn' && combatCtx) {
       const before = readVitals(combatCtx);
-      endPlayerTurn(combatCtx);
+      endPlayerTurn(combatCtx, {hold:target.dataset.hold === 'yes'});
       if (combatCtx.combat.resolved) combatCtx = null;
       resetCombatUi();
       persist();
@@ -1041,6 +1147,7 @@ async function boot() {
     if (action === 'flee-combat' && combatCtx) {
       const res = fleeCombat(combatCtx);
       if (res.fled) combatCtx = null;
+      else if (res.reason === 'taboo_greed') setGem('panic', pickDialogue(data, 'flee_fail'));
       resetCombatUi();
       persist();
       render();
@@ -1135,6 +1242,17 @@ async function boot() {
       render();
       return;
     }
+    if (action === 'open-fusion' && !state.inDungeon) {
+      openFusion(modal, state, data, (result, q) => {
+        if (result.ok) {
+          delete stabilizerChoices[q.used];
+          setGem('happy', '가공 완료! ' + q.description + ' · 각인 ' + result.returned + '개 반환');
+          persist();
+        } else setGem('annoyed', '재료나 비용이 달라졌어. 다시 확인해 줘!');
+        render();
+      });
+      return;
+    }
     if (action === 'enhance-gear') {
       const { gearUid: uid, expectedLevel } = target.dataset;
       const res = enhanceGear(state, data, uid, {
@@ -1142,6 +1260,7 @@ async function boot() {
         useStabilizer: Boolean(stabilizerChoices[uid]),
       });
       if (res.gem) setGem(res.gem.mood, res.gem.text);
+      if (res.ok && res.outcome !== 'success') setGem('annoyed', res.gem.text + ' ' + pickDialogue(data, 'enhance_fail'));
       if (res.ok && res.usedStabilizer && (state.stabilizers || 0) < 1) {
         delete stabilizerChoices[uid];
       }
@@ -1332,23 +1451,7 @@ async function boot() {
         persist();
         render();
       };
-      // The engine protects worn, locked and enhanced gear, but not gear that only a preset uses
-      const inPresets = new Set(state.presets.filter(Boolean).flatMap((p) => Object.values(p.equipped)));
-      const names = (previewDismantle(state, data, maxRarity).dismantledUids || [])
-        .filter((uid) => inPresets.has(uid))
-        .map((uid) => data.gearsById[state.inventoryGear.find((g) => g?.uid === uid).id].name);
-      if (names.length === 0) {
-        runBatch();
-        return;
-      }
-      modal.open(
-        '⚠️ 프리셋 장비가 섞여 있어',
-        `프리셋에 저장된 [${names.join('], [')}]도 같이 분해돼.\n남기려면 가방에서 먼저 잠가 줘.`,
-        [
-          { label: '그래도 전부 분해', cls: 'btn-danger', onSelect: runBatch },
-          { label: '취소', onSelect: () => {} },
-        ]
-      );
+      runBatch();
       return;
     }
     if (action === 'appraise-relic') {
@@ -1405,8 +1508,12 @@ async function boot() {
       const gear = state.inventoryGear.find((g) => g.uid === uid);
       const db = gear ? data.gearsById?.[gear.id] : null;
       const isEquipped = Object.values(state.equipped || {}).includes(uid);
-      if (!state.inDungeon && gear && !isEquipped && ((gear.enhance || 0) > 0 || db?.rarity === '신화')) {
+      const inPreset = state.presets.some(p => p && Object.values(p.equipped).includes(uid));
+      if (!state.inDungeon && gear && !isEquipped && (gear.enhance > 0 || db?.rarity === '신화' || inPreset || gear.inscription || gear.quality === 100)) {
         const tags = [];
+        if (inPreset) tags.push('프리셋에 사용 중');
+        if (gear.inscription) tags.push('수식어 이식');
+        if (gear.quality === 100) tags.push('품질 100');
         if ((gear.enhance || 0) > 0) tags.push(`+${gear.enhance} 조율`);
         if (db?.rarity === '신화') tags.push('신화 등급');
         modal.open(
@@ -1426,10 +1533,17 @@ async function boot() {
     // System / Save actions
     if (action === 'copy-save') {
       const area = document.getElementById('save-code');
-      if (area && navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(area.value).catch(() => {});
-      }
-      setGem('happy', '세이브 백업 코드 복사 완료♡ 안전한 데 잘 챙겨 둬~');
+      if (!area) return;
+      const manual = () => {
+        area.focus();
+        area.select();
+        setGem('annoyed', '자동 복사가 막혔어. 선택된 코드를 직접 복사해서 보관해 줘!');
+      };
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(area.value).then(
+          () => setGem('happy', '세이브 백업 코드 복사 완료♡ 안전한 데 잘 챙겨 둬~'), manual
+        );
+      } else manual();
       return;
     }
     if (action === 'import-save') {
@@ -1441,18 +1555,18 @@ async function boot() {
         resetCombatUi();
         persist();
         setGem('happy', '세이브 복구 완료! 자, 이어서 미궁 털어 보자~');
-        render();
+        restoreExploration();
       } catch {
         setGem('annoyed', '어라? 그 코드 깨진 것 같은데? 제대로 복사한 거 맞아?');
       }
       return;
     }
     if (action === 'run-sim') {
-      lastSimReport = runBalanceSimulation(data, { totalFights: 1000 });
-      setGem(
-        'overclock',
-        `1,000판 스트레스 시뮬 완료!! 이벤트 ${lastSimReport.totalEvents.toLocaleString()}회 돌렸는데 수치 이상 ${lastSimReport.anomalies}건♡ 이 천재 엔진 튼튼하지?`
-      );
+      if (simJob) simJob = null;
+      else {
+        simJob = { iterator: balanceSimulationSteps(data), progress: 0 };
+        setTimeout(simulateChunk, 0, simJob);
+      }
       render();
       return;
     }
@@ -1513,7 +1627,7 @@ async function boot() {
       fallback: '장착한 장비를 눌러 봐! 능력치를 확인하고 바로 공방에서 강화할 수 있어♡',
     })
   );
-  render();
+  restoreExploration();
 }
 
 boot();

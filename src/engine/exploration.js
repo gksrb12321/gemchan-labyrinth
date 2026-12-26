@@ -2,7 +2,7 @@
  * A map belongs to a single expedition. The codex keeps the best visited/total
  * pair per floor, since two seeds can have different rooms and different totals.
  */
-import { FLOOR_IDS } from './state.js';
+import { FLOOR_IDS, isFloorUnlocked } from './state.js';
 
 function stats(visited, total) {
   return { visited, total, pct: total ? Math.round(100 * visited / total) : 0 };
@@ -53,7 +53,18 @@ export function recordFloorExploration(state, floorId) {
   if (!FLOOR_IDS.includes(floorId) || !isActive(state, floorId)) return;
   state.codex ??= { seenMobs: {}, discoveredMutations: [], claimedRewards: {} };
   state.codex.floorExploration ??= {};
-  keepBest(state.codex.floorExploration, floorId, getFloorExplorationStats(state, floorId));
+  const current = getFloorExplorationStats(state, floorId);
+  keepBest(state.codex.floorExploration, floorId, current);
+  // Remember how much of this exact layout was counted, including the entrance.
+  // Repeated visits, returns and save round trips must not add rooms twice.
+  const flags = state.floorStates[floorId].flags;
+  const counted = Number.isSafeInteger(flags.countedRooms) && flags.countedRooms > 0 ? flags.countedRooms : 0;
+  if (current.visited <= counted) return;
+  state.codex.floorTotals ??= {};
+  const total = state.codex.floorTotals[floorId] ??= { rooms: 0, runs: 0 };
+  total.rooms += current.visited - counted;
+  if (!counted) total.runs++;
+  flags.countedRooms = current.visited;
 }
 
 export function restoreFloorExploration(state, saved, sourceVersion) {
@@ -81,4 +92,29 @@ export function getCodexExplorationSummary(state) {
   });
   const avgPct = Math.round(floors.reduce((sum, f) => sum + f.pct, 0) / floors.length);
   return { floors, avgPct };
+}
+
+export function restoreFloorTotals(saved) {
+  const totals = {};
+  for (const id of FLOOR_IDS) {
+    const { rooms, runs } = saved?.[id] || {};
+    if (Number.isSafeInteger(rooms) && Number.isSafeInteger(runs) && runs > 0 && rooms >= runs) {
+      totals[id] = { rooms, runs };
+    }
+  }
+  return totals;
+}
+
+export function canClaimSurvey(state, id) {
+  const best = validRecord(state.codex?.floorExploration?.[id]);
+  return !state.inDungeon && isFloorUnlocked(state,id) && !!best && best.visited === best.total &&
+    !state.codex.claimedRewards?.['survey:' + id];
+}
+
+export function claimSurvey(state, id) {
+  if (!canClaimSurvey(state, id)) return false;
+  state.codex.claimedRewards ??= {};
+  state.codex.claimedRewards['survey:' + id] = true;
+  state.catalysts++;
+  return true;
 }

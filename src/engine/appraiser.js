@@ -455,6 +455,7 @@ export function grantUnidentifiedRelic(state, meta, rng = Math.random, data = nu
     floorId: meta.floorId,
     label: meta.label,
     rolledRarity,
+    catalog: 'expansion',
   };
   if (Object.hasOwn(meta, 'targetSlot')) relic.targetSlot = meta.targetSlot;
   if (meta.mobId !== undefined && meta.mobId !== null) relic.mobId = meta.mobId;
@@ -465,6 +466,17 @@ export function grantUnidentifiedRelic(state, meta, rng = Math.random, data = nu
 }
 
 export function getAppraisalPoolForBucket(bucket, floorId, data) {
+  const pool = basePool(bucket, floorId, data);
+  const rarity = BUCKET_GEAR_RARITY[bucket];
+  const floor = LOOT_FLOOR_ORDER.indexOf(floorId);
+  if (!rarity || floor < 0) return pool;
+  const additions = (data.expansionGears || []).filter(g =>
+    g.rarity === rarity && data.gearsById[g.id]?.rarity === rarity &&
+    LOOT_FLOOR_ORDER.indexOf(g.unlockFloor) <= floor);
+  return pool.concat(additions.map(g => g.id));
+}
+
+function basePool(bucket, floorId, data) {
   const gearsById = data?.gearsById || {};
   const engravingsById = data?.engravingsById || {};
 
@@ -516,14 +528,21 @@ export function getRelicCandidates(relic, data) {
     if (BUCKET_TO_RARITY[bucket] !== relic.rolledRarity) continue;
     const bucketWeight = weights[bucket] || 0;
     if (bucketWeight <= 0) continue;
+    // Previous saves retain their own catalogue even if the item is still unidentified.
+    const expanded = relic.catalog === 'expansion' && relic.source !== 'legacy' &&
+      Object.hasOwn(APPRAISAL_TABLES, relic.source + ':' + relic.kind);
+    const list = (expanded ? getAppraisalPoolForBucket : basePool)(bucket, relic.floorId, data);
     const pool = Object.hasOwn(relic, 'targetSlot')
-      ? targetedPool(bucket, relic.floorId, data, relic.targetSlot)
-      : getAppraisalPoolForBucket(bucket, relic.floorId, data);
+      ? list.filter(id => data.gearsById[id].slot === relic.targetSlot) : list;
     if (pool.length === 0) return [];
     const itemKind = Object.hasOwn(BUCKET_GEAR_RARITY, bucket) ? 'gear' : 'engraving';
-    const eachWeight = bucketWeight / pool.length;
+    const isLocal = id => itemKind === 'gear' && data.gearsById[id]?.unlockFloor === relic.floorId;
+    const local = pool.filter(isLocal).length;
     for (const itemId of pool) {
-      candidates.push({ bucket, itemKind, itemId, weight: eachWeight });
+      // Keep the rolled rarity and the gear/engraving split, even in mixed boxes.
+      const share = !local || local === pool.length ? 1 / pool.length
+        : isLocal(itemId) ? 0.6 / local : 0.4 / (pool.length - local);
+      candidates.push({ bucket, itemKind, itemId, weight: bucketWeight * share });
     }
   }
   return candidates;
@@ -790,7 +809,7 @@ function duplicateUids(items) {
   return duplicates;
 }
 
-function engravingCollisions(state) {
+export function engravingCollisions(state) {
   const sockets = state.inventoryGear.flatMap((g) => Array.isArray(g?.engravings) ? g.engravings : []);
   return duplicateUids([...state.engravingsBag, ...sockets]);
 }
@@ -802,6 +821,8 @@ function gearBlock(state, data, gear, maxRank = null) {
   const db = data.gearsById[gear.id];
   if (!isValidRarity(db?.rarity)) return 'invalid_gear';
   if (maxRank !== null) {
+    if (state.presets?.some(p => p && Object.values(p.equipped).includes(gear.uid))) return 'preset';
+    if (gear.inscription || gear.quality === 100) return 'precious';
     if (!Number.isInteger(gear.enhance) || gear.enhance < 0) return 'invalid_gear';
     if (RARITY_ORDER.indexOf(db.rarity) > maxRank) return 'above_max_rarity';
   }

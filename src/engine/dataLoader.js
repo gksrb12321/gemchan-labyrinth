@@ -1,11 +1,16 @@
-/**
- * Game data loader supporting both browser (fetch) and Node.js (fs/promises) environments.
- * Loads Stage 1~4 full Master Catalog: B1F~B8F, 36 gears, 32 engravings (24+8), 16 skills, 25 events, 5 ambushes.
- */
-
+/** Shared catalogue for the browser, portable build and Node tests. */
+import { installEventPacks } from './eventPack.js';
+import { integrateTactics } from './tactics.js';
 import { validateAppraiserPools } from './appraiser.js';
 
 const DATA_FILES = {
+  expansion: 'gemchan-new-140.json',
+  dialoguePack: 'dialogues.addon.json',
+  roomPack: 'events.room.json',
+  tilePack: 'events.tile.json',
+  monsters35: 'monsters_35.json',
+  patternAdditions: 'pattern_additions.json',
+  tacticalRules: 'tactical_rules.json',
   statsConfig: 'stats_config.json',
   skills: 'skills.json',
   gears: 'gears.json',
@@ -28,10 +33,13 @@ const DATA_FILES = {
 };
 
 function indexById(list = []) {
-  return Object.fromEntries(list.map((item) => [item.id, item]));
+  const index = Object.fromEntries(list.map((item) => [item.id, item]));
+  if (list.length !== Object.keys(index).length || list.some(x => !x.id)) throw Error('게임 데이터 ID 누락 또는 중복');
+  return index;
 }
 
 async function readJsonFile(baseUrl, relativePath) {
+  if (globalThis.GEMCHAN_DATA) return structuredClone(globalThis.GEMCHAN_DATA[relativePath]);
   const isNode = typeof process !== 'undefined' && process.versions?.node && typeof window === 'undefined';
   if (isNode) {
     const [{ readFile }, { fileURLToPath }] = await Promise.all([
@@ -66,6 +74,33 @@ export async function loadGameData(baseUrl) {
   );
   const raw = Object.fromEntries(entries);
 
+  const { gears, skills, affixes } = raw.expansion;
+  const affixesById = indexById(affixes);
+  for (const gear of gears) {
+    const mods = gear.affixIds.map(id => affixesById[id]);
+    if (mods.some(mod => !mod?.slots.includes(gear.slot)) ||
+        new Set(mods.map(mod => mod.type)).size !== mods.length ||
+        Object.keys(gear.stats).some(k =>
+          gear.stats[k] !== gear.baseStats[k] + mods.reduce((v, mod) => v + (mod.stats[k] || 0), 0))) {
+      throw Error('장비 수식어 불일치 · ' + gear.id);
+    }
+  }
+  for (const sk of skills) {
+    sk.desc = sk.desc.replace('집중 방어와', '집중 보호와').replace('집중 방어막', '집중 보호 효과가 있는 방어막');
+    if (sk.guardFocus && !sk.desc.includes('집중 보호')) sk.desc += ' · 집중 보호';
+  }
+  const grades = { 일반: ['bolt','shield','blade','burst','focus_pulse'],
+    고급: ['spark_tap','venom_needle','cryo_reserve','purge_veil'], 영웅: ['phase_drain','flare_nova'] };
+  const elements = {
+    비전: ['bolt', 'burst', 'spark_tap', 'phase_drain', 'disrupt_ray'],
+    맹독: ['venom_needle', 'blight_burst'], 화염: ['flare_nova'],
+  };
+  for (const sk of raw.skills.skills) {
+    sk.rarity ??= Object.keys(grades).find(k => grades[k].includes(sk.id)) || '희귀';
+    sk.elementName ??= Object.keys(elements).find(k => elements[k].includes(sk.id)) || '무속성';
+  }
+  raw.gears.gears.push(...gears);
+  raw.skills.skills.push(...skills);
   const floorRawList = [
     ['B1F', raw.b1f, 13, 11, 'ruins'],
     ['B2F', raw.b2f, 15, 13, 'greenhouse'],
@@ -119,20 +154,33 @@ export async function loadGameData(baseUrl) {
     shopById: indexById(raw.shop.shopItems),
     events: raw.events.events,
     eventsById: indexById(raw.events.events),
-    dialogues: raw.dialogues || {},
+    dialogues: { ...raw.dialogues, ...raw.dialoguePack },
+    expansionGears: gears, affixes, affixesById,
     ambushMonsters,
     allMonsters,
     monstersById: indexById(allMonsters),
     floors,
     floorOrder: ['B1F', 'B2F', 'B3F', 'B4F', 'B5F', 'B6F', 'B7F', 'B8F', 'B9F', 'B10F', 'EX'],
   };
+  installEventPacks(data, raw.roomPack, raw.tilePack);
+  integrateTactics(data, raw.monsters35, raw.patternAdditions, raw.tacticalRules);
   validateAppraiserPools(data);
   return data;
 }
 
+const rotations = new WeakMap();
 export function pickDialogue(data, key, { rng = Math.random, fallback = '' } = {}) {
   const list = data?.dialogues?.[key];
   if (!Array.isArray(list) || list.length === 0) return fallback;
-  const idx = Math.min(list.length - 1, Math.floor(Math.max(0, rng()) * list.length));
-  return list[idx];
+  // A separate bag per key. One draw per line keeps seeded combat RNG stable.
+  let bag = rotations.get(list);
+  if (!bag?.remaining.length) {
+    bag = { remaining: [...list], last: bag?.last };
+    rotations.set(list, bag);
+  }
+  const items = bag.remaining;
+  let idx = Math.min(items.length - 1, Math.floor(Math.max(0, rng()) * items.length));
+  if (items.length === list.length && items[idx] === bag.last) idx = (idx + 1) % items.length;
+  [bag.last] = items.splice(idx, 1);
+  return bag.last;
 }

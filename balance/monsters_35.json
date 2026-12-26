@@ -1,0 +1,2331 @@
+{
+  "version": 1,
+  "rulesFile": "rules.json",
+  "answerSkills": {
+    "physical": "blade",
+    "magic": "bolt",
+    "defense": "shield",
+    "burst": "burst"
+  },
+  "timing": {
+    "selection": "플레이어 행동 전에 위에서부터 발동 가능한 반응 하나를 예고한다. 반응이 없으면 기본 패턴을 한 칸 진행한다.",
+    "cooldown": "발동한 다음부터 해당 반응을 건너뛰는 턴 수. 다른 반응에는 적용하지 않는다.",
+    "reflection": "턴 시작에 마법 반사가 활성이고 정답이 magic 또는 burst이면 이번 턴 정답을 physical로 바꾼다.",
+    "bossMist": "B2F에서 venoma_mist 보스는 전투 시작 시 inToxicMist를 켠다."
+  },
+  "conditions": {
+    "repeat": "직전 턴에 공격했고 마지막 비방어 스킬이 연속 2회 이상",
+    "unguarded": "직전 2턴 모두 방어 미사용",
+    "turtling": "직전 2턴 모두 방어 사용",
+    "low_hp": "적 HP 40% 이하",
+    "high_calc": "플레이어 연산 70 이상",
+    "magic_last": "직전 턴의 마지막 공격이 마법",
+    "physical_last": "직전 턴의 마지막 공격이 물리",
+    "low_mp": "플레이어 MP 25% 이하",
+    "after_break": "직전 턴에 적 자세 붕괴",
+    "poisoned": "플레이어 독 1중첩 이상"
+  },
+  "monsters": [
+    {
+      "floorId": "B1F",
+      "baseId": "goblin_raider",
+      "id": "shard_mole",
+      "name": "파편굴 두더지",
+      "tier": "일반",
+      "maxHp": 69,
+      "def": 4,
+      "gold": 22,
+      "shards": 9,
+      "exp": 18,
+      "relicDropChance": 0.4,
+      "tactic": "흙먼지는 마력탄으로 걷어 내고 흙벽 사이로 드러난 발톱은 칼날로 쳐낸다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 12,
+          "answer": "magic",
+          "label": "돌가루 흩뿌리기 (12)"
+        },
+        {
+          "type": "guard",
+          "dmg": 0,
+          "shield": 6,
+          "answer": "physical",
+          "label": "땅속에 숨기 (보호막 +6)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 30,
+          "answer": "defense",
+          "label": "천장 무너뜨리기 (30)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "magic_last",
+          "cooldown": 2,
+          "intent": {
+            "type": "guard",
+            "dmg": 0,
+            "shield": 8,
+            "answer": "physical",
+            "label": "흙벽 쌓기 (보호막 +8)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B1F",
+      "baseId": "mirror_slime",
+      "id": "mirror_moth",
+      "name": "은박 거울나방",
+      "tier": "일반",
+      "maxHp": 64,
+      "def": 6,
+      "gold": 28,
+      "shards": 12,
+      "exp": 22,
+      "relicDropChance": 0.45,
+      "tactic": "반사 비늘을 칼날로 벗긴다. 칼끝을 쫓아 낮게 날아오면 결계를 편다.",
+      "pattern": [
+        {
+          "type": "reflect_stance",
+          "dmg": 8,
+          "shield": 10,
+          "reflect": true,
+          "answer": "physical",
+          "label": "은가루 날개 펴기 (8 · 보호막 +10 · 마법 반사)"
+        },
+        {
+          "type": "attack",
+          "dmg": 17,
+          "answer": "defense",
+          "label": "날개 끝 베기 (17)"
+        },
+        {
+          "type": "attack",
+          "dmg": 11,
+          "poison": 1,
+          "answer": "magic",
+          "label": "독비늘 흩기 (11 · 독 +1)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "physical_last",
+          "cooldown": 2,
+          "intent": {
+            "type": "heavy",
+            "dmg": 19,
+            "answer": "defense",
+            "label": "등불을 향한 급강하 (19)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B1F",
+      "baseId": "rust_sentinel",
+      "id": "chain_winch",
+      "name": "사슬감개 철갑게",
+      "tier": "정예",
+      "maxHp": 176,
+      "def": 12,
+      "gold": 90,
+      "shards": 35,
+      "exp": 65,
+      "relicDropChance": 1.0,
+      "tactic": "집게를 교차하면 이음새를 마력탄으로 노린다. 방어 없이 압박하면 사슬을 감아 내리찍는다.",
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 0,
+          "shield": 20,
+          "answer": "magic",
+          "label": "집게 교차 (보호막 +20)"
+        },
+        {
+          "type": "attack",
+          "dmg": 18,
+          "answer": "physical",
+          "label": "사슬에 걸어 당기기 (18)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 39,
+          "answer": "defense",
+          "label": "닻 내리찍기 (39)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "unguarded",
+          "cooldown": 2,
+          "intent": {
+            "type": "heavy",
+            "dmg": 29,
+            "answer": "defense",
+            "label": "사슬 휘감기 (29)"
+          }
+        },
+        {
+          "when": "after_break",
+          "cooldown": 3,
+          "intent": {
+            "type": "guard",
+            "dmg": 9,
+            "shield": 9,
+            "answer": "physical",
+            "label": "부러진 집게 세우기 (9 · 보호막 +9)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B1F",
+      "baseId": "mirror_warden",
+      "id": "boss_mirror_glazier",
+      "name": "거울 세공사 라온",
+      "tier": "수문장",
+      "maxHp": 168,
+      "def": 10,
+      "gold": 130,
+      "shards": 55,
+      "exp": 90,
+      "relicDropChance": 1.0,
+      "tactic": "세공망치를 결계로 받아 내고 은막은 칼날로 가른다. 같은 공격을 되풀이하면 세공사가 둔한 망치로 자세를 고친다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 15,
+          "answer": "magic",
+          "label": "유리 실 뽑기 (15)"
+        },
+        {
+          "type": "reflect_stance",
+          "dmg": 10,
+          "shield": 16,
+          "reflect": true,
+          "answer": "physical",
+          "label": "은막 입히기 (10 · 보호막 +16 · 마법 반사)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 34,
+          "answer": "defense",
+          "label": "세공망치 내리치기 (34)"
+        },
+        {
+          "type": "attack",
+          "dmg": 16,
+          "answer": "magic",
+          "label": "빛줄기 엮기 (16)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 2,
+          "intent": {
+            "type": "attack",
+            "dmg": 17,
+            "answer": "defense",
+            "label": "금 간 망치 휘두르기 (17)"
+          }
+        },
+        {
+          "when": "turtling",
+          "cooldown": 2,
+          "intent": {
+            "type": "guard",
+            "dmg": 9,
+            "shield": 10,
+            "answer": "magic",
+            "label": "굳지 않은 유리 녹이기 (9 · 보호막 +10)"
+          }
+        },
+        {
+          "when": "low_hp",
+          "cooldown": 3,
+          "intent": {
+            "type": "attack",
+            "dmg": 20,
+            "answer": "physical",
+            "label": "균열 따라 쪼개기 (20)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B2F",
+      "baseId": "spore_vine",
+      "id": "rot_dandelion",
+      "name": "핏빛 솜털풀",
+      "tier": "일반",
+      "maxHp": 131,
+      "def": 8,
+      "gold": 36,
+      "shards": 15,
+      "exp": 32,
+      "passive": "spore_reflect_poison",
+      "relicDropChance": 0.35,
+      "passiveDesc": "피격 시 플레이어에게 독 1중첩 반사",
+      "tactic": "피격할 때마다 독을 뿌린다. 씨앗이 부풀 때 큰 한 방으로 타격 횟수를 줄인다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 16,
+          "poison": 1,
+          "answer": "defense",
+          "label": "독뿌리 내리기 (16 · 독 +1)"
+        },
+        {
+          "type": "guard",
+          "dmg": 0,
+          "shield": 16,
+          "answer": "burst",
+          "label": "씨앗 부풀리기 (보호막 +16)"
+        },
+        {
+          "type": "attack",
+          "dmg": 22,
+          "poison": 2,
+          "answer": "magic",
+          "label": "솜털 터뜨리기 (22 · 독 +2)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 2,
+          "intent": {
+            "type": "heavy",
+            "dmg": 28,
+            "poison": 2,
+            "answer": "defense",
+            "label": "상처에 파고드는 뿌리 (28 · 독 +2)"
+          }
+        },
+        {
+          "when": "poisoned",
+          "cooldown": 3,
+          "intent": {
+            "type": "guard",
+            "dmg": 14,
+            "shield": 8,
+            "answer": "physical",
+            "label": "홀씨 되감기 (14 · 보호막 +8)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B2F",
+      "baseId": "corroded_homunculus",
+      "id": "alembic_snail",
+      "name": "증류관 달팽이",
+      "tier": "일반",
+      "maxHp": 142,
+      "def": 10,
+      "gold": 44,
+      "shards": 18,
+      "exp": 38,
+      "passive": "poison_detonate",
+      "relicDropChance": 0.4,
+      "passiveDesc": "예고 기폭 시 플레이어 독 중첩당 추가 피해 +6",
+      "tactic": "증류관이 달아오르면 마력탄으로 식힌다. 독을 쌓아 둔 채로 연속 공격하면 곧바로 기폭한다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 19,
+          "poison": 2,
+          "answer": "defense",
+          "label": "산성 자국 남기기 (19 · 독 +2)"
+        },
+        {
+          "type": "charge",
+          "dmg": 0,
+          "shield": 10,
+          "answer": "magic",
+          "label": "증류관 가열 (보호막 +10)"
+        },
+        {
+          "type": "poison_detonate",
+          "dmg": 26,
+          "perPoisonDmg": 6,
+          "answer": "defense",
+          "label": "잔류 독 끓이기 (26 · 독 중첩당 +6)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 2,
+          "intent": {
+            "type": "poison_detonate",
+            "dmg": 24,
+            "perPoisonDmg": 6,
+            "answer": "defense",
+            "label": "비상 밸브 열기 (24 · 독 중첩당 +6)"
+          }
+        },
+        {
+          "when": "magic_last",
+          "cooldown": 3,
+          "intent": {
+            "type": "attack",
+            "dmg": 15,
+            "poison": 1,
+            "answer": "physical",
+            "label": "유리관 꼬기 (15 · 독 +1)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B2F",
+      "baseId": "vial_chimera",
+      "id": "graft_mantis",
+      "name": "접목 낫사마귀",
+      "tier": "정예",
+      "maxHp": 328,
+      "def": 15,
+      "gold": 125,
+      "shards": 48,
+      "exp": 95,
+      "passive": "chimera_berserk",
+      "relicDropChance": 1.0,
+      "passiveDesc": "HP 50% 이하 시 독을 흡수해 공격력 1.75배 폭주",
+      "tactic": "껍질이 벗겨지기 전에 결계를 준비한다. 폭주 중엔 마무리를 노릴 틈이 한 번뿐이다.",
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 0,
+          "shield": 24,
+          "answer": "magic",
+          "label": "잎사귀로 위장 (보호막 +24)"
+        },
+        {
+          "type": "attack",
+          "dmg": 22,
+          "poison": 1,
+          "answer": "physical",
+          "label": "낫날 부딪치기 (22 · 독 +1)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 44,
+          "answer": "defense",
+          "label": "뿌리째 베기 (44)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 2,
+          "intent": {
+            "type": "heavy",
+            "dmg": 36,
+            "poison": 1,
+            "answer": "defense",
+            "label": "엇갈리는 쌍낫 (36 · 독 +1)"
+          }
+        },
+        {
+          "when": "low_hp",
+          "cooldown": 4,
+          "intent": {
+            "type": "guard",
+            "dmg": 14,
+            "shield": 18,
+            "answer": "burst",
+            "label": "허물 벗기 (14 · 보호막 +18)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B2F",
+      "baseId": "boss_venoma",
+      "id": "boss_briar_queen",
+      "name": "가시온실의 종지기 로사",
+      "tier": "수문장",
+      "maxHp": 512,
+      "def": 15,
+      "gold": 210,
+      "shards": 85,
+      "exp": 140,
+      "passive": "venoma_mist",
+      "relicDropChance": 1.0,
+      "passiveDesc": "독안개 농도가 턴마다 1 오른다. 농도 3에서 독종 피해가 커지며 보호막을 깨면 환기된다.",
+      "tactic": "칼날로 유리 꽃받침을 깨서 안개를 빼낸다. 독종이 울릴 때는 결계를 쓰고, 연속 공격에 반응하는 가시 비를 경계한다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 22,
+          "poison": 2,
+          "answer": "magic",
+          "label": "덩굴손 뻗기 (22 · 독 +2)"
+        },
+        {
+          "type": "reflect_stance",
+          "dmg": 14,
+          "shield": 32,
+          "reflect": true,
+          "answer": "physical",
+          "label": "유리 꽃받침 접기 (14 · 보호막 +32 · 마법 반사)"
+        },
+        {
+          "type": "venoma_bloom",
+          "dmg": 32,
+          "bloomDmg": 78,
+          "answer": "defense",
+          "label": "독종 울리기 (32 · 농도 3에서 78)"
+        },
+        {
+          "type": "guard",
+          "dmg": 18,
+          "shield": 20,
+          "answer": "physical",
+          "label": "온실 천창 열기 (18 · 보호막 +20)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "heavy",
+            "dmg": 43,
+            "poison": 3,
+            "answer": "defense",
+            "label": "발밑에서 솟는 가시 비 (43 · 독 +3)"
+          }
+        },
+        {
+          "when": "unguarded",
+          "cooldown": 3,
+          "intent": {
+            "type": "poison_detonate",
+            "dmg": 34,
+            "perPoisonDmg": 4,
+            "answer": "defense",
+            "label": "꽃가루 농축 (34 · 독 중첩당 +4)"
+          }
+        },
+        {
+          "when": "turtling",
+          "cooldown": 3,
+          "intent": {
+            "type": "guard",
+            "dmg": 17,
+            "shield": 26,
+            "answer": "magic",
+            "label": "닫히는 환기구 (17 · 보호막 +26)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B3F",
+      "baseId": "mana_leech",
+      "id": "coil_lamprey",
+      "name": "코일 칠성장어",
+      "tier": "일반",
+      "maxHp": 225,
+      "def": 12,
+      "gold": 52,
+      "shards": 22,
+      "exp": 46,
+      "passive": "mana_steal_on_hit",
+      "relicDropChance": 0.4,
+      "passiveDesc": "명중 시 플레이어 MP 10 강탈 + 자기 보호막 +14",
+      "tactic": "흡입구를 결계로 막으면 마력과 보호막을 함께 내주지 않는다. 마력이 바닥나면 지느러미로 압박한다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 20,
+          "mpDrain": 10,
+          "selfShield": 14,
+          "answer": "defense",
+          "label": "자기장 흡입 (20 · MP -10 · 흡수 시 보호막 +14)"
+        },
+        {
+          "type": "guard",
+          "dmg": 18,
+          "shield": 10,
+          "answer": "physical",
+          "label": "꼬리 코일 펴기 (18 · 보호막 +10)"
+        },
+        {
+          "type": "attack",
+          "dmg": 24,
+          "answer": "magic",
+          "label": "푸른 방전 (24)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 2,
+          "intent": {
+            "type": "attack",
+            "dmg": 29,
+            "mpDrain": 10,
+            "selfShield": 14,
+            "answer": "defense",
+            "label": "역전류 흡혈 (29 · MP -10 · 흡수 시 보호막 +14)"
+          }
+        },
+        {
+          "when": "low_mp",
+          "cooldown": 2,
+          "intent": {
+            "type": "attack",
+            "dmg": 24,
+            "answer": "physical",
+            "label": "지느러미 쓸기 (24)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B3F",
+      "baseId": "overvolt_drone",
+      "id": "fuse_lantern",
+      "name": "도화선 초롱귀",
+      "tier": "일반",
+      "maxHp": 199,
+      "def": 10,
+      "gold": 56,
+      "shards": 24,
+      "exp": 48,
+      "passive": "countdown_self_destruct",
+      "relicDropChance": 0.4,
+      "passiveDesc": "세 번째 기본 행동에 자폭한다. 반복 공격에 반응해 조기 폭발할 수 있다.",
+      "tactic": "충전 중인 불씨에 마력을 집중한다. 같은 기술을 연달아 쓰면 도화선이 빨리 탄다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 17,
+          "answer": "physical",
+          "label": "심지 물기 (17)"
+        },
+        {
+          "type": "charge",
+          "dmg": 0,
+          "shield": 15,
+          "answer": "burst",
+          "label": "등잔 속 불씨 모으기 (보호막 +15)"
+        },
+        {
+          "type": "self_destruct",
+          "dmg": 54,
+          "answer": "defense",
+          "label": "등잔 터지기 (54 · 자폭)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 3,
+          "intent": {
+            "type": "self_destruct",
+            "dmg": 58,
+            "answer": "defense",
+            "label": "짧아진 도화선 폭발 (58 · 자폭)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B3F",
+      "baseId": "reactor_overseer",
+      "id": "relay_heron",
+      "name": "계전기 왜가리",
+      "tier": "정예",
+      "maxHp": 499,
+      "def": 18,
+      "gold": 145,
+      "shards": 58,
+      "exp": 115,
+      "passive": "overseer_surge",
+      "relicDropChance": 1.0,
+      "passiveDesc": "보호막 보유 중 공격력 +30%",
+      "tactic": "긴 다리 사이의 전류를 칼날로 끊는다. 날개를 계속 두드리면 다시 전기를 모은다.",
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 11,
+          "shield": 32,
+          "answer": "physical",
+          "label": "날개 축전 (11 · 보호막 +32)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 43,
+          "answer": "defense",
+          "label": "벼락 쪼기 (43)"
+        },
+        {
+          "type": "attack",
+          "dmg": 23,
+          "mpDrain": 7,
+          "answer": "magic",
+          "label": "접지 전류 (23 · MP -7)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "guard",
+            "dmg": 35,
+            "shield": 24,
+            "answer": "defense",
+            "label": "깃털 번개 (35 · 보호막 +24)"
+          }
+        },
+        {
+          "when": "high_calc",
+          "cooldown": 3,
+          "intent": {
+            "type": "attack",
+            "dmg": 28,
+            "mpDrain": 6,
+            "answer": "physical",
+            "label": "부리 끝 합선 (28 · MP -6)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B3F",
+      "baseId": "boss_proto03",
+      "id": "boss_dynamo",
+      "name": "맥동기관 볼타",
+      "tier": "수문장",
+      "maxHp": 864,
+      "def": 18,
+      "gold": 260,
+      "shards": 105,
+      "exp": 175,
+      "passive": "boss_overclock_mirror",
+      "relicDropChance": 1.0,
+      "passiveDesc": "적 연산 100에서 광선의 위력이 68로 오른다. 치명타나 보호막 파쇄로 적 연산을 30 깎을 수 있다.",
+      "tactic": "회전축에 생기는 막을 깨 적 연산을 떨어뜨린다. 마력탄으로 방열핀을 식히고 광선은 결계로 막는다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 21,
+          "bossCalcGain": 35,
+          "answer": "physical",
+          "label": "회전축 점화 (21 · 적 연산 +35)"
+        },
+        {
+          "type": "guard",
+          "dmg": 17,
+          "shield": 32,
+          "bossCalcGain": 35,
+          "answer": "magic",
+          "label": "방열핀 열기 (17 · 보호막 +32 · 적 연산 +35)"
+        },
+        {
+          "type": "proto_beam",
+          "dmg": 31,
+          "overclockDmg": 68,
+          "bossCalcGain": 35,
+          "answer": "defense",
+          "label": "회전자 광선 (31 · 적 연산 100에서 68 · 적 연산 +35)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "proto_beam",
+            "dmg": 39,
+            "overclockDmg": 68,
+            "bossCalcGain": 45,
+            "answer": "defense",
+            "label": "비상 회로 직결 (39 · 적 연산 100에서 68 · 적 연산 +45)"
+          }
+        },
+        {
+          "when": "high_calc",
+          "cooldown": 2,
+          "intent": {
+            "type": "guard",
+            "dmg": 25,
+            "shield": 24,
+            "bossCalcGain": 40,
+            "answer": "physical",
+            "label": "두 연산의 동기화 (25 · 보호막 +24 · 적 연산 +40)"
+          }
+        },
+        {
+          "when": "turtling",
+          "cooldown": 2,
+          "intent": {
+            "type": "attack",
+            "dmg": 24,
+            "mpDrain": 6,
+            "bossCalcGain": 25,
+            "answer": "magic",
+            "label": "유도 전류 (24 · MP -6 · 적 연산 +25)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B4F",
+      "baseId": "frost_skeleton",
+      "id": "rime_owl",
+      "name": "성에눈 올빼미",
+      "tier": "일반",
+      "maxHp": 255,
+      "def": 14,
+      "gold": 62,
+      "shards": 26,
+      "exp": 56,
+      "passive": "frost_gaze_interrupt",
+      "relicDropChance": 0.45,
+      "passiveDesc": "예고 중인 [동결의 시선]은 치명타나 보호막 파쇄로 차단 가능!",
+      "tactic": "동결의 시선을 예고할 때 앞서 세운 얼음 창을 부수거나 치명타를 노린다.",
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 17,
+          "shield": 24,
+          "answer": "magic",
+          "label": "얼음 창에 앉기 (17 · 보호막 +24)"
+        },
+        {
+          "type": "frost_gaze",
+          "dmg": 18,
+          "apPenaltyNextTurn": 1,
+          "answer": "physical",
+          "label": "동결의 시선 (18 · 다음 턴 AP -1)"
+        },
+        {
+          "type": "attack",
+          "dmg": 23,
+          "chill": 1,
+          "answer": "defense",
+          "label": "눈가루 날리기 (23 · 냉기 +1)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 2,
+          "intent": {
+            "type": "frost_gaze",
+            "dmg": 25,
+            "apPenaltyNextTurn": 1,
+            "answer": "physical",
+            "label": "동결의 시선 되비추기 (25 · 다음 턴 AP -1)"
+          }
+        },
+        {
+          "when": "turtling",
+          "cooldown": 3,
+          "intent": {
+            "type": "attack",
+            "dmg": 23,
+            "chill": 1,
+            "answer": "magic",
+            "label": "서릿발 내려찍기 (23 · 냉기 +1)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B4F",
+      "baseId": "ice_golem",
+      "id": "icebound_beetle",
+      "name": "빙벽 뿔풍뎅이",
+      "tier": "정예",
+      "maxHp": 640,
+      "def": 20,
+      "gold": 165,
+      "shards": 66,
+      "exp": 130,
+      "passive": "ice_shell_3hits",
+      "shellHits": 2,
+      "relicDropChance": 1.0,
+      "passiveDesc": "첫 2타 직접 피해 1 고정 [빙결 갑각]! 기본 AP 2 또는 다단 타격으로 빠르게 파쇄!",
+      "tactic": "서로 다른 기술 두 번으로 껍질에 금을 낸다. 뿔이 떨릴 때 결계를 세운다.",
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 0,
+          "shield": 26,
+          "answer": "physical",
+          "label": "등껍질 말기 (보호막 +26)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 45,
+          "chill": 1,
+          "answer": "defense",
+          "label": "뿔로 들이받기 (45 · 냉기 +1)"
+        },
+        {
+          "type": "attack",
+          "dmg": 25,
+          "chill": 1,
+          "answer": "magic",
+          "label": "빙벽 부스러기 날리기 (25 · 냉기 +1)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 2,
+          "intent": {
+            "type": "guard",
+            "dmg": 27,
+            "shield": 28,
+            "answer": "magic",
+            "label": "겹겹이 얼어붙기 (27 · 보호막 +28)"
+          }
+        },
+        {
+          "when": "after_break",
+          "cooldown": 3,
+          "intent": {
+            "type": "heavy",
+            "dmg": 39,
+            "answer": "defense",
+            "label": "깨진 껍질 내던지기 (39)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B4F",
+      "baseId": "boss_glacia",
+      "id": "boss_snowbinder",
+      "name": "빙하의 제본사 설하",
+      "tier": "수문장",
+      "maxHp": 1080,
+      "def": 20,
+      "gold": 320,
+      "shards": 130,
+      "exp": 210,
+      "passive": "glacia_slot_freeze",
+      "relicDropChance": 1.0,
+      "passiveDesc": "책등 얼리기와 눈송이 책갈피는 다음 턴의 스킬 하나를 무작위 봉인한다.",
+      "tactic": "제본용 실을 칼날로 끊고 봉인된 스킬을 확인한다. 작두가 올라가면 결계를 준비한다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 25,
+          "chill": 1,
+          "answer": "physical",
+          "label": "빙정 실 꿰기 (25 · 냉기 +1)"
+        },
+        {
+          "type": "freeze_slot",
+          "dmg": 21,
+          "shield": 32,
+          "freezeSlot": true,
+          "answer": "magic",
+          "label": "책등 얼리기 (21 · 보호막 +32 · 슬롯 하나 동결)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 50,
+          "chill": 2,
+          "answer": "defense",
+          "label": "서리 작두 내리기 (50 · 냉기 +2)"
+        },
+        {
+          "type": "freeze_slot",
+          "dmg": 22,
+          "freezeSlot": true,
+          "answer": "physical",
+          "label": "눈송이 책갈피 (22 · 슬롯 하나 동결)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 2,
+          "intent": {
+            "type": "freeze_slot",
+            "dmg": 38,
+            "freezeSlot": true,
+            "chill": 1,
+            "answer": "defense",
+            "label": "실매듭 옥죄기 (38 · 슬롯 하나 동결 · 냉기 +1)"
+          }
+        },
+        {
+          "when": "turtling",
+          "cooldown": 3,
+          "intent": {
+            "type": "guard",
+            "dmg": 22,
+            "shield": 24,
+            "answer": "magic",
+            "label": "무딘 바늘 달구기 (22 · 보호막 +24)"
+          }
+        },
+        {
+          "when": "low_hp",
+          "cooldown": 3,
+          "intent": {
+            "type": "attack",
+            "dmg": 31,
+            "chill": 1,
+            "answer": "physical",
+            "label": "마지막 장 넘기기 (31 · 냉기 +1)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B5F",
+      "baseId": "gravity_eye",
+      "id": "orbit_urchin",
+      "name": "궤도 가시성게",
+      "tier": "일반",
+      "maxHp": 315,
+      "def": 15,
+      "gold": 78,
+      "shards": 32,
+      "exp": 72,
+      "passive": "shield_pierce_beam",
+      "relicDropChance": 0.45,
+      "passiveDesc": "직선 가시와 궤도를 이탈한 가시는 보호막을 무시한다.",
+      "tactic": "중심부가 열릴 때 버스트를 쏜다. 날아오는 가시는 결계를 뚫으므로 궤도를 끊는다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 26,
+          "answer": "physical",
+          "label": "궤도 가시 뿌리기 (26)"
+        },
+        {
+          "type": "charge",
+          "dmg": 0,
+          "shield": 17,
+          "answer": "burst",
+          "label": "중심부 열기 (보호막 +17)"
+        },
+        {
+          "type": "pierce_beam",
+          "dmg": 40,
+          "pierceShield": true,
+          "answer": "magic",
+          "label": "직선 가시 발사 (40 · 보호막 관통)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "pierce_beam",
+            "dmg": 35,
+            "pierceShield": true,
+            "answer": "physical",
+            "label": "궤도 이탈 사격 (35 · 보호막 관통)"
+          }
+        },
+        {
+          "when": "turtling",
+          "cooldown": 2,
+          "intent": {
+            "type": "pierce_beam",
+            "dmg": 32,
+            "pierceShield": true,
+            "answer": "magic",
+            "label": "방패 틈새 겨누기 (32 · 보호막 관통)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B5F",
+      "baseId": "rift_hound",
+      "id": "rift_lynx",
+      "name": "틈새 스라소니",
+      "tier": "일반",
+      "maxHp": 285,
+      "def": 14,
+      "gold": 82,
+      "shards": 34,
+      "exp": 76,
+      "passive": "even_turn_evasion",
+      "relicDropChance": 0.45,
+      "passiveDesc": "짝수 턴 적 회피율 +60%! 홀수 턴에 폭딜을 꽂거나 확정 치명·도트로 공략!",
+      "tactic": "짝수 턴엔 공격을 피하는 사냥꾼이다. 발톱을 막고 홀수 턴에 큰 마법을 집중한다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 25,
+          "answer": "burst",
+          "label": "공간에 발톱 걸기 (25)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 46,
+          "answer": "defense",
+          "label": "사각에서 덮치기 (46)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 2,
+          "intent": {
+            "type": "heavy",
+            "dmg": 39,
+            "answer": "defense",
+            "label": "되돌아온 발톱 (39)"
+          }
+        },
+        {
+          "when": "magic_last",
+          "cooldown": 2,
+          "intent": {
+            "type": "guard",
+            "dmg": 26,
+            "shield": 19,
+            "answer": "defense",
+            "label": "그림자 벗기 (26 · 보호막 +19)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B5F",
+      "baseId": "gravity_eye",
+      "id": "tide_pendulum",
+      "name": "조석 시계추",
+      "tier": "일반",
+      "maxHp": 336,
+      "def": 17,
+      "gold": 78,
+      "shards": 32,
+      "exp": 72,
+      "passive": "shield_pierce_beam",
+      "relicDropChance": 0.45,
+      "passiveDesc": "회전할 때 지면 아래로 시계추가 파고들어 보호막을 무시한다.",
+      "tactic": "낙차가 커지기 전에 도르래를 잘라 낸다. 결계로 버티면 쇳덩이가 바로 발밑으로 파고든다.",
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 16,
+          "shield": 33,
+          "answer": "physical",
+          "label": "도르래 당기기 (16 · 보호막 +33)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 41,
+          "answer": "defense",
+          "label": "만조의 낙하 (41)"
+        },
+        {
+          "type": "gravity_strike",
+          "dmg": 28,
+          "answer": "magic",
+          "label": "썰물의 반동 (28 · 홀수 턴 관통, 짝수 턴 필중)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 2,
+          "intent": {
+            "type": "heavy",
+            "dmg": 39,
+            "answer": "defense",
+            "label": "뒷축 내려찍기 (39)"
+          }
+        },
+        {
+          "when": "turtling",
+          "cooldown": 2,
+          "intent": {
+            "type": "pierce_beam",
+            "dmg": 36,
+            "pierceShield": true,
+            "answer": "physical",
+            "label": "지면 아래로 회전 (36 · 보호막 관통)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B5F",
+      "baseId": "boss_gravion",
+      "id": "boss_eclipse",
+      "name": "식월의 곡예사 노아",
+      "tier": "수문장",
+      "maxHp": 1296,
+      "def": 22,
+      "gold": 400,
+      "shards": 155,
+      "exp": 260,
+      "passive": "gravion_inversion",
+      "relicDropChance": 1.0,
+      "passiveDesc": "홀수 턴 보호막 무효(관통) ↔ 짝수 턴 회피 무효(필중) 스위칭 연타!",
+      "tactic": "홀수 턴의 관통은 칼날로 받아치고 짝수 턴의 필중은 결계로 막는다. 공중에서 멈추는 순간 마력탄을 노린다.",
+      "pattern": [
+        {
+          "type": "gravity_strike",
+          "dmg": 38,
+          "answer": "physical",
+          "label": "저무는 달 뒤집기 (38 · 홀수 턴 관통, 짝수 턴 필중)"
+        },
+        {
+          "type": "gravity_strike",
+          "dmg": 41,
+          "answer": "defense",
+          "label": "뜨는 달 뒤집기 (41 · 홀수 턴 관통, 짝수 턴 필중)"
+        },
+        {
+          "type": "guard",
+          "dmg": 19,
+          "shield": 46,
+          "answer": "magic",
+          "label": "공중 정지 (19 · 보호막 +46)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 55,
+          "answer": "defense",
+          "label": "그믐 낙하 (55)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "gravity_strike",
+            "dmg": 43,
+            "answer": "physical",
+            "label": "단검 궤도 비틀기 (43 · 홀수 턴 관통, 짝수 턴 필중)"
+          }
+        },
+        {
+          "when": "turtling",
+          "cooldown": 3,
+          "intent": {
+            "type": "pierce_beam",
+            "dmg": 34,
+            "pierceShield": true,
+            "answer": "magic",
+            "label": "보름달 조각 던지기 (34 · 보호막 관통)"
+          }
+        },
+        {
+          "when": "after_break",
+          "cooldown": 3,
+          "intent": {
+            "type": "guard",
+            "dmg": 29,
+            "shield": 27,
+            "answer": "physical",
+            "label": "낙법 후 굴러들기 (29 · 보호막 +27)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B6F",
+      "baseId": "curse_wraith",
+      "id": "abyss_piper",
+      "name": "수몰된 피리꾼",
+      "tier": "일반",
+      "maxHp": 352,
+      "def": 16,
+      "gold": 92,
+      "shards": 38,
+      "exp": 88,
+      "passive": "curse_scaling_atk",
+      "relicDropChance": 0.5,
+      "passiveDesc": "플레이어 활성 저주 1개당 공격력 +20% 증가!",
+      "tactic": "저주가 많을수록 위험하다. 들숨엔 마력탄, 깊은 날숨엔 결계로 대응한다.",
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 20,
+          "shield": 27,
+          "answer": "magic",
+          "label": "가라앉은 들숨 (20 · 보호막 +27)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 46,
+          "answer": "defense",
+          "label": "저주의 날숨 (46)"
+        },
+        {
+          "type": "attack",
+          "dmg": 28,
+          "answer": "physical",
+          "label": "피리 휘두르기 (28)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "heavy",
+            "dmg": 40,
+            "tempCurse": true,
+            "answer": "defense",
+            "label": "갈라지는 고음 (40 · 임시 저주)"
+          }
+        },
+        {
+          "when": "high_calc",
+          "cooldown": 3,
+          "intent": {
+            "type": "copy_counter",
+            "dmg": 25,
+            "answer": "physical",
+            "label": "연산음을 따라 불기 (25 · 마지막 스킬 AP×10 추가)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B6F",
+      "baseId": "mirror_wisp",
+      "id": "mirror_carp",
+      "name": "거울잉어",
+      "tier": "일반",
+      "maxHp": 330,
+      "def": 16,
+      "gold": 95,
+      "shards": 40,
+      "exp": 92,
+      "passive": "copy_last_skill",
+      "relicDropChance": 0.5,
+      "passiveDesc": "복사 반격은 마지막에 쓴 스킬의 기본 AP당 10만큼 강해진다.",
+      "tactic": "수면을 거울처럼 펼치면 칼날로 찌른다. 복사가 보이면 비용이 작은 스킬로 턴을 마친다.",
+      "pattern": [
+        {
+          "type": "reflect_stance",
+          "dmg": 18,
+          "shield": 29,
+          "reflect": true,
+          "answer": "physical",
+          "label": "물비늘 세우기 (18 · 보호막 +29 · 마법 반사)"
+        },
+        {
+          "type": "copy_counter",
+          "dmg": 22,
+          "answer": "defense",
+          "label": "물속의 흉내 (22 · 마지막 스킬 AP×10 추가)"
+        },
+        {
+          "type": "attack",
+          "dmg": 24,
+          "answer": "magic",
+          "label": "물결 뒤집기 (24)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 2,
+          "intent": {
+            "type": "copy_counter",
+            "dmg": 27,
+            "answer": "defense",
+            "label": "쌍둥이 물그림자 (27 · 마지막 스킬 AP×10 추가)"
+          }
+        },
+        {
+          "when": "physical_last",
+          "cooldown": 3,
+          "intent": {
+            "type": "guard",
+            "dmg": 21,
+            "shield": 20,
+            "answer": "physical",
+            "label": "갈라진 물살 (21 · 보호막 +20)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B6F",
+      "baseId": "boss_mirage",
+      "id": "boss_tideweaver",
+      "name": "망각의 직조공 류하",
+      "tier": "수문장",
+      "maxHp": 1456,
+      "def": 22,
+      "gold": 460,
+      "shards": 180,
+      "exp": 300,
+      "passive": "mirage_clones",
+      "relicDropChance": 1.0,
+      "passiveDesc": "HP 50% 이하 시 환영 분신 2체 소환(받는 피해 50% 감쇄)! 치명타 2회로 분신 간파·붕괴!",
+      "tactic": "묶인 기억은 마력탄으로 풀고 물레의 실은 칼날로 자른다. 분신이 나오면 치명타를 여러 번 노린다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 32,
+          "answer": "magic",
+          "label": "기억 한 타래 (32)"
+        },
+        {
+          "type": "guard",
+          "dmg": 22,
+          "shield": 46,
+          "answer": "physical",
+          "label": "물레 돌리기 (22 · 보호막 +46)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 59,
+          "answer": "defense",
+          "label": "쏟아지는 천 폭 (59)"
+        },
+        {
+          "type": "copy_counter",
+          "dmg": 21,
+          "answer": "physical",
+          "label": "비단에 비친 얼굴 (21 · 마지막 스킬 AP×10 추가)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 2,
+          "intent": {
+            "type": "copy_counter",
+            "dmg": 41,
+            "answer": "defense",
+            "label": "같은 무늬 되짜기 (41 · 마지막 스킬 AP×10 추가)"
+          }
+        },
+        {
+          "when": "after_break",
+          "cooldown": 3,
+          "intent": {
+            "type": "guard",
+            "dmg": 27,
+            "shield": 26,
+            "answer": "magic",
+            "label": "풀린 실 다시 감기 (27 · 보호막 +26)"
+          }
+        },
+        {
+          "when": "low_hp",
+          "cooldown": 2,
+          "intent": {
+            "type": "attack",
+            "dmg": 37,
+            "answer": "physical",
+            "label": "분신의 가위질 (37)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B7F",
+      "baseId": "ash_pyro",
+      "id": "cinder_leecher",
+      "name": "불씨 먹는 도롱뇽",
+      "tier": "일반",
+      "maxHp": 390,
+      "def": 18,
+      "gold": 108,
+      "shards": 44,
+      "exp": 105,
+      "passive": "burn_siphon_heal",
+      "relicDropChance": 0.5,
+      "passiveDesc": "화상 부여 + 턴 종료 시 플레이어 화상×8만큼 자가 회복!",
+      "tactic": "화상을 입으면 적이 회복한다. 검붉은 혀를 막고 잠시 식은 등을 터뜨린다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 32,
+          "burn": 2,
+          "answer": "defense",
+          "label": "불붙은 혀 (32 · 화상 +2)"
+        },
+        {
+          "type": "guard",
+          "dmg": 10,
+          "shield": 34,
+          "answer": "burst",
+          "label": "잿더미에 숨기 (10 · 보호막 +34)"
+        },
+        {
+          "type": "attack",
+          "dmg": 39,
+          "burn": 1,
+          "answer": "physical",
+          "label": "용암 꼬리치기 (39 · 화상 +1)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "attack",
+            "dmg": 42,
+            "burn": 2,
+            "answer": "defense",
+            "label": "혓바닥 휘감기 (42 · 화상 +2)"
+          }
+        },
+        {
+          "when": "turtling",
+          "cooldown": 2,
+          "intent": {
+            "type": "pierce_beam",
+            "dmg": 24,
+            "pierceShield": true,
+            "burn": 1,
+            "answer": "magic",
+            "label": "연기 새어 나오기 (24 · 보호막 관통 · 화상 +1)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B7F",
+      "baseId": "furnace_guard",
+      "id": "forge_armadillo",
+      "name": "대장간 아르마딜로",
+      "tier": "정예",
+      "maxHp": 819,
+      "def": 45,
+      "gold": 240,
+      "shards": 95,
+      "exp": 185,
+      "passive": "armor_shatter_on_crit",
+      "relicDropChance": 1.0,
+      "passiveDesc": "초고방어(DEF 45)! 치명타 피격 시 장갑 파괴 (2턴간 받는 피해 2배!)",
+      "tactic": "치명타로 달군 갑옷을 깨고 버스트를 꽂는다. 웅크린 등은 칼날로 두드린다.",
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 0,
+          "shield": 56,
+          "answer": "physical",
+          "label": "둥글게 몸 말기 (보호막 +56)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 55,
+          "burn": 2,
+          "answer": "defense",
+          "label": "달궈진 수레바퀴 (55 · 화상 +2)"
+        },
+        {
+          "type": "attack",
+          "dmg": 25,
+          "answer": "burst",
+          "label": "배 드러내기 (25)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "guard",
+            "dmg": 32,
+            "shield": 39,
+            "answer": "magic",
+            "label": "강철 비늘 벼리기 (32 · 보호막 +39)"
+          }
+        },
+        {
+          "when": "low_hp",
+          "cooldown": 3,
+          "intent": {
+            "type": "heavy",
+            "dmg": 56,
+            "answer": "defense",
+            "label": "최후의 몸통 박치기 (56)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B7F",
+      "baseId": "boss_inferno",
+      "id": "boss_foundry",
+      "name": "폐열의 심장 홍련",
+      "tier": "수문장",
+      "maxHp": 1720,
+      "def": 26,
+      "gold": 540,
+      "shards": 210,
+      "exp": 350,
+      "passive": "inferno_8turn_race",
+      "relicDropChance": 1.0,
+      "passiveDesc": "11턴 타임어택! 2턴마다 적 DEF -6 & 공격력 +15%(최대 4중첩)! 11턴 도달 시 소각 과열 120 폭격!",
+      "tactic": "장갑이 녹을수록 화력이 커진다. 부푼 연료통을 터뜨리고 열한 번째 턴이 오기 전에 끝낸다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 32,
+          "burn": 1,
+          "answer": "physical",
+          "label": "급탄구 긁기 (32 · 화상 +1)"
+        },
+        {
+          "type": "inferno_overheat",
+          "dmg": 42,
+          "burn": 2,
+          "answer": "magic",
+          "label": "압력솥 끓이기 (42 · 화상 +2)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 59,
+          "burn": 2,
+          "answer": "defense",
+          "label": "녹은 쇠 퍼붓기 (59 · 화상 +2)"
+        },
+        {
+          "type": "attack",
+          "dmg": 29,
+          "burn": 1,
+          "answer": "burst",
+          "label": "연료통 팽창 (29 · 화상 +1)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "inferno_overheat",
+            "dmg": 53,
+            "burn": 2,
+            "answer": "defense",
+            "label": "배기구 역화 (53 · 화상 +2)"
+          }
+        },
+        {
+          "when": "turtling",
+          "cooldown": 2,
+          "intent": {
+            "type": "guard",
+            "dmg": 32,
+            "shield": 38,
+            "answer": "physical",
+            "label": "용광로 문 잠그기 (32 · 보호막 +38)"
+          }
+        },
+        {
+          "when": "low_hp",
+          "cooldown": 3,
+          "intent": {
+            "type": "heavy",
+            "dmg": 56,
+            "burn": 1,
+            "answer": "defense",
+            "label": "밸브 균열 (56 · 화상 +1)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B8F",
+      "baseId": "bell_silencer",
+      "id": "mute_cricket",
+      "name": "벙어리 귀뚜라미",
+      "tier": "일반",
+      "maxHp": 435,
+      "def": 20,
+      "gold": 124,
+      "shards": 50,
+      "exp": 120,
+      "passive": "silence_bell_pulse",
+      "relicDropChance": 0.55,
+      "passiveDesc": "앞날개가 울릴 때 다음 턴의 순수 마법을 봉인한다.",
+      "tactic": "소리를 지우는 앞날개를 먼저 자른다. 침묵 중에는 결계로 다리 공격을 막는다.",
+      "pattern": [
+        {
+          "type": "silence_cast",
+          "dmg": 25,
+          "silencePlayer": true,
+          "answer": "physical",
+          "label": "앞날개 마찰 (25 · 침묵)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 42,
+          "answer": "defense",
+          "label": "강철 뒷다리 (42)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "silence_cast",
+            "dmg": 35,
+            "silencePlayer": true,
+            "answer": "physical",
+            "label": "발소리까지 지우기 (35 · 침묵)"
+          }
+        },
+        {
+          "when": "physical_last",
+          "cooldown": 3,
+          "intent": {
+            "type": "guard",
+            "dmg": 31,
+            "shield": 22,
+            "answer": "defense",
+            "label": "끊어진 더듬이 (31 · 보호막 +22)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B8F",
+      "baseId": "formula_cutter",
+      "id": "thread_shear",
+      "name": "단절의 재단사",
+      "tier": "일반",
+      "maxHp": 420,
+      "def": 20,
+      "gold": 128,
+      "shards": 52,
+      "exp": 125,
+      "passive": "calc_gauge_sever",
+      "relicDropChance": 0.55,
+      "passiveDesc": "절단 시 연산이 50 이상이면 연산의 절반을 피해에 더한 뒤 연산을 0으로 만든다.",
+      "tactic": "연산이 절반을 넘을 때 절단을 조심한다. 큰 마법을 쓸 수 있을 때 바늘을 부순다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 28,
+          "answer": "magic",
+          "label": "장력 재기 (28)"
+        },
+        {
+          "type": "sever_calc",
+          "dmg": 27,
+          "answer": "physical",
+          "label": "실끊기 (27 · 연산 50 이상이면 절반만큼 추가 후 초기화)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 46,
+          "answer": "defense",
+          "label": "바늘 내리찍기 (46)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 2,
+          "intent": {
+            "type": "sever_calc",
+            "dmg": 36,
+            "answer": "physical",
+            "label": "겹쳐 자르기 (36 · 연산 50 이상이면 절반만큼 추가 후 초기화)"
+          }
+        },
+        {
+          "when": "high_calc",
+          "cooldown": 2,
+          "intent": {
+            "type": "guard",
+            "dmg": 29,
+            "shield": 32,
+            "answer": "burst",
+            "label": "금바늘 꿰기 (29 · 보호막 +32)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B8F",
+      "baseId": "bell_silencer",
+      "id": "quiet_bat",
+      "name": "무향동굴 흰박쥐",
+      "tier": "일반",
+      "maxHp": 455,
+      "def": 18,
+      "gold": 124,
+      "shards": 50,
+      "exp": 120,
+      "passive": "silence_bell_pulse",
+      "relicDropChance": 0.55,
+      "passiveDesc": "메아리 삼키기와 역위상 비명은 다음 턴의 순수 마법을 봉인한다.",
+      "tactic": "음파를 모을 때 마력탄을 던진다. 잠잠해지면 발톱이 파고들기 전에 칼날을 휘두른다.",
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 14,
+          "shield": 38,
+          "answer": "magic",
+          "label": "초음파 모으기 (14 · 보호막 +38)"
+        },
+        {
+          "type": "silence_cast",
+          "dmg": 31,
+          "silencePlayer": true,
+          "answer": "defense",
+          "label": "메아리 삼키기 (31 · 침묵)"
+        },
+        {
+          "type": "attack",
+          "dmg": 38,
+          "answer": "physical",
+          "label": "소리 없는 급강하 (38)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 44,
+          "answer": "defense",
+          "label": "박쥐 떼 돌풍 (44)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "copy_counter",
+            "dmg": 37,
+            "answer": "defense",
+            "label": "주파수 가로채기 (37 · 마지막 스킬 AP×10 추가)"
+          }
+        },
+        {
+          "when": "magic_last",
+          "cooldown": 3,
+          "intent": {
+            "type": "silence_cast",
+            "dmg": 32,
+            "silencePlayer": true,
+            "answer": "physical",
+            "label": "역위상 비명 (32 · 침묵)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B8F",
+      "baseId": "boss_inquisitor",
+      "id": "boss_conductor",
+      "name": "무음악단의 지휘자 루체",
+      "tier": "수문장",
+      "maxHp": 1880,
+      "def": 24,
+      "gold": 650,
+      "shards": 250,
+      "exp": 420,
+      "passive": "inquisitor_anti_magic",
+      "relicDropChance": 1.0,
+      "passiveDesc": "순수 마법 피해 상시 -40% 감쇄 + 한 턴 마법 2연속 시전 시 즉시 침묵 반격(30)!",
+      "tactic": "지휘봉을 칼날로 튕기고 내리치는 박자는 결계로 받는다. 마법은 한 턴에 한 번만 쓴다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 39,
+          "answer": "physical",
+          "label": "지휘봉 튕기기 (39)"
+        },
+        {
+          "type": "guard",
+          "dmg": 27,
+          "shield": 60,
+          "silencePlayer": true,
+          "answer": "physical",
+          "label": "쉼표 그리기 (27 · 보호막 +60 · 침묵)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 65,
+          "answer": "defense",
+          "label": "총주 내리치기 (65)"
+        },
+        {
+          "type": "attack",
+          "dmg": 35,
+          "answer": "physical",
+          "label": "끊어진 활시위 (35)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "silence_cast",
+            "dmg": 54,
+            "silencePlayer": true,
+            "answer": "defense",
+            "label": "도돌이표의 벌 (54 · 침묵)"
+          }
+        },
+        {
+          "when": "turtling",
+          "cooldown": 3,
+          "intent": {
+            "type": "pierce_beam",
+            "dmg": 38,
+            "pierceShield": true,
+            "answer": "physical",
+            "label": "반 박자 당겨치기 (38 · 보호막 관통)"
+          }
+        },
+        {
+          "when": "high_calc",
+          "cooldown": 3,
+          "intent": {
+            "type": "sever_calc",
+            "dmg": 29,
+            "answer": "physical",
+            "label": "음계 뒤집기 (29 · 연산 50 이상이면 절반만큼 추가 후 초기화)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B9F",
+      "baseId": "scale_knight",
+      "id": "gilt_auditor",
+      "name": "금고지기 감찰관",
+      "tier": "일반",
+      "maxHp": 510,
+      "def": 24,
+      "gold": 148,
+      "shards": 60,
+      "exp": 145,
+      "passive": "ap_exhaust_counter",
+      "relicDropChance": 0.65,
+      "passiveDesc": "플레이어가 연속 2턴 AP 0으로 종료하면 즉시 천칭 반격(16)!",
+      "tactic": "행동력을 다 쓰는 턴이 이어지면 반격이 온다. 금화가 빗발칠 때 결계를 쓰고 여력을 남긴다.",
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 25,
+          "shield": 51,
+          "answer": "physical",
+          "label": "장부 덮기 (25 · 보호막 +51)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 57,
+          "answer": "defense",
+          "label": "금화 쏟아붓기 (57)"
+        },
+        {
+          "type": "attack",
+          "dmg": 40,
+          "answer": "magic",
+          "label": "붉은 인장 찍기 (40)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "copy_counter",
+            "dmg": 48,
+            "answer": "defense",
+            "label": "중복 청구 (48 · 마지막 스킬 AP×10 추가)"
+          }
+        },
+        {
+          "when": "unguarded",
+          "cooldown": 3,
+          "intent": {
+            "type": "attack",
+            "dmg": 40,
+            "mpDrain": 8,
+            "answer": "physical",
+            "label": "이자 회수 (40 · MP -8)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B9F",
+      "baseId": "gold_automaton",
+      "id": "bimetal_judge",
+      "name": "금은쌍면상",
+      "tier": "정예",
+      "maxHp": 1443,
+      "def": 28,
+      "gold": 310,
+      "shards": 125,
+      "exp": 240,
+      "passive": "immunity_switch",
+      "relicDropChance": 1.0,
+      "passiveDesc": "홀수 턴 순수 마법 피해 -85% ↔ 짝수 턴 물리 피해 -85% 스위칭! 속성 맞춰 공략!",
+      "tactic": "홀수 턴은 금빛을 칼날로 가르고 짝수 턴은 은빛에 마법을 쏜다. 같은 공격을 반복하면 강타를 예고한다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 39,
+          "answer": "physical",
+          "label": "황금 눈뜨기 (39)"
+        },
+        {
+          "type": "guard",
+          "dmg": 24,
+          "shield": 57,
+          "answer": "magic",
+          "label": "백은 눈감기 (24 · 보호막 +57)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 66,
+          "answer": "defense",
+          "label": "두 얼굴의 철퇴 (66)"
+        },
+        {
+          "type": "attack",
+          "dmg": 32,
+          "answer": "burst",
+          "label": "은박 벗기기 (32)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "heavy",
+            "dmg": 59,
+            "answer": "defense",
+            "label": "양면 인장 내리찍기 (59)"
+          }
+        },
+        {
+          "when": "turtling",
+          "cooldown": 3,
+          "intent": {
+            "type": "guard",
+            "dmg": 48,
+            "shield": 35,
+            "answer": "defense",
+            "label": "전면 봉쇄 (48 · 보호막 +35)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B9F",
+      "baseId": "boss_axiom",
+      "id": "boss_cartographer",
+      "name": "황금률의 측량사 아르카",
+      "tier": "수문장",
+      "maxHp": 3280,
+      "def": 30,
+      "gold": 780,
+      "shards": 300,
+      "exp": 500,
+      "passive": "axiom_decrees",
+      "relicDropChance": 1.0,
+      "passiveDesc": "HP 구간마다 공리 선포! (1P: 3행동째 반격 18 (턴당 1회) / 2P: 보호막 관통 강습 / 3P: 비치명타 -50% · 치명타 +40%)",
+      "tactic": "황금선은 칼날로 지우고 원을 그릴 때는 결계를 펼친다. 두 번째 단계의 측량침은 결계를 관통한다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 42,
+          "answer": "physical",
+          "label": "황금선 긋기 (42)"
+        },
+        {
+          "type": "axiom_judgment",
+          "dmg": 50,
+          "shield": 57,
+          "answer": "magic",
+          "label": "측량침 꽂기 (50 · 2단계 관통 · 보호막 +57)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 72,
+          "answer": "defense",
+          "label": "원을 그리는 대낫 (72)"
+        },
+        {
+          "type": "attack",
+          "dmg": 34,
+          "answer": "burst",
+          "label": "빈 원점 노출 (34)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "heavy",
+            "dmg": 62,
+            "answer": "defense",
+            "label": "겹쳐진 도형 압착 (62)"
+          }
+        },
+        {
+          "when": "turtling",
+          "cooldown": 3,
+          "intent": {
+            "type": "axiom_judgment",
+            "dmg": 49,
+            "shield": 32,
+            "answer": "physical",
+            "label": "직선 거리 재기 (49 · 2단계 관통 · 보호막 +32)"
+          }
+        },
+        {
+          "when": "low_hp",
+          "cooldown": 3,
+          "intent": {
+            "type": "guard",
+            "dmg": 42,
+            "shield": 46,
+            "answer": "magic",
+            "label": "마지막 작도 (42 · 보호막 +46)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B10F",
+      "baseId": "bug_apostle",
+      "id": "orphan_process",
+      "name": "고아 연산체",
+      "tier": "일반",
+      "maxHp": 570,
+      "def": 25,
+      "gold": 175,
+      "shards": 72,
+      "exp": 170,
+      "passive": "temp_bug_curse",
+      "relicDropChance": 0.72,
+      "passiveDesc": "임시 결함 저주가 붙으면 한 턴 동안 받는 외부 피해가 20% 증가한다.",
+      "tactic": "잘못된 명령을 칼날로 끊는다. 임시 저주가 붙으면 과열된 회로의 돌진을 결계로 버틴다.",
+      "pattern": [
+        {
+          "type": "attack",
+          "dmg": 42,
+          "tempCurse": true,
+          "answer": "physical",
+          "label": "끊긴 명령 주입 (42 · 임시 저주)"
+        },
+        {
+          "type": "heavy",
+          "dmg": 62,
+          "burn": 2,
+          "answer": "defense",
+          "label": "회로 과열 돌진 (62 · 화상 +2)"
+        },
+        {
+          "type": "attack",
+          "dmg": 39,
+          "answer": "physical",
+          "label": "메모리 조각 흩기 (39)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 2,
+          "intent": {
+            "type": "copy_counter",
+            "dmg": 48,
+            "tempCurse": true,
+            "answer": "defense",
+            "label": "명령 중복 실행 (48 · 마지막 스킬 AP×10 추가 · 임시 저주)"
+          }
+        },
+        {
+          "when": "magic_last",
+          "cooldown": 3,
+          "intent": {
+            "type": "attack",
+            "dmg": 38,
+            "mpDrain": 9,
+            "answer": "physical",
+            "label": "메모리 회수 (38 · MP -9)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B10F",
+      "baseId": "bug_apostle",
+      "id": "bit_weevil",
+      "name": "오류 갉는 바구미",
+      "tier": "일반",
+      "maxHp": 620,
+      "def": 23,
+      "gold": 175,
+      "shards": 72,
+      "exp": 170,
+      "passive": "temp_bug_curse",
+      "relicDropChance": 0.72,
+      "passiveDesc": "임시 결함 저주가 붙으면 한 턴 동안 받는 외부 피해가 20% 증가한다.",
+      "tactic": "연산이 높아지면 더듬이가 게이지를 자른다. 단단한 껍질이 닫히기 전에 마력탄을 쏜다.",
+      "pattern": [
+        {
+          "type": "guard",
+          "dmg": 30,
+          "shield": 56,
+          "answer": "magic",
+          "label": "껍질 압축 (30 · 보호막 +56)"
+        },
+        {
+          "type": "attack",
+          "dmg": 44,
+          "tempCurse": true,
+          "poison": 1,
+          "answer": "defense",
+          "label": "깨진 부호 퍼뜨리기 (44 · 임시 저주 · 독 +1)"
+        },
+        {
+          "type": "sever_calc",
+          "dmg": 40,
+          "answer": "physical",
+          "label": "부호 반전 (40 · 연산 50 이상이면 절반만큼 추가 후 초기화)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "heavy",
+            "dmg": 56,
+            "tempCurse": true,
+            "answer": "defense",
+            "label": "반복문 깨물기 (56 · 임시 저주)"
+          }
+        },
+        {
+          "when": "high_calc",
+          "cooldown": 3,
+          "intent": {
+            "type": "sever_calc",
+            "dmg": 39,
+            "answer": "physical",
+            "label": "전류 더듬이 (39 · 연산 50 이상이면 절반만큼 추가 후 초기화)"
+          }
+        }
+      ]
+    },
+    {
+      "floorId": "B10F",
+      "baseId": "boss_omega_bug",
+      "id": "boss_null_crown",
+      "name": "근원 술식 「공백의 왕관」",
+      "tier": "최종 보스",
+      "maxHp": 4160,
+      "def": 30,
+      "gold": 1200,
+      "shards": 450,
+      "exp": 800,
+      "passive": "omega_3phase",
+      "relicDropChance": 1.0,
+      "passiveDesc": "기본 패턴으로 반사와 독을 쓰며 HP 66% 이하에서 적 연산을 쌓고 33% 이하에서 활성 저주당 공격이 15% 강해진다.",
+      "tactic": "독빛을 칼날로 깨고 연산포를 결계로 막는다. 깨진 왕관을 봉합할 때 버스트로 틈을 노린다.",
+      "pattern": [
+        {
+          "type": "omega_p1",
+          "dmg": 45,
+          "poison": 2,
+          "shield": 62,
+          "reflect": true,
+          "answer": "physical",
+          "label": "독빛 유리관 (45 · 독 +2 · 보호막 +62 · 마법 반사)"
+        },
+        {
+          "type": "omega_beam",
+          "dmg": 50,
+          "overclockDmg": 96,
+          "bossCalcGain": 45,
+          "tempCurse": true,
+          "answer": "defense",
+          "label": "공백의 연산포 (50 · 적 연산 100에서 96 · 적 연산 +45 · 임시 저주)"
+        },
+        {
+          "type": "omega_mirror",
+          "dmg": 73,
+          "answer": "defense",
+          "label": "결함 복제 파동 (73)"
+        },
+        {
+          "type": "guard",
+          "dmg": 39,
+          "shield": 42,
+          "tempCurse": true,
+          "answer": "magic",
+          "label": "인장 재기록 (39 · 보호막 +42 · 임시 저주)"
+        }
+      ],
+      "reactions": [
+        {
+          "when": "repeat",
+          "cooldown": 1,
+          "intent": {
+            "type": "omega_beam",
+            "dmg": 64,
+            "overclockDmg": 96,
+            "bossCalcGain": 50,
+            "tempCurse": true,
+            "answer": "defense",
+            "label": "순환 오류 연산포 (64 · 적 연산 100에서 96 · 적 연산 +50 · 임시 저주)"
+          }
+        },
+        {
+          "when": "turtling",
+          "cooldown": 3,
+          "intent": {
+            "type": "omega_mirror",
+            "dmg": 48,
+            "pierceShield": true,
+            "answer": "physical",
+            "label": "검은 왕홀 관통 (48 · 보호막 관통)"
+          }
+        },
+        {
+          "when": "after_break",
+          "cooldown": 3,
+          "intent": {
+            "type": "guard",
+            "dmg": 37,
+            "shield": 48,
+            "answer": "burst",
+            "label": "깨진 왕관 봉합 (37 · 보호막 +48)"
+          }
+        },
+        {
+          "when": "low_hp",
+          "cooldown": 3,
+          "intent": {
+            "type": "omega_mirror",
+            "dmg": 76,
+            "burn": 1,
+            "answer": "defense",
+            "label": "종말의 복제 파동 (76 · 화상 +1)"
+          }
+        }
+      ]
+    }
+  ]
+}

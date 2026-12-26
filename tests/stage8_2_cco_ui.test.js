@@ -111,7 +111,11 @@ test('Picking a floor opens a briefing; contracts need a cleared floor and stop 
 
   s.sortieFloorId = 'B2F';
   const open = render(renderDungeonView, s);
-  for (const mob of data.floors.B2F.monsters) assert.ok(open.includes(mob.name), mob.name);
+  const tactical = render(renderDungeonView, {...s, tacticalMode:true});
+  for (const mob of data.floors.B2F.monsters) {
+    assert.equal(open.includes(mob.name), !mob.baseId, mob.name);
+    assert.ok(tactical.includes(mob.name), mob.name);
+  }
   assert.match(buttonOf(open, 'confirm-sortie'), /data-floor="B2F"/);
   assert.doesNotMatch(open, /toggle-risk-contract/);
 
@@ -130,8 +134,8 @@ test('The codex button opens the briefing; going down after a boss still enters 
   const jump = handlerOf('codex-jump-floor');
   assert.doesNotMatch(jump, /switchFloor/);
   assert.match(jump, /state\.sortieFloorId = target\.dataset\.floor;[\s\S]*openView\('dungeon'\)/);
-  assert.match(handlerOf('descend-next-floor'), /switchFloor\(state, nextFloor\)/);
-  assert.match(handlerOf('next-ex-depth'), /advanceExDepth\(state\)/);
+  assert.match(handlerOf('descend-next-floor'), /switchFloor\(state, nextFloor, \{ data \}\)/);
+  assert.match(handlerOf('next-ex-depth'), /advanceExDepth\(state, data\)/);
 });
 
 test('Top rarity follows the drop tables floor by floor', () => {

@@ -9,10 +9,8 @@ import {
   proficiencyPrice,
   getAllEquippedEngravings,
   getAllEquippedGear,
-  grantSkillBook,
   hasActiveCursePenalty,
   hasGear,
-  hasSkillBook,
   isActiveCurse,
   nextUid,
 } from './state.js';
@@ -25,6 +23,7 @@ import {
   grantUnidentifiedRelic,
 } from './appraiser.js';
 import { SKILL_BOOK_DROP_RULES } from './library.js';
+import { bookInfo, missingBook, takeBook } from './books.js';
 import { ENHANCE_TABLE } from './workshop.js';
 import { createGear } from './gear.js';
 
@@ -132,7 +131,50 @@ function recordEventRecipe(state, recipeId) {
   if (!state.codex.discoveredMutations.includes(recipeId)) state.codex.discoveredMutations.push(recipeId);
 }
 
-export function resolveDungeonEvent({
+/** Costs on previously free rewards live beside their choice, and use the same
+ * amount for the button, affordability check and actual payment. */
+export function resolveDungeonEvent(args) {
+  const { state, floorState, tileKey } = args;
+  const finished = () => floorState?.flags?.clearedTiles?.[tileKey];
+  const prepare = (outcome) => {
+    if (outcome?.type === 'combat' && outcome.onWin) {
+      // Some event encounters have their own payout in addition to regular battle loot.
+      const grant = outcome.onWin;
+      let granted = false;
+      outcome.onWin = (...params) => {
+        if (granted) return;
+        granted = true;
+        return grant(...params);
+      };
+    }
+    if (outcome?.type !== 'modal') return outcome;
+    if (outcome.allowSkip) outcome.choices.push({
+      label: '그냥 지나간다',
+      action: () => {
+        floorState.flags.clearedTiles[tileKey] = true;
+        return { type: 'none' };
+      },
+    });
+    for (const choice of outcome.choices) {
+      const { payMp = 0, enemyShield = 0, action } = choice;
+      if (payMp) {
+        choice.label += ` · MP −${payMp}`;
+        if (state.mp < payMp) choice.disabled = true;
+      }
+      if (enemyShield) choice.label += ` · 다음 적 보호막 +${enemyShield}`;
+      choice.action = () => {
+        if (finished() || choice.disabled || state.mp < payMp) return { type: 'none' };
+        if (payMp) state.mp -= payMp;
+        if (enemyShield) state.carryEnemyShield = (state.carryEnemyShield || 0) + enemyShield;
+        return prepare(action());
+      };
+    }
+    return outcome;
+  };
+  return prepare(buildDungeonEvent(args));
+}
+
+function buildDungeonEvent({
   eventId,
   state,
   data,
@@ -168,6 +210,7 @@ export function resolveDungeonEvent({
           },
         },
         {
+          disabled: state.hp <= 6,
           label: '⚡ 마력 코어 억지로 뜯기 (파편 +15 / HP -6)',
           cls: 'btn-gold',
           action: () => {
@@ -268,6 +311,7 @@ export function resolveDungeonEvent({
   // 4. Exhausted Guild Senior
   if (eventId === 'evt_senior_adventurer') {
     return {
+      allowSkip: true,
       type: 'modal',
       title: '🤕 뻗어 있는 길드 선배 모험가',
       body: '아까 나를 비웃던 선배가 거울 파수꾼에게 마법 반사를 맞고 끙끙 앓고 있다.',
@@ -288,6 +332,7 @@ export function resolveDungeonEvent({
           },
         },
         {
+          payMp: 8,
           label: '😏 놀리며 구조비 뜯기 (골드 +60)',
           cls: 'btn-gold',
           action: () => {
@@ -308,11 +353,13 @@ export function resolveDungeonEvent({
     const st = getEffectiveStats(state, data);
     const hasGlasses = hasGear(state, 'glasses_researcher');
     return {
+      allowSkip: true,
       type: 'modal',
       title: '💠 발광 룬 압력판 복도',
       body: `바닥에 고대 마력 압력판이 깔려 있다.${hasGlasses ? '\n(👓 고대 연구원의 안경으로 회로를 완벽 간파!)' : ''}`,
       choices: [
         {
+          payMp: 8,
           label: `🧠 술식 역해석 (연산력 ${st.calc} → 파편 +${hasGlasses ? 28 : 18})`,
           cls: 'btn-primary',
           action: () => {
@@ -325,6 +372,7 @@ export function resolveDungeonEvent({
           },
         },
         {
+          disabled: state.hp <= 12,
           label: '🏃 그냥 강행 돌파 (HP -12 + 매복 전투)',
           cls: 'btn-danger',
           action: () => {
@@ -344,6 +392,7 @@ export function resolveDungeonEvent({
   // 6. Blood-drinking Curse Altar
   if (eventId === 'evt_blood_altar') {
     return {
+      allowSkip: true,
       type: 'modal',
       title: '🩸 피를 먹는 저주 제단',
       body: '붉게 맥동하는 고대 제단이 마력 생명력을 요구한다. 피를 바치면 미감정 각인 결정이나 심연의 촉매를 뱉어 낸다.',
@@ -351,7 +400,7 @@ export function resolveDungeonEvent({
         {
           label: '🩸 HP 18 봉헌 → 미감정 각인 결정 + 파편 22',
           cls: 'btn-danger',
-          disabled: state.hp <= 19,
+          disabled: state.hp <= 18,
           action: () => {
             markDone();
             state.hp -= 18;
@@ -373,6 +422,7 @@ export function resolveDungeonEvent({
           },
         },
         {
+          payMp: 4,
           label: '🕯️ 저주 문양만 베끼고 떠난다 (파편 +10)',
           action: () => {
             markDone();
@@ -387,6 +437,7 @@ export function resolveDungeonEvent({
   // 7. Broken Mana Converter
   if (eventId === 'evt_mana_converter') {
     return {
+      allowSkip: true,
       type: 'modal',
       title: '⚙️ 고장 난 마력 변환로',
       body: '덜컹거리는 고대 변환로. MP를 밀어 넣으면 골드와 미감정 유물로 연성할 수 있지만, 과부하 위험이 있다.',
@@ -424,6 +475,7 @@ export function resolveDungeonEvent({
           },
         },
         {
+          payMp: 5,
           label: '🔩 부품만 회수한다 (골드 +30)',
           action: () => {
             markDone();
@@ -438,11 +490,13 @@ export function resolveDungeonEvent({
   // 8. Twin Sealed Chests (Mimic Ambush Risk!)
   if (eventId === 'evt_twin_chests') {
     return {
+      allowSkip: true,
       type: 'modal',
       title: '🎁 쌍둥이 봉인 상자',
       body: '나란히 놓인 두 개의 보물 상자. 왼쪽은 차분한 은빛, 오른쪽은 탐욕스럽게 보랏빛 침을 흘리는 듯하다...',
       choices: [
         {
+          payMp: 7,
           label: '🤍 은빛 상자 개봉 (안전: 골드 +45 + 포션 1)',
           cls: 'btn-gold',
           action: () => {
@@ -453,7 +507,7 @@ export function resolveDungeonEvent({
           },
         },
         {
-          label: '💜 보랏빛 탐욕 상자 개봉 (미감정 장비 or 미믹 기습!)',
+          label: '💜 보랏빛 탐욕 상자 개봉 (45% 장비와 파편 20 / 55% 미믹 기습)',
           cls: 'btn-danger',
           action: () => {
             markDone();
@@ -488,11 +542,13 @@ export function resolveDungeonEvent({
   // 9. Alchemist's Reagent Shelf (B2F signature)
   if (eventId === 'evt_reagent_shelf') {
     return {
+      allowSkip: true,
       type: 'modal',
       title: '🧪 연금술사의 시약 선반',
       body: '부식된 온실 한쪽에 라벨이 반쯤 녹은 시약병들이 줄지어 있다.',
       choices: [
         {
+          payMp: 5,
           label: '🌿 녹색 중화병 챙기기 (연금 해독제 +2)',
           cls: 'btn-primary',
           action: () => {
@@ -505,6 +561,7 @@ export function resolveDungeonEvent({
           },
         },
         {
+          enemyShield: 14,
           label: '☠️ 농축 포자 추출 (각인 [상태이상 변환기] or 파편 +25)',
           cls: 'btn-gold',
           action: () => {
@@ -530,13 +587,15 @@ export function resolveDungeonEvent({
     const heal = Math.round(30 * healingMultiplier(state));
     const activeEquipped = getAllEquippedEngravings(state).find((e) => isActiveCurse(e, data));
     return {
+      allowSkip: true,
       type: 'modal',
       title: '✨ 정화의 성수 웅덩이',
-      body: '은은한 빛이 감도는 맑은 성수. 장착 중인 저주 각인을 공짜로 정화하거나, 몸을 담가 회복할 수 있다.',
+      body: '은은한 빛이 감도는 맑은 성수. 장착 중인 저주 각인을 정화하거나, 몸을 담가 회복할 수 있다.',
       choices: [
         {
+          payMp: 10,
           label: activeEquipped
-            ? `💧 [${data.engravingsById[activeEquipped.id].name}] 무료 정화 (50%, 저주 제거)`
+            ? `💧 [${data.engravingsById[activeEquipped.id].name}] 정화 (효과 50%, 저주 제거)`
             : '💧 정화할 활성 저주 각인 없음',
           cls: 'btn-primary',
           disabled: !activeEquipped,
@@ -548,11 +607,12 @@ export function resolveDungeonEvent({
             }
             return {
               type: 'message',
-              gem: { mood: 'smug', text: '공방 공임 안 내고 공짜로 저주 떼어 냈네~ 알뜰하지 않아?' },
+              gem: { mood: 'smug', text: '마력으로 저주를 떼어 냈네~ 알뜰하지 않아?' },
             };
           },
         },
         {
+          enemyShield: 8,
           label: `🫧 성수 마시기 (HP +${heal}, MP +20)`,
           cls: 'btn-gold',
           action: () => {
@@ -575,11 +635,11 @@ export function resolveDungeonEvent({
       body: '먼지 쌓인 유리 진열장 안에 정체불명의 고대 장비가 빛나고 있다. 옆에서 부스럭거리는 소리가 들린다...',
       choices: [
         {
-          label: '🖐️ 유리 깨고 미감정 장비 낚아채기 (그렘린 난입 확률 35%)',
+          label: '🖐️ 유리 깨고 미감정 장비 챙기기 (35% 그렘린 난입 시 승리해야 획득)',
           cls: 'btn-gold',
           action: () => {
             markDone();
-            grantUnidentifiedRelic(
+            const collect = () => grantUnidentifiedRelic(
               state,
               {
                 kind: 'gear',
@@ -593,9 +653,12 @@ export function resolveDungeonEvent({
               return {
                 type: 'combat',
                 mobId: 'gremlin_thief',
-                gem: { mood: 'panic', text: '유물은 챙겼는데 술식 도둑 그렘린이 노리고 달려들었어! 도망치기 전에 털어 버려!' },
+                gem: { mood: 'panic', text: '술식 도둑 그렘린이 유물을 가로챘어! 도망치기 전에 털어 버려!' },
+                winGem: { mood: 'happy', text: '진열장 장비를 되찾았어! 감정소에서 확인해 보자♡' },
+                onWin: collect,
               };
             }
+            collect();
             return {
               type: 'message',
               gem: { mood: 'happy', text: '슥싹! 미감정 장비 획득♡ 도시 감정소 가서 정체 확인해 보자!' },
@@ -610,12 +673,14 @@ export function resolveDungeonEvent({
   // 12. Whispering Gatekeeper Statue (Game Rules Quiz!)
   if (eventId === 'evt_whisper_statue') {
     return {
+      allowSkip: true,
       type: 'modal',
       title: '🗿 속삭이는 문지기 석상 (술식 퀴즈)',
       body: '석상이 퀴즈를 던진다.\n"오버클럭을 노리는 자여 답하라. [과부하 마력]의 자해 저주로 HP가 줄어도 집중 끊김이 발생하는가?"',
       choices: [
         {
-          label: '✅ "아니오! 자해 저주와 지속 피해는 집중 끊김을 일으키지 않는다!"',
+          payMp: 5,
+          label: '✏️ "아니오! 자해 저주와 지속 피해는 집중 끊김을 일으키지 않는다!"',
           cls: 'btn-primary',
           action: () => {
             markDone();
@@ -638,8 +703,9 @@ export function resolveDungeonEvent({
           },
         },
         {
-          label: '❌ "네, HP가 깎이면 무조건 집중 끊김이 발생한다."',
-          cls: 'btn-danger',
+          payMp: 5,
+          label: '✏️ "네, HP가 깎이면 무조건 집중 끊김이 발생한다."',
+          cls: 'btn-primary',
           action: () => {
             markDone();
             state.hp = Math.max(1, state.hp - 10);
@@ -709,6 +775,7 @@ export function resolveDungeonEvent({
       body: '부서진 배관 사이로 김이 모락모락 나는 천연 마력 온천이 고여 있다. 잠깐 발만 담가도 마력이 차오른다.',
       choices: [
         {
+          enemyShield: 10,
           label: `♨️ 잠깐 발 담그며 재정비 (HP +${hpPct}%, MP +40%)`,
           cls: 'btn-primary',
           action: () => {
@@ -746,11 +813,13 @@ export function resolveDungeonEvent({
     const nameRes = data?.engravingsById?.[nextRecipe.result]?.name || '★ 역병의 연금술사';
 
     return {
+      allowSkip: true,
       type: 'modal',
       title: '📜 고대 마도사의 표절 논문 조각',
       body: '어디서 본 듯한 허술한 논문이 떨어져 있다. 여백에 히든 변이 합성 메모가 적혀 있다!',
       choices: [
         {
+          payMp: 7,
           label: '📝 붉은 펜으로 싹 첨삭하고 합성 공식 챙기기 (파편 +20 + 도감 레시피 해금)',
           cls: 'btn-primary',
           action: () => {
@@ -775,6 +844,7 @@ export function resolveDungeonEvent({
     const st = getEffectiveStats(state, data);
     const nimble = st.agi >= 25;
     return {
+      allowSkip: true,
       type: 'modal',
       title: '🏚️ 무너지는 보물 창고',
       body: `천장이 무너져 내리는 고대 보물고! 안쪽에 번쩍이는 유물 상자가 보인다.${
@@ -782,11 +852,12 @@ export function resolveDungeonEvent({
       }`,
       choices: [
         {
+          payMp: nimble ? 8 : 0,
           label: nimble
             ? '💨 날렵하게 다이빙! (무피해 · 골드 +85 + 미감정 장비)'
             : '⚡ 목숨 걸고 돌진! (HP -20 · 골드 +85 + 미감정 장비)',
           cls: 'btn-danger',
-          disabled: !nimble && state.hp <= 21,
+          disabled: !nimble && state.hp <= 20,
           action: () => {
             markDone();
             if (!nimble) state.hp = Math.max(1, state.hp - 20);
@@ -813,6 +884,7 @@ export function resolveDungeonEvent({
           },
         },
         {
+          payMp: 6,
           label: '🪙 입구에 떨어진 주머니만 줍는다 (골드 +40, 파편 +18)',
           cls: 'btn-gold',
           action: () => {
@@ -831,6 +903,7 @@ export function resolveDungeonEvent({
     const eqWeapon = state.inventoryGear.find((g) => g.uid === state.equipped?.weapon);
     const wName = eqWeapon ? data?.gearsById?.[eqWeapon.id]?.name : null;
     return {
+      allowSkip: true,
       type: 'modal',
       title: '⚒️ 고대 대장장이 혼령',
       body: '"그대의 무기에 잠든 회로를 한 칸 더 열어 주겠노라... 대신 정당한 대가를 치러라."',
@@ -860,6 +933,7 @@ export function resolveDungeonEvent({
           },
         },
         {
+          payMp: 6,
           label: '✨ 쇠부스러기 마력 파편만 얻어 간다 (파편 +25)',
           action: () => {
             markDone();
@@ -877,6 +951,7 @@ export function resolveDungeonEvent({
     const pick = pool[Math.floor(rng() * pool.length)];
     const edb = data?.engravingsById?.[pick];
     return {
+      allowSkip: true,
       type: 'modal',
       title: '🔥 변이 마력 용해로',
       body: '푸른 불꽃이 소용돌이치는 연성 용해로. 파편 25를 투입하면 심층 고급 각인을 주조할 수 있다.',
@@ -909,7 +984,8 @@ export function resolveDungeonEvent({
           },
         },
         {
-          label: '🧯 잔불만 채집한다 (파편 +18)',
+          payMp: 8,
+          label: '🧯 잔불만 채집한다 (파편 +18, 소각 잔불핵 +1)',
           action: () => {
             markDone();
             state.shards += 18;
@@ -924,12 +1000,14 @@ export function resolveDungeonEvent({
   // 19. Inverted Clocktower (B5F/B8F Mechanism Quiz)
   if (eventId === 'evt_inverted_clock') {
     return {
+      allowSkip: true,
       type: 'modal',
       title: '🕰️ 거꾸로 매달린 시계탑',
       body: '중력이 뒤틀린 시계바늘이 묻는다:\n"B5F 중력 주기 반전 구역에서, 짝수 턴(2, 4, 6...)에 발동하는 필드 효과는 무엇인가?"',
       choices: [
         {
-          label: '✅ "짝수 턴에는 플레이어 회피율이 2배(상한 85%)로 증폭된다!"',
+          payMp: 5,
+          label: '✏️ "짝수 턴에는 플레이어 회피율이 2배(상한 85%)로 증폭된다!"',
           cls: 'btn-primary',
           action: () => {
             markDone();
@@ -946,8 +1024,9 @@ export function resolveDungeonEvent({
           },
         },
         {
-          label: '❌ "짝수 턴에는 모든 스킬 AP가 0이 된다."',
-          cls: 'btn-danger',
+          payMp: 5,
+          label: '✏️ "짝수 턴에는 모든 스킬 AP가 0이 된다."',
+          cls: 'btn-primary',
           action: () => {
             markDone();
             state.hp = Math.max(1, state.hp - 12);
@@ -964,6 +1043,7 @@ export function resolveDungeonEvent({
   // 20. Lost Academy Junior
   if (eventId === 'evt_lost_junior') {
     return {
+      allowSkip: true,
       type: 'modal',
       title: '🎓 길 잃은 아카데미 후배',
       body: '"선배님!! 젬쨩 선배님 맞죠?! 저 여기서 길 잃고 포션도 다 떨어졌어요... 제발 살려 주세요!"',
@@ -1003,6 +1083,7 @@ export function resolveDungeonEvent({
           },
         },
         {
+          payMp: 8,
           label: '😏 훈계하고 귀환 지도 팔아먹기 (골드 +65)',
           cls: 'btn-gold',
           action: () => {
@@ -1044,6 +1125,7 @@ export function resolveDungeonEvent({
           },
         },
         {
+          enemyShield: 18,
           label: hasActiveCurse
             ? '🟣 활성 저주로 공명한다 (미감정 각인 결정 + 파편 30)'
             : '🟣 활성 저주 각인 장착 시 공명 가능',
@@ -1076,6 +1158,7 @@ export function resolveDungeonEvent({
   // 22. Ghost Researcher's Debugging Request
   if (eventId === 'evt_ghost_researcher') {
     return {
+      allowSkip: true,
       type: 'modal',
       title: '👻 유령 연구원의 디버깅 의뢰',
       body: '"제발 내 실험체 버그 좀 잡아 줘! 폭주 술식만 셧다운해 주면 연구비랑 유물 보따리 다 줄게!"',
@@ -1115,6 +1198,7 @@ export function resolveDungeonEvent({
           },
         },
         {
+          payMp: 6,
           label: '📋 논문 메모만 받아 간다 (파편 +18)',
           action: () => {
             markDone();
@@ -1129,6 +1213,7 @@ export function resolveDungeonEvent({
   // 23. Ancient Mage's Mirror (Gem-chan Doppelganger Battle!)
   if (eventId === 'evt_mage_mirror') {
     return {
+      allowSkip: true,
       type: 'modal',
       title: '🪞 고대 마도사의 거울 (환영전)',
       body: '수면처럼 일렁이는 거대한 거울 속에 금발 트윈테일이 씨익 웃고 있다.\n"어라~ 짭퉁이 먼저 걸어왔네? 진짜 천재가 누군지 겨뤄 볼래♡"',
@@ -1147,6 +1232,7 @@ export function resolveDungeonEvent({
           },
         },
         {
+          enemyShield: 14,
           label: '💅 거울 보고 리본만 고쳐 맨다 (파편 +22 + 다음 전투 연산 +40)',
           cls: 'btn-gold',
           action: () => {
@@ -1166,6 +1252,7 @@ export function resolveDungeonEvent({
   // 24. Runaway Spatial Rift
   if (eventId === 'evt_space_rift') {
     return {
+      allowSkip: true,
       type: 'modal',
       title: '🌀 폭주 공간 균열',
       body: '일그러진 아공간 틈새에서 고대 촉매와 보물 상자의 기운이 흘러나온다... 동시에 차원 사냥개의 으르렁거림도 들린다.',
@@ -1201,6 +1288,7 @@ export function resolveDungeonEvent({
           },
         },
         {
+          payMp: 8,
           label: '🧲 안정화만 하고 잔여 파편 회수 (파편 +30)',
           cls: 'btn-primary',
           action: () => {
@@ -1216,6 +1304,7 @@ export function resolveDungeonEvent({
   // 25. Sparkling Golden Mana Puddle (Gold Slime Ambush!)
   if (eventId === 'evt_golden_puddle') {
     return {
+      allowSkip: true,
       type: 'modal',
       title: '✨ 반짝이는 황금 마력 웅덩이',
       body: '바닥에 눈부신 황금 액체가 찰랑거린다. 가까이 다가가자 웅덩이가 몽글몽글 움직이기 시작한다!',
@@ -1234,6 +1323,7 @@ export function resolveDungeonEvent({
           },
         },
         {
+          payMp: 6,
           label: '🪙 가장자리 사금만 떠 간다 (골드 +50)',
           action: () => {
             markDone();
@@ -1571,11 +1661,13 @@ export function resolveDungeonEvent({
     const cheatChance = clampChance(0.45 + (st.agi - (10 + floorIndexOf(floorId) * 2)) * 0.015);
     const wrongDmg = Math.max(1, Math.round(st.maxHp * 0.12));
     return {
+      allowSkip: true,
       type: 'modal',
       title: '📝 움직이는 졸업 시험지 함정',
       body: '문이 철컥 잠기고 시험지가 눈을 뜬다.\n"문제 1. 특수 장비가 없을 때, 연산 게이지 100에서 터지는 오버클럭의 기본 피해 배율은?"\n(칠판에 "커닝 적발 시 즉결 처분"이라고 적혀 있다.)',
       choices: [
         {
+          payMp: 5,
           label: '✏️ "1.6배"',
           cls: 'btn-primary',
           action: () => {
@@ -1588,6 +1680,7 @@ export function resolveDungeonEvent({
           },
         },
         {
+          payMp: 5,
           label: '✏️ "2.0배"',
           cls: 'btn-primary',
           action: () => {
@@ -1863,14 +1956,10 @@ export function resolveDungeonEvent({
   if (eventId === 'evt_ghost_librarian') {
     const st = getEffectiveStats(state, data);
     const floorIdx = LOOT_FLOOR_ORDER.indexOf(floorId);
-    const missing = (data.skills || []).filter(
-      (sk) =>
-        sk.requiresSkillBook &&
-        SKILL_BOOK_DROP_RULES[sk.id] &&
-        !(state.unlockedSkills || []).includes(sk.id) &&
-        !hasSkillBook(state, sk.id)
-    );
-    const target = missing.find((sk) => floorIdx >= SKILL_BOOK_DROP_RULES[sk.id].minFloorIdx) || null;
+    const missing = (data.skills || []).filter(sk => sk.rarity !== '신화' && missingBook(state, sk));
+    // Keep the original quest clues first, then let the librarian help with other books.
+    const target = missing.find(sk => floorIdx >= SKILL_BOOK_DROP_RULES[sk.id]?.minFloorIdx)
+      || missing.find(sk => !SKILL_BOOK_DROP_RULES[sk.id] && floorIdx >= LOOT_FLOOR_ORDER.indexOf(bookInfo(sk).floor));
     return {
       type: 'modal',
       title: '📘 유령 사서의 연체 창구',
@@ -1885,13 +1974,20 @@ export function resolveDungeonEvent({
           action: () => {
             markDone();
             state.gold -= 70;
-            if (rng() < 0.35 && grantSkillBook(state, target.id).added) {
+            if (rng() < 0.35 && takeBook(state, target)) {
               return {
                 type: 'message',
                 gem: { mood: 'overclock', text: `[${target.name}] 스킬북 실물이야!! 도시로 돌아가서 가방에서 바로 읽자♡ 반납? 300년 뒤에 할게~` },
               };
             }
             const rule = SKILL_BOOK_DROP_RULES[target.id];
+            if (!rule) {
+              const { floor, wins } = bookInfo(target);
+              return {
+                type: 'message',
+                gem: { mood: 'smug', text: `단서 확보! 도서관에서 [${target.name}] 추적을 켜 봐. ${floor}부터 더 깊은 층까지 최대 ${wins}번 이기면 스킬북을 얻을 수 있대!` },
+              };
+            }
             const mobs = rule.guaranteedMobs.map((id) => data.monstersById?.[id]?.name || id).join(', ');
             return {
               type: 'message',

@@ -32,6 +32,7 @@ import {
   isRoomEntered,
   isZoneTile,
 } from '../engine/dungeon.js';
+import { chestRarity } from '../engine/gradedChest.js';
 import { INN_BLESSINGS } from '../engine/workshop.js';
 import { FLOOR_MATERIALS, getRarityBadgeClass, renderKeepingScroll } from './gearSlots.js';
 import { icon } from './icons.js';
@@ -134,9 +135,9 @@ function renderBriefing(state, data, floor) {
         <strong>${floor.short} ${meta.name.replace(/^EX /, '')}</strong>
         <button type="button" class="inspect-close" data-action="select-sortie-floor" data-floor="" aria-label="브리핑 닫기">✕</button>
       </div>
-      <div class="inspect-body">
+      <div class="inspect-body" data-scroll-key="brief-${floor.id}">
         <dl class="brief-list">
-          <dt>몬스터</dt><dd>${renderMonsterNames(meta.monsters)}</dd>
+          <dt>몬스터</dt><dd>${renderMonsterNames(meta.monsters.filter(m => state.tacticalMode || !m.baseId))}</dd>
           <dt>기믹</dt><dd>${GIMMICK_LINES[floor.id]}</dd>
           <dt>드랍</dt>
           <dd>
@@ -145,6 +146,12 @@ function renderBriefing(state, data, floor) {
           </dd>
         </dl>
       </div>
+      ${floor.id === 'EX' ? '' : `<div class="battle-modes" role="group" aria-label="전투 방식">
+        <button class="btn btn-sm" data-action="set-tactics" data-mode="normal" aria-pressed="${!state.tacticalMode}">기본 전투</button>
+        <button class="btn btn-sm" data-action="set-tactics" data-mode="tactical" aria-pressed="${!!state.tacticalMode}">전술 전투</button>
+        <small>${state.tacticalMode ? '변종 35종 · 예고에 맞춰 공격을 바꾸면 적의 자세가 무너져요. 반복 공격은 약해집니다.' : '첫 출정 추천 · 적이 마법을 반사하면 마력 칼날을 써 보세요. 레버는 지름길을 엽니다.'}</small>
+      </div>`}
+      ${state.trackedBook && data.skillsById[state.trackedBook] ? `<small class="track-note">추적 중 · ${data.skillsById[state.trackedBook].name}</small>` : ''}
       ${renderContractPicker(state, floor.id, contracts)}
       <div class="inspect-actions">
         <button type="button" class="btn btn-gold" id="btn-sortie" data-action="confirm-sortie" data-floor="${floor.id}">${icon('sword')} 이 층으로 출정${contracts.length > 0 ? ` · 계약 ${contracts.length}` : ''}</button>
@@ -179,6 +186,7 @@ function renderFloorSelectionView(container, state, data) {
       <div class="back-bar">
         <button type="button" class="btn btn-sm" data-action="open-view" data-view="town">← 도시 광장</button>
         <strong>${icon('map')} 출정 층 선택</strong>
+        <button type="button" class="btn btn-sm" data-action="guide">길잡이</button>
       </div>
       ${pendingCfg ? `<div class="gimmick-banner theme-tribunal" id="pending-blessing-banner">${icon('sparkle')} 출정 축복: <strong>${pendingCfg.name}</strong> (${pendingCfg.desc})</div>` : ''}
       <div class="inv-scroll" data-scroll-key="floors">
@@ -187,7 +195,7 @@ function renderFloorSelectionView(container, state, data) {
       ${
         picked
           ? renderBriefing(state, data, picked)
-          : `<div class="pick-hint">층을 누르면 브리핑이 나와~ 귀환해도 보상과 도감 최고 탐사율은 남아!</div>
+          : `<div class="pick-hint">${!state.b1fCleared && !pendingCfg ? '처음엔 여관의 특식 정찬을 추천해! 보호막을 받고 B1F로 들어가 봐.' : '층을 누르면 브리핑이 나와~ 귀환해도 보상과 도감 최고 탐사율은 남아!'}</div>
              ${nextLocked ? `<div class="library-note is-locked">${icon('lock')} ${nextLocked.short}: ${getFloorUnlockRequirementText(nextLocked.id)}</div>` : ''}`
       }
     </div>
@@ -310,12 +318,16 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
       if (ch === '#') continue;
       const isPlayer = px === x && py === y;
       const orb = getRoomOrb(state, layout, x, y);
+      const grade = ch === '?' && chestRarity(layout.packedMap?.[`${x},${y}`]);
+      const dense = fState.flags.ventilation?.dense?.includes(`${x},${y}`);
       const isFar = !isRoomEntered(state, layout, x, y) && !nearEntered(x, y);
       const canGo = !isPlayer && findPathAStar(state, layout, px, py, x, y) !== null;
       const cls = [
         'map-node',
         `orb-${orb}`,
         isZoneTile(fState, x, y) ? 'is-zone' : '',
+        dense ? 'dense-mist' : '',
+        grade ? 'graded-chest ' + getRarityBadgeClass(grade) : '',
         isFar ? 'is-far' : '',
         isPlayer ? 'is-player' : '',
         canGo ? 'can-go' : '',
@@ -323,8 +335,8 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
       ]
         .filter(Boolean)
         .join(' ');
-      const orbIcon = isPlayer ? '🧙‍♀️' : isFar ? '' : iconMap[ch] || '';
-      const label = `${isPlayer ? '현재 위치, ' : ''}${orbNames[orb]} (${x},${y})${canGo ? ', 이동 가능' : ''}`;
+      const orbIcon = isPlayer ? '🧙‍♀️' : isFar ? '' : grade ? '▣' : iconMap[ch] || '';
+      const label = `${isPlayer ? '현재 위치, ' : ''}${grade ? grade + ' 등급 상자' : orbNames[orb]}${dense ? ', 짙은 독안개' : ''} (${x},${y})${canGo ? ', 이동 가능' : ''}`;
       gridHtml += `<button type="button" class="${cls}" style="grid-column:${x * 2 + 1};grid-row:${y * 2 + 1};" data-action="tap-tile" data-x="${x}" data-y="${y}" aria-label="${label}"><span class="node-orb">${orbIcon}</span></button>`;
     }
   }
@@ -383,7 +395,7 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
   const legendHtml = state.showLegend
     ? `<div class="legend-panel">
         <span class="legend-orb orb-normal">일반·전투</span><span class="legend-orb orb-danger">정예·보스</span><span class="legend-orb orb-reward">보물</span><span class="legend-orb orb-event">이벤트·레버</span><span class="legend-orb orb-safe">회복·안전</span><span class="legend-orb orb-cleared">정리 완료</span>
-        <span>🧙‍♀️젬쨩</span><span>🌀입구</span><span>❓이벤트</span><span>🕹️레버</span><span>🚧잠긴 숏컷</span><span>💧샘</span><span>💜상자</span>
+        <span>🧙‍♀️젬쨩</span><span>🌀입구</span><span>❓이벤트</span><span>🕹️레버</span><span>🚧잠긴 숏컷</span><span>💧샘</span><span>💜봉인 상자</span><span>▣ 등급 상자</span>
         ${floorSpecificLegend || ''}
       </div>`
     : '';
@@ -436,11 +448,15 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
         <div class="row-gap" style="flex-wrap: wrap; justify-content: flex-end;">
           ${runBlessingBadge}
           ${contractBadge}
+          ${state.carryEnemyShield ? `<span class="badge b-danger">다음 적 보호막 +${state.carryEnemyShield}</span>` : ''}
+          ${state.carryShield ? `<span class="badge b-good">내 보호막 +${state.carryShield}</span>` : ''}
+          ${state.carryCalcGauge ? `<span class="badge b-good">시작 연산 +${state.carryCalcGauge}</span>` : ''}
           <span class="badge b-overclock mono" id="ui-floor-exp">탐사 ${expStats.pct}%</span>
           <span class="badge mono">${layout.layoutLabel}</span>
         </div>
       </div>
       ${gimmickHtml}
+      ${fState.flags.ventilation ? '<div class="gimmick-banner theme-greenhouse">환풍 중 · 초록 점선 방은 매 턴 독 3중첩 · 보스방은 변화 없음</div>' : ''}
       ${bossClearHtml}
       <div class="map-wrap">
         <div class="map-grid theme-${theme}" id="dungeon-map-grid" style="--links: ${layout.width - 1};">

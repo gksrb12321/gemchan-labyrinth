@@ -87,7 +87,7 @@ test('Loadout shows four slots, every owned skill with its slot badge, and one e
 
 test('Decode lists only skills of the current level, with one teaser and one skill-book notice', () => {
   const s = fresh({ townFacility: 'library', librarySubView: 'decode', skillBooks: ['triple_dart'] });
-  for (const [lv, next] of [[1, 2], [4, 5], [7, 8], [10, null]]) {
+  for (const [lv, next] of [[1, 2], [4, 5], [7, 8], [10, 13], [13, 16], [16, null]]) {
     s.lv = lv;
     const html = render(renderTownView, s);
     for (const sk of data.skills.filter((k) => !k.unlockedByDefault)) {

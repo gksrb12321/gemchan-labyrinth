@@ -1,0 +1,35 @@
+{
+  "posture": {
+    "일반": 45,
+    "정예": 75,
+    "수문장": 100,
+    "최종 보스": 100
+  },
+  "perAttackAP": 5,
+  "correctBonus": 27,
+  "counterDamageTaken": 0.6,
+  "breakPower": 1.5,
+  "breakMP": 6,
+  "repeatPower": [
+    1,
+    0.8,
+    0.6,
+    0.4
+  ],
+  "tutorialRepeatFloor": 0.9,
+  "reactions": true,
+  "mechanics": true,
+  "counterPower": [
+    1,
+    1.25,
+    1.5,
+    1.45,
+    1.55,
+    1.25,
+    1.05,
+    1.4,
+    1.4,
+    1.45
+  ],
+  "tutorialBossGuard": 0.55
+}

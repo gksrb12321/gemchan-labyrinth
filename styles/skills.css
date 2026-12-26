@@ -1,0 +1,117 @@
+/* Library cards keep actions visible, while the expanded panel scrolls. */
+.library-screen .skill-tile-name {
+  max-width: 100%;
+}
+
+.tile-mastery {
+  color: var(--gold);
+  font-size: 10px;
+}
+
+.mastery-panel {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  line-height: 1.55;
+  font-size: 12px;
+  word-break: keep-all;
+}
+
+.mastery-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 7px;
+  margin-bottom: 2px;
+}
+
+.mastery-heading strong { color: var(--text-primary); }
+.mastery-heading b { margin-left: auto; color: var(--gold); }
+.mastery-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-block: 4px;
+}
+
+.mastery-choices button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  text-align: left;
+  line-height: 1.45;
+  word-break: keep-all;
+  cursor: pointer;
+}
+
+.mastery-choices button strong { color: var(--text-primary); }
+.mastery-choices button:disabled { cursor: default; }
+.mastery-choices button[aria-pressed="true"] {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+}
+.mastery-choices button[aria-pressed="true"] strong { color: var(--gold); }
+.mastery-choices button:focus-visible { outline: 2px solid var(--gold); }
+
+.library-screen .list-controls.skill-filters {
+  grid-template-columns: auto repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 6px 0;
+}
+.library-screen .skill-filters strong { min-width: 0; }
+.skill-filters summary { white-space: nowrap; }
+.skill-filters .list-choices { display: flex; flex-direction: column; }
+.skill-choice-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.skill-choice-group strong,
+.skill-filters .skill-chosen { grid-column: 1 / -1; }
+@media (max-width: 360px) {
+  .library-screen .skill-filters strong { font-size: 11px; }
+  .skill-filters summary { font-size: 11px; }
+}
+.skill-keywords {
+  color: var(--text-secondary);
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+
+@media (min-height: 561px) {
+  .library-screen .library-notes {
+    max-height: 25dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .library-screen:has(.skill-detail) .library-notes { display: none; }
+  .library-screen:has(.skill-detail) > .inv-scroll { flex: 0 1 auto; }
+}
+
+@media (max-height: 560px) {
+  .one-screen.library-screen > .inv-scroll {
+    max-height: 36dvh;
+    overflow-y: auto;
+  }
+  .one-screen.library-screen > .inspect-card {
+    position: static;
+    max-height: none;
+  }
+  .library-screen :is(.skill-tiles button, .inspect-card button) {
+    scroll-margin-block: 110px 70px;
+  }
+}
+.mastery-panel .mastery-train {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  color: var(--gold);
+}

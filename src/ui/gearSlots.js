@@ -241,7 +241,7 @@ export function renderEquippedPaperdollHtml(
     const maxSlots = db.slots + (gear.extraSlots || 0);
     const enh = getEnhanceLevel(gear);
     return `
-      <button type="button" class="paperdoll-slot filled rarity-card ${getRarityBadgeClass(db.rarity)} ${stateCls}" ${common} aria-label="${ps.label} ${db.name} +${enh} ${getGearInfo(gear)}${gear.locked ? ' 잠김' : ''}${gear.fractured ? ' 균열' : ''}">
+      <button type="button" class="paperdoll-slot filled rarity-card ${getRarityBadgeClass(db.rarity)} ${stateCls}" ${common} aria-label="${ps.label} ${db.name} +${enh} ${getGearInfo(gear, data)}${gear.locked ? ' 잠김' : ''}${gear.fractured ? ' 균열' : ''}">
         <span class="paperdoll-label">${ps.label}</span>
         ${enh > 0 ? `<span class="cell-badge">+${enh}</span>` : ''}
         <span class="paperdoll-ico" aria-hidden="true">${ps.icon}${gear.fractured ? `<i class="cell-crack">${icon('fracture')}</i>` : ''}</span>
@@ -325,7 +325,7 @@ function getGearContribution(state, data, eqKey, gear, db) {
   const now = statsWithSlot(state, data, eqKey, gear.uid);
   const without = statsWithSlot(state, data, eqKey, null);
   const enhance = getEnhanceBonus(db.slot, gear);
-  const traits = getGearTraitBonuses(db.slot, gear);
+  const traits = getGearTraitBonuses(db.slot, gear, data);
 
   const stats = INSPECT_STATS.map(([key, label]) => {
     const total = now[key] - without[key];
@@ -385,6 +385,8 @@ function renderGearSummaryHtml(state, data, gear, db, slot, isEquipped) {
         ? renderChangeChipsHtml(getGearContribution(state, data, slot.eqKey, gear, db), signed)
         : renderChangeChipsHtml(getSwapDiff(state, data, slot.eqKey, gear), arrow)
     }
+    ${(db.affixIds || []).map(id => data.affixesById[id]).filter(a => a && a.type !== 'unique')
+      .map(a => `<div class="inspect-passive">${a.name} · ${a.desc} (기본 수치에 포함)</div>`).join('')}
     ${db.passive ? `<div class="inspect-passive">✦ ${db.passive}</div>` : ''}
   `;
 }
@@ -511,7 +513,7 @@ function renderGearInspectHtml(state, data, gear, db, slot, isEquipped) {
         </div>
         ${lockBtn}
       </div>
-      <div class="muted">${getGearInfo(gear)}</div>
+      <div class="muted">${getGearInfo(gear, data)}</div>
       ${body}
     `,
     actions: `

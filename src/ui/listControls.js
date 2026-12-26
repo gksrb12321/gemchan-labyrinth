@@ -25,7 +25,7 @@ function matches(item, tab, filter, data) {
     if (filter === 'unlocked') return !item.locked;
     if (filter === 'fractured') return item.fractured;
     if (filter === 'enhanced') return item.enhance > 0;
-    if (filter === 'affix') return Boolean(item.affixId);
+    if (filter === 'affix') return Boolean(item.affixId || item.inscription || data.gearsById[item.id]?.affixIds?.length);
     return data.gearsById[item.id].rarity === filter;
   }
   if (tab === 'engravings') {

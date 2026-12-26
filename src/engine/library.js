@@ -3,7 +3,8 @@
  * and equip/swap combat skill loadout (4 slots).
  */
 
-import { grantSkillBook, hasSkillBook } from './state.js';
+import { hasSkillBook } from './state.js';
+import { huntBook, takeBook } from './books.js';
 
 export const SKILL_BOOK_DROP_RULES = Object.freeze({
   triple_dart: {
@@ -27,44 +28,26 @@ export function tryDropSkillBook(
   data,
   { floorId, mobId = null, tier = null, source = 'combat', rng = Math.random } = {}
 ) {
-  const floorOrder = data?.floorOrder || [];
-  const floorIdx = floorOrder.indexOf(floorId);
-  const candidates = (data?.skills || []).filter(
-    (sk) =>
-      sk.requiresSkillBook &&
-      !(state.unlockedSkills || []).includes(sk.id) &&
-      !hasSkillBook(state, sk.id)
-  );
-  if (candidates.length === 0) return null;
-
+  const candidates = (data?.skills || []).filter(sk => sk.requiresSkillBook &&
+    Object.hasOwn(SKILL_BOOK_DROP_RULES, sk.id) && !state.unlockedSkills.includes(sk.id) &&
+    !hasSkillBook(state, sk.id));
+  const guaranteed = candidates.find(sk => {
+    const rule = SKILL_BOOK_DROP_RULES[sk.id];
+    return source === 'purple' ? rule.guaranteedPurpleFloors.includes(floorId)
+      : source === 'combat' && rule.guaranteedMobs.includes(mobId);
+  });
+  // Count a tracked win even when a guaranteed book takes this encounter's reward.
+  const tracked = huntBook(state, data, { floorId, tier, source, rng, guaranteed });
+  if (tracked !== null) return tracked || null;
+  if (guaranteed) return takeBook(state, guaranteed);
+  if (source !== 'combat') return null;
+  const floorIdx = data.floorOrder.indexOf(floorId);
   for (const sk of candidates) {
     const rule = SKILL_BOOK_DROP_RULES[sk.id];
-    if (!rule) continue;
-
-    if (source === 'purple') {
-      if (rule.guaranteedPurpleFloors.includes(floorId)) {
-        const res = grantSkillBook(state, sk.id);
-        if (res.added) return sk;
-      }
-      continue;
-    }
-
-    if (source === 'combat') {
-      if (mobId && rule.guaranteedMobs.includes(mobId)) {
-        const res = grantSkillBook(state, sk.id);
-        if (res.added) return sk;
-        continue;
-      }
-      if (floorIdx !== -1 && floorIdx >= rule.minFloorIdx) {
-        if (tier === '정예' && rng() < rule.eliteChance) {
-          const res = grantSkillBook(state, sk.id);
-          if (res.added) return sk;
-        } else if (['수문장', '최종 보스'].includes(tier) && rng() < rule.bossChance) {
-          const res = grantSkillBook(state, sk.id);
-          if (res.added) return sk;
-        }
-      }
-    }
+    if (floorIdx < rule.minFloorIdx) continue;
+    const chance = tier === '정예' ? rule.eliteChance
+      : ['수문장', '최종 보스'].includes(tier) ? rule.bossChance : 0;
+    if (chance && rng() < chance) return takeBook(state, sk);
   }
   return null;
 }
@@ -75,7 +58,7 @@ export function useSkillBook(state, data, skillId) {
   if (!skill || skill.id !== skillId) return { ok: false, reason: 'unknown_skill' };
   if (!Array.isArray(state?.unlockedSkills)) return { ok: false, reason: 'invalid_state' };
   if (state.unlockedSkills.includes(skillId)) return { ok: false, reason: 'already_unlocked' };
-  if (skill.requiresSkillBook !== true) return { ok: false, reason: 'not_skill_book' };
+  if (!skill.requiresSkillBook && !hasSkillBook(state, skillId)) return { ok: false, reason: 'not_skill_book' };
   const index = Array.isArray(state.skillBooks) ? state.skillBooks.indexOf(skillId) : -1;
   if (index < 0) return { ok: false, reason: 'missing_skill_book' };
 
@@ -94,7 +77,7 @@ export function getVisibleDecodeSkills(state, data) {
   const skills = [];
   let nextUnlockLv = null;
   for (const skill of data.skills) {
-    if (skill.requiresSkillBook || unlocked.has(skill.id)) continue;
+    if (skill.requiresSkillBook || hasSkillBook(state, skill.id) || unlocked.has(skill.id)) continue;
     const level = skill.reqLv || 1;
     if (level <= (state.lv || 1)) skills.push(skill);
     else if (nextUnlockLv === null || level < nextUnlockLv) nextUnlockLv = level;
@@ -129,7 +112,7 @@ export function getSkillLearnEligibility(state, data, skillId) {
 
   let blockReason = null;
   if (unlocked) blockReason = 'already_unlocked';
-  else if (requiresSkillBook) blockReason = 'use_skill_book';
+  else if (requiresSkillBook || hasBook) blockReason = 'use_skill_book';
   else if (!lvOk) blockReason = 'level_too_low';
   else if (!shardsOk) blockReason = 'insufficient_shards';
 
@@ -184,6 +167,8 @@ export function learnSkill(state, data, skillId) {
     };
   }
 
+  if (state.trackedBook === skillId) state.trackedBook = null;
+  if (state.bookWins) delete state.bookWins[skillId];
   state.shards -= elig.cost;
   state.unlockedSkills.push(skillId);
   return {

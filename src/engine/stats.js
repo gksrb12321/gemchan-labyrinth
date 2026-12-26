@@ -10,6 +10,7 @@ import {
   isCursePenaltyActive,
 } from './state.js';
 import { getEnhanceLevel, getGearTraitBonuses } from './gear.js';
+import { resolveSkill } from './skillMastery.js';
 
 export function getEnhanceBonus(slot, gearOrLevel) {
   const L = getEnhanceLevel(gearOrLevel);
@@ -119,7 +120,7 @@ function computeBreakdown(state, data, trace = null) {
     if (!db) continue;
     const s = db.stats || {};
     const enh = getEnhanceBonus(db.slot, gear);
-    const traits = getGearTraitBonuses(db.slot, gear);
+    const traits = getGearTraitBonuses(db.slot, gear, data);
     for (const [kind, bonus] of Object.entries(traits)) {
       for (const [key, value] of Object.entries(bonus)) {
         if (!value) continue;
@@ -345,6 +346,10 @@ export function describeSkillStatScaling(skill, stats, data) {
 
   const gauge = `게이지 +${skill.calcGain}`;
   const detailLines = [];
+  if (skill.combo) {
+    detailLines.push(`술식 속성 · ${skill.comboTags.join(' · ')}`);
+    detailLines.push(`${skill.comboActive ? '연계 발동' : '연계 조건'} · ${skill.combo.desc}`);
+  }
   if (skill.kind === 'utility') {
     const crit = skill.nextCritBonus != null;
     const bonus = numberText((crit ? skill.nextCritBonus : skill.nextMagicBonus) * 100);
@@ -533,7 +538,7 @@ export function getStatInspectionData(state, data) {
   );
 
   (state.equippedSkills || []).slice(0, 4).forEach((id, slotIndex) => {
-    const skill = data.skillsById[id];
+    const skill = resolveSkill(state, data.skillsById[id]);
     if (!skill) return;
     const scaling = describeSkillStatScaling(skill, f, data);
     if (scaling) addSkillImpacts(byStat, skill, slotIndex, scaling, f.ap);

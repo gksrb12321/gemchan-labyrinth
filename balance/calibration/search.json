@@ -1,0 +1,5854 @@
+{
+  "trainStart": 120000,
+  "seedsPerBoss": 80,
+  "globalGrid": [
+    [
+      23,
+      0.55,
+      1.65,
+      8,
+      [
+        0.82,
+        0.65,
+        0.5
+      ]
+    ],
+    [
+      19,
+      0.65,
+      1.45,
+      5,
+      [
+        0.9,
+        0.8,
+        0.7
+      ]
+    ],
+    [
+      27,
+      0.6,
+      1.5,
+      6,
+      [
+        0.8,
+        0.6,
+        0.4
+      ]
+    ],
+    [
+      24,
+      0.7,
+      1.4,
+      6,
+      [
+        0.85,
+        0.7,
+        0.55
+      ]
+    ],
+    [
+      23,
+      0.7,
+      1.55,
+      8,
+      [
+        0.8,
+        0.6,
+        0.4
+      ]
+    ],
+    [
+      25,
+      0.75,
+      1.5,
+      8,
+      [
+        0.85,
+        0.65,
+        0.45
+      ]
+    ],
+    [
+      22,
+      0.6,
+      1.8,
+      5,
+      [
+        0.8,
+        0.6,
+        0.4
+      ]
+    ],
+    [
+      25,
+      0.65,
+      1.65,
+      6,
+      [
+        0.82,
+        0.65,
+        0.5
+      ]
+    ]
+  ],
+  "initial": {
+    "posture": {
+      "일반": 45,
+      "정예": 75,
+      "수문장": 100,
+      "최종 보스": 100
+    },
+    "perAttackAP": 5,
+    "correctBonus": 27,
+    "counterDamageTaken": 0.6,
+    "breakPower": 1.5,
+    "breakMP": 6,
+    "repeatPower": [
+      1,
+      0.8,
+      0.6,
+      0.4
+    ],
+    "tutorialRepeatFloor": 0.9,
+    "reactions": true,
+    "mechanics": true,
+    "counterPower": [
+      1,
+      1.35,
+      1.6,
+      1.45,
+      1.6,
+      1.25,
+      1.05,
+      1.45,
+      1.4,
+      1.4
+    ],
+    "tutorialBossGuard": 0.55
+  },
+  "globalCosts": [
+    0.840625,
+    0.819375,
+    0.63,
+    0.851875,
+    0.8187500000000001,
+    2.46125,
+    0.881875,
+    0.7425
+  ],
+  "globalChoice": 2,
+  "first": [
+    [
+      {
+        "candidate": 0,
+        "floor": 1,
+        "cost": 0.86875,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9.262,
+            "loss": 0.7375
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9,
+            "loss": 1.0
+          }
+        ]
+      },
+      {
+        "candidate": 1,
+        "floor": 1,
+        "cost": 0.775,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9.738,
+            "loss": 0.4375
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9.412,
+            "loss": 1.1125
+          }
+        ]
+      },
+      {
+        "candidate": 2,
+        "floor": 1,
+        "cost": 0.8125,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 10.85,
+            "loss": 0.9
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9.275,
+            "loss": 0.725
+          }
+        ]
+      },
+      {
+        "candidate": 3,
+        "floor": 1,
+        "cost": 0.7375,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9.762,
+            "loss": 0.4625
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9.588,
+            "loss": 1.0125
+          }
+        ]
+      },
+      {
+        "candidate": 4,
+        "floor": 1,
+        "cost": 0.7875,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9.425,
+            "loss": 0.575
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9,
+            "loss": 1.0
+          }
+        ]
+      },
+      {
+        "candidate": 5,
+        "floor": 1,
+        "cost": 0.91875,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 10.875,
+            "loss": 1.125
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9.287,
+            "loss": 0.7125
+          }
+        ]
+      },
+      {
+        "candidate": 6,
+        "floor": 1,
+        "cost": 0.99375,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9.012,
+            "loss": 0.9875
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9,
+            "loss": 1.0
+          }
+        ]
+      },
+      {
+        "candidate": 7,
+        "floor": 1,
+        "cost": 0.95625,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 10.65,
+            "loss": 1.1
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9.188,
+            "loss": 0.8125
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 0,
+        "floor": 2,
+        "cost": 0.46875,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.675,
+            "loss": 0.35
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.412,
+            "loss": 0.5875
+          }
+        ]
+      },
+      {
+        "candidate": 1,
+        "floor": 2,
+        "cost": 0.275,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.9,
+            "loss": 0.15
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.6,
+            "loss": 0.4
+          }
+        ]
+      },
+      {
+        "candidate": 2,
+        "floor": 2,
+        "cost": 0.23125,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.875,
+            "loss": 0.125
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.662,
+            "loss": 0.3375
+          }
+        ]
+      },
+      {
+        "candidate": 3,
+        "floor": 2,
+        "cost": 0.24375,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.963,
+            "loss": 0.1375
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.675,
+            "loss": 0.35
+          }
+        ]
+      },
+      {
+        "candidate": 4,
+        "floor": 2,
+        "cost": 0.35624999999999996,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.825,
+            "loss": 0.2
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.488,
+            "loss": 0.5125
+          }
+        ]
+      },
+      {
+        "candidate": 5,
+        "floor": 2,
+        "cost": 17.8125,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 52,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.827,
+            "loss": 35.2125
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.588,
+            "loss": 0.4125
+          }
+        ]
+      },
+      {
+        "candidate": 6,
+        "floor": 2,
+        "cost": 0.6375,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.525,
+            "loss": 0.475
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.2,
+            "loss": 0.8
+          }
+        ]
+      },
+      {
+        "candidate": 7,
+        "floor": 2,
+        "cost": 0.46875,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.675,
+            "loss": 0.35
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.412,
+            "loss": 0.5875
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 0,
+        "floor": 3,
+        "cost": 1.05625,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.025,
+            "loss": 0.975
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.637,
+            "loss": 1.1375
+          }
+        ]
+      },
+      {
+        "candidate": 1,
+        "floor": 3,
+        "cost": 1.05625,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.2,
+            "loss": 0.8
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 11.012,
+            "loss": 1.3125
+          }
+        ]
+      },
+      {
+        "candidate": 2,
+        "floor": 3,
+        "cost": 0.73125,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 9.275,
+            "loss": 1.025
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.113,
+            "loss": 0.4375
+          }
+        ]
+      },
+      {
+        "candidate": 3,
+        "floor": 3,
+        "cost": 1.05625,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.25,
+            "loss": 0.775
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 11.088,
+            "loss": 1.3375
+          }
+        ]
+      },
+      {
+        "candidate": 4,
+        "floor": 3,
+        "cost": 1.075,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.088,
+            "loss": 0.9125
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.838,
+            "loss": 1.2375
+          }
+        ]
+      },
+      {
+        "candidate": 5,
+        "floor": 3,
+        "cost": 0.70625,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.425,
+            "loss": 0.6
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.488,
+            "loss": 0.8125
+          }
+        ]
+      },
+      {
+        "candidate": 6,
+        "floor": 3,
+        "cost": 0.9375,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9,
+            "loss": 1.0
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.375,
+            "loss": 0.875
+          }
+        ]
+      },
+      {
+        "candidate": 7,
+        "floor": 3,
+        "cost": 0.775,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.225,
+            "loss": 0.775
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.15,
+            "loss": 0.775
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 0,
+        "floor": 4,
+        "cost": 0.4625,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.512,
+            "loss": 0.5625
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.012,
+            "loss": 0.3625
+          }
+        ]
+      },
+      {
+        "candidate": 1,
+        "floor": 4,
+        "cost": 0.4625,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.012,
+            "loss": 0.4625
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.338,
+            "loss": 0.4625
+          }
+        ]
+      },
+      {
+        "candidate": 2,
+        "floor": 4,
+        "cost": 0.33125,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.975,
+            "loss": 0.225
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.762,
+            "loss": 0.4375
+          }
+        ]
+      },
+      {
+        "candidate": 3,
+        "floor": 4,
+        "cost": 0.48125,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.137,
+            "loss": 0.4625
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.4,
+            "loss": 0.5
+          }
+        ]
+      },
+      {
+        "candidate": 4,
+        "floor": 4,
+        "cost": 0.45625000000000004,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.725,
+            "loss": 0.525
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.213,
+            "loss": 0.3875
+          }
+        ]
+      },
+      {
+        "candidate": 5,
+        "floor": 4,
+        "cost": 0.44375,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.25,
+            "loss": 0.45
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.762,
+            "loss": 0.4375
+          }
+        ]
+      },
+      {
+        "candidate": 6,
+        "floor": 4,
+        "cost": 0.61875,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.225,
+            "loss": 0.775
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.688,
+            "loss": 0.4625
+          }
+        ]
+      },
+      {
+        "candidate": 7,
+        "floor": 4,
+        "cost": 0.48750000000000004,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.975,
+            "loss": 0.325
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.35,
+            "loss": 0.65
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 0,
+        "floor": 5,
+        "cost": 0.71875,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.425,
+            "loss": 0.625
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.537,
+            "loss": 0.8125
+          }
+        ]
+      },
+      {
+        "candidate": 1,
+        "floor": 5,
+        "cost": 0.7625,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.887,
+            "loss": 0.3875
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 10.838,
+            "loss": 1.1375
+          }
+        ]
+      },
+      {
+        "candidate": 2,
+        "floor": 5,
+        "cost": 0.25,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.95,
+            "loss": 0.175
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.7,
+            "loss": 0.325
+          }
+        ]
+      },
+      {
+        "candidate": 3,
+        "floor": 5,
+        "cost": 0.9312499999999999,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.075,
+            "loss": 0.4
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 11.012,
+            "loss": 1.4625
+          }
+        ]
+      },
+      {
+        "candidate": 4,
+        "floor": 5,
+        "cost": 0.76875,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.65,
+            "loss": 0.525
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 10.662,
+            "loss": 1.0125
+          }
+        ]
+      },
+      {
+        "candidate": 5,
+        "floor": 5,
+        "cost": 0.575,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.175,
+            "loss": 0.425
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.725,
+            "loss": 0.725
+          }
+        ]
+      },
+      {
+        "candidate": 6,
+        "floor": 5,
+        "cost": 0.7375,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.2,
+            "loss": 0.825
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.175,
+            "loss": 0.65
+          }
+        ]
+      },
+      {
+        "candidate": 7,
+        "floor": 5,
+        "cost": 0.50625,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.887,
+            "loss": 0.3625
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.525,
+            "loss": 0.65
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 0,
+        "floor": 6,
+        "cost": 1.00625,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.537,
+            "loss": 0.9375
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.8,
+            "loss": 1.075
+          }
+        ]
+      },
+      {
+        "candidate": 1,
+        "floor": 6,
+        "cost": 1.20625,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 9.9,
+            "loss": 1.1
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 10.113,
+            "loss": 1.3125
+          }
+        ]
+      },
+      {
+        "candidate": 2,
+        "floor": 6,
+        "cost": 0.71875,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 9.875,
+            "loss": 0.775
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.863,
+            "loss": 0.6625
+          }
+        ]
+      },
+      {
+        "candidate": 3,
+        "floor": 6,
+        "cost": 1.2937500000000002,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 9.988,
+            "loss": 1.1125
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 4,
+            "bladeWins": null,
+            "mean": 10.225,
+            "loss": 1.475
+          }
+        ]
+      },
+      {
+        "candidate": 4,
+        "floor": 6,
+        "cost": 0.9875,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 9.738,
+            "loss": 0.9625
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.988,
+            "loss": 1.0125
+          }
+        ]
+      },
+      {
+        "candidate": 5,
+        "floor": 6,
+        "cost": 0.625,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.863,
+            "loss": 0.5875
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.863,
+            "loss": 0.6625
+          }
+        ]
+      },
+      {
+        "candidate": 6,
+        "floor": 6,
+        "cost": 0.98125,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.387,
+            "loss": 0.9875
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.6,
+            "loss": 0.975
+          }
+        ]
+      },
+      {
+        "candidate": 7,
+        "floor": 6,
+        "cost": 0.65,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.713,
+            "loss": 0.6125
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.613,
+            "loss": 0.6875
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 0,
+        "floor": 7,
+        "cost": 0.76875,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.625,
+            "loss": 0.75
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.213,
+            "loss": 0.7875
+          }
+        ]
+      },
+      {
+        "candidate": 1,
+        "floor": 7,
+        "cost": 0.7625,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.95,
+            "loss": 1.0
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.475,
+            "loss": 0.525
+          }
+        ]
+      },
+      {
+        "candidate": 2,
+        "floor": 7,
+        "cost": 0.65,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.662,
+            "loss": 0.7375
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.438,
+            "loss": 0.5625
+          }
+        ]
+      },
+      {
+        "candidate": 3,
+        "floor": 7,
+        "cost": 0.8125,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 11.113,
+            "loss": 1.1625
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.537,
+            "loss": 0.4625
+          }
+        ]
+      },
+      {
+        "candidate": 4,
+        "floor": 7,
+        "cost": 0.7562500000000001,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.787,
+            "loss": 0.8625
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.35,
+            "loss": 0.65
+          }
+        ]
+      },
+      {
+        "candidate": 5,
+        "floor": 7,
+        "cost": 0.7437499999999999,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.863,
+            "loss": 0.9125
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.425,
+            "loss": 0.575
+          }
+        ]
+      },
+      {
+        "candidate": 6,
+        "floor": 7,
+        "cost": 0.75,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.338,
+            "loss": 0.6375
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.137,
+            "loss": 0.8625
+          }
+        ]
+      },
+      {
+        "candidate": 7,
+        "floor": 7,
+        "cost": 0.76875,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.625,
+            "loss": 0.75
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.213,
+            "loss": 0.7875
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 0,
+        "floor": 8,
+        "cost": 0.875,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.15,
+            "loss": 0.875
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.525,
+            "loss": 0.875
+          }
+        ]
+      },
+      {
+        "candidate": 1,
+        "floor": 8,
+        "cost": 0.9625,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.338,
+            "loss": 0.7375
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.988,
+            "loss": 1.1875
+          }
+        ]
+      },
+      {
+        "candidate": 2,
+        "floor": 8,
+        "cost": 0.41875,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.412,
+            "loss": 0.6125
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.025,
+            "loss": 0.225
+          }
+        ]
+      },
+      {
+        "candidate": 3,
+        "floor": 8,
+        "cost": 1.0,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.412,
+            "loss": 0.7125
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 11.113,
+            "loss": 1.2875
+          }
+        ]
+      },
+      {
+        "candidate": 4,
+        "floor": 8,
+        "cost": 0.9875,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.25,
+            "loss": 0.8
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.875,
+            "loss": 1.175
+          }
+        ]
+      },
+      {
+        "candidate": 5,
+        "floor": 8,
+        "cost": 0.80625,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.55,
+            "loss": 0.775
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.488,
+            "loss": 0.8375
+          }
+        ]
+      },
+      {
+        "candidate": 6,
+        "floor": 8,
+        "cost": 0.8125,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.037,
+            "loss": 0.9625
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.162,
+            "loss": 0.6625
+          }
+        ]
+      },
+      {
+        "candidate": 7,
+        "floor": 8,
+        "cost": 0.6375,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.262,
+            "loss": 0.4875
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.188,
+            "loss": 0.7875
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 0,
+        "floor": 9,
+        "cost": 1.3,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.887,
+            "loss": 0.7125
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 5,
+            "bladeWins": null,
+            "mean": 8.887,
+            "loss": 1.8875
+          }
+        ]
+      },
+      {
+        "candidate": 1,
+        "floor": 9,
+        "cost": 1.2,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.125,
+            "loss": 0.725
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 4,
+            "bladeWins": null,
+            "mean": 9.025,
+            "loss": 1.675
+          }
+        ]
+      },
+      {
+        "candidate": 2,
+        "floor": 9,
+        "cost": 1.2312500000000002,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.425,
+            "loss": 0.675
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 4,
+            "bladeWins": null,
+            "mean": 9.113,
+            "loss": 1.7875
+          }
+        ]
+      },
+      {
+        "candidate": 3,
+        "floor": 9,
+        "cost": 1.225,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.213,
+            "loss": 0.7875
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 4,
+            "bladeWins": null,
+            "mean": 9.062,
+            "loss": 1.6625
+          }
+        ]
+      },
+      {
+        "candidate": 4,
+        "floor": 9,
+        "cost": 1.2937500000000002,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.988,
+            "loss": 0.7375
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 5,
+            "bladeWins": null,
+            "mean": 8.95,
+            "loss": 1.85
+          }
+        ]
+      },
+      {
+        "candidate": 5,
+        "floor": 9,
+        "cost": 1.25625,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.05,
+            "loss": 0.725
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 4,
+            "bladeWins": null,
+            "mean": 9.113,
+            "loss": 1.7875
+          }
+        ]
+      },
+      {
+        "candidate": 6,
+        "floor": 9,
+        "cost": 1.35,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.7,
+            "loss": 0.75
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 5,
+            "bladeWins": null,
+            "mean": 8.825,
+            "loss": 1.95
+          }
+        ]
+      },
+      {
+        "candidate": 7,
+        "floor": 9,
+        "cost": 1.28125,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.887,
+            "loss": 0.7125
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 4,
+            "bladeWins": null,
+            "mean": 8.9,
+            "loss": 1.85
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 0,
+        "floor": 10,
+        "cost": 0.88125,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.65,
+            "loss": 0.75
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8.988,
+            "loss": 1.0125
+          }
+        ]
+      },
+      {
+        "candidate": 1,
+        "floor": 10,
+        "cost": 0.73125,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.213,
+            "loss": 0.5375
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.325,
+            "loss": 0.925
+          }
+        ]
+      },
+      {
+        "candidate": 2,
+        "floor": 10,
+        "cost": 0.925,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.975,
+            "loss": 0.55
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.45,
+            "loss": 1.3
+          }
+        ]
+      },
+      {
+        "candidate": 3,
+        "floor": 10,
+        "cost": 0.7375,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.45,
+            "loss": 0.65
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.425,
+            "loss": 0.825
+          }
+        ]
+      },
+      {
+        "candidate": 4,
+        "floor": 10,
+        "cost": 0.71875,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.1,
+            "loss": 0.65
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.213,
+            "loss": 0.7875
+          }
+        ]
+      },
+      {
+        "candidate": 5,
+        "floor": 10,
+        "cost": 0.725,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.213,
+            "loss": 0.5375
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.562,
+            "loss": 0.9125
+          }
+        ]
+      },
+      {
+        "candidate": 6,
+        "floor": 10,
+        "cost": 1.0,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.35,
+            "loss": 0.725
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8.725,
+            "loss": 1.275
+          }
+        ]
+      },
+      {
+        "candidate": 7,
+        "floor": 10,
+        "cost": 0.89375,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.65,
+            "loss": 0.75
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.137,
+            "loss": 1.0375
+          }
+        ]
+      }
+    ]
+  ],
+  "second": [
+    [
+      {
+        "candidate": "0.5/0.8",
+        "floor": 1,
+        "cost": 46.49375,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 15,
+            "bladeWins": 14,
+            "mean": 11.863,
+            "loss": 86.6125
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 75,
+            "mean": 10.05,
+            "loss": 6.375
+          }
+        ]
+      },
+      {
+        "candidate": "0.5/0.85",
+        "floor": 1,
+        "cost": 45.86875,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 15,
+            "bladeWins": 15,
+            "mean": 11.863,
+            "loss": 85.3625
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 75,
+            "mean": 10.05,
+            "loss": 6.375
+          }
+        ]
+      },
+      {
+        "candidate": "0.5/0.9",
+        "floor": 1,
+        "cost": 6.3625,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 14,
+            "bladeWins": 73,
+            "mean": 11.812,
+            "loss": 12.6625
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9.938,
+            "loss": 0.0625
+          }
+        ]
+      },
+      {
+        "candidate": "0.55/0.8",
+        "floor": 1,
+        "cost": 41.475,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 17,
+            "mean": 11,
+            "loss": 79.8
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 78,
+            "mean": 9.35,
+            "loss": 3.15
+          }
+        ]
+      },
+      {
+        "candidate": "0.55/0.85",
+        "floor": 1,
+        "cost": 34.5625,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 26,
+            "mean": 10.887,
+            "loss": 68.4375
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9.312,
+            "loss": 0.6875
+          }
+        ]
+      },
+      {
+        "candidate": "0.55/0.9",
+        "floor": 1,
+        "cost": 0.8125,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 10.85,
+            "loss": 0.9
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9.275,
+            "loss": 0.725
+          }
+        ]
+      },
+      {
+        "candidate": "0.6/0.8",
+        "floor": 1,
+        "cost": 34.25,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 27,
+            "mean": 9.375,
+            "loss": 67.475
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 8.975,
+            "loss": 1.025
+          }
+        ]
+      },
+      {
+        "candidate": "0.6/0.85",
+        "floor": 1,
+        "cost": 8.6625,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 68,
+            "mean": 9.213,
+            "loss": 16.2625
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 8.938,
+            "loss": 1.0625
+          }
+        ]
+      },
+      {
+        "candidate": "0.6/0.9",
+        "floor": 1,
+        "cost": 1.1875,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 9.162,
+            "loss": 1.3125
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 80,
+            "mean": 8.938,
+            "loss": 1.0625
+          }
+        ]
+      },
+      {
+        "candidate": "0.65/0.8",
+        "floor": 1,
+        "cost": 9.59375,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": 68,
+            "mean": 7.975,
+            "loss": 17.325
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": 80,
+            "mean": 8.438,
+            "loss": 1.8625
+          }
+        ]
+      },
+      {
+        "candidate": "0.65/0.85",
+        "floor": 1,
+        "cost": 2.09375,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": 80,
+            "mean": 7.975,
+            "loss": 2.325
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": 80,
+            "mean": 8.438,
+            "loss": 1.8625
+          }
+        ]
+      },
+      {
+        "candidate": "0.65/0.9",
+        "floor": 1,
+        "cost": 2.09375,
+        "groups": [
+          {
+            "id": "mirror_warden",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": 80,
+            "mean": 7.975,
+            "loss": 2.325
+          },
+          {
+            "id": "boss_mirror_glazier",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": 80,
+            "mean": 8.438,
+            "loss": 1.8625
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 1.0,
+        "floor": 2,
+        "cost": 82.8375,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 2,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 11,
+            "loss": 97.525
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 26,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 12,
+            "loss": 68.15
+          }
+        ]
+      },
+      {
+        "candidate": 1.05,
+        "floor": 2,
+        "cost": 59.475,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 13,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 10.923,
+            "loss": 83.9
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 53,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 11.962,
+            "loss": 35.05
+          }
+        ]
+      },
+      {
+        "candidate": 1.1,
+        "floor": 2,
+        "cost": 28.375,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 40,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 10.725,
+            "loss": 50.3625
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 76,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 11.461,
+            "loss": 6.3875
+          }
+        ]
+      },
+      {
+        "candidate": 1.15,
+        "floor": 2,
+        "cost": 13.69375,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 59,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 10.356,
+            "loss": 26.5125
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 10.875,
+            "loss": 0.875
+          }
+        ]
+      },
+      {
+        "candidate": 1.2,
+        "floor": 2,
+        "cost": 0.2375,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 10.262,
+            "loss": 0.2625
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 10.213,
+            "loss": 0.2125
+          }
+        ]
+      },
+      {
+        "candidate": 1.25,
+        "floor": 2,
+        "cost": 0.0375,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 10.037,
+            "loss": 0.0375
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 10.012,
+            "loss": 0.0375
+          }
+        ]
+      },
+      {
+        "candidate": 1.3,
+        "floor": 2,
+        "cost": 0.08125,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.975,
+            "loss": 0.025
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.863,
+            "loss": 0.1375
+          }
+        ]
+      },
+      {
+        "candidate": 1.35,
+        "floor": 2,
+        "cost": 0.23125,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.875,
+            "loss": 0.125
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.662,
+            "loss": 0.3375
+          }
+        ]
+      },
+      {
+        "candidate": 1.4,
+        "floor": 2,
+        "cost": 0.46875,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.688,
+            "loss": 0.3125
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.375,
+            "loss": 0.625
+          }
+        ]
+      },
+      {
+        "candidate": 1.45,
+        "floor": 2,
+        "cost": 0.79375,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.425,
+            "loss": 0.575
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 8.988,
+            "loss": 1.0125
+          }
+        ]
+      },
+      {
+        "candidate": 1.5,
+        "floor": 2,
+        "cost": 1.14375,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 9.012,
+            "loss": 0.9875
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 8.7,
+            "loss": 1.3
+          }
+        ]
+      },
+      {
+        "candidate": 1.55,
+        "floor": 2,
+        "cost": 1.53125,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": 0,
+            "mean": 8.738,
+            "loss": 1.2625
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": 0,
+            "mean": 8.35,
+            "loss": 1.8
+          }
+        ]
+      },
+      {
+        "candidate": 1.6,
+        "floor": 2,
+        "cost": 2.44375,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": 0,
+            "mean": 8.412,
+            "loss": 1.8875
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 7,
+            "bladeWins": 0,
+            "mean": 8.05,
+            "loss": 3.0
+          }
+        ]
+      },
+      {
+        "candidate": 1.65,
+        "floor": 2,
+        "cost": 3.0875,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 5,
+            "bladeWins": 0,
+            "mean": 8.162,
+            "loss": 2.5875
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 10,
+            "bladeWins": 0,
+            "mean": 7.912,
+            "loss": 3.5875
+          }
+        ]
+      },
+      {
+        "candidate": 1.7,
+        "floor": 2,
+        "cost": 4.74375,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 10,
+            "bladeWins": 0,
+            "mean": 7.912,
+            "loss": 3.5875
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 24,
+            "bladeWins": 0,
+            "mean": 7.7,
+            "loss": 5.9
+          }
+        ]
+      },
+      {
+        "candidate": 1.75,
+        "floor": 2,
+        "cost": 6.61875,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 22,
+            "bladeWins": 0,
+            "mean": 7.763,
+            "loss": 5.5375
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 35,
+            "bladeWins": 0,
+            "mean": 7.55,
+            "loss": 7.7
+          }
+        ]
+      },
+      {
+        "candidate": 1.8,
+        "floor": 2,
+        "cost": 9.10625,
+        "groups": [
+          {
+            "id": "boss_venoma",
+            "wins": 80,
+            "outside": 29,
+            "bladeWins": 0,
+            "mean": 7.625,
+            "loss": 6.725
+          },
+          {
+            "id": "boss_briar_queen",
+            "wins": 80,
+            "outside": 58,
+            "bladeWins": 0,
+            "mean": 7.213,
+            "loss": 11.4875
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 1.0,
+        "floor": 3,
+        "cost": 16.73125,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 80,
+            "bladeWins": null,
+            "mean": 14.512,
+            "loss": 16.5125
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 80,
+            "bladeWins": null,
+            "mean": 14.95,
+            "loss": 16.95
+          }
+        ]
+      },
+      {
+        "candidate": 1.05,
+        "floor": 3,
+        "cost": 16.15625,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 80,
+            "bladeWins": null,
+            "mean": 13.938,
+            "loss": 15.9375
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 79,
+            "bladeWins": null,
+            "mean": 14.525,
+            "loss": 16.375
+          }
+        ]
+      },
+      {
+        "candidate": 1.1,
+        "floor": 3,
+        "cost": 14.943750000000001,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 78,
+            "bladeWins": null,
+            "mean": 13.325,
+            "loss": 15.025
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 74,
+            "bladeWins": null,
+            "mean": 13.762,
+            "loss": 14.8625
+          }
+        ]
+      },
+      {
+        "candidate": 1.15,
+        "floor": 3,
+        "cost": 13.2875,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 72,
+            "bladeWins": null,
+            "mean": 12.988,
+            "loss": 13.7875
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 64,
+            "bladeWins": null,
+            "mean": 13.188,
+            "loss": 12.7875
+          }
+        ]
+      },
+      {
+        "candidate": 1.2,
+        "floor": 3,
+        "cost": 11.09375,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 63,
+            "bladeWins": null,
+            "mean": 12.65,
+            "loss": 12.1
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 50,
+            "bladeWins": null,
+            "mean": 12.588,
+            "loss": 10.0875
+          }
+        ]
+      },
+      {
+        "candidate": 1.25,
+        "floor": 3,
+        "cost": 7.1625,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 42,
+            "bladeWins": null,
+            "mean": 12.2,
+            "loss": 8.5
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 25,
+            "bladeWins": null,
+            "mean": 12.075,
+            "loss": 5.825
+          }
+        ]
+      },
+      {
+        "candidate": 1.3,
+        "floor": 3,
+        "cost": 4.65,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 24,
+            "bladeWins": null,
+            "mean": 11.65,
+            "loss": 5.25
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 15,
+            "bladeWins": null,
+            "mean": 11.8,
+            "loss": 4.05
+          }
+        ]
+      },
+      {
+        "candidate": 1.35,
+        "floor": 3,
+        "cost": 2.325,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 8,
+            "bladeWins": null,
+            "mean": 10.887,
+            "loss": 2.1375
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 7,
+            "bladeWins": null,
+            "mean": 11.463,
+            "loss": 2.5125
+          }
+        ]
+      },
+      {
+        "candidate": 1.4,
+        "floor": 3,
+        "cost": 1.1625,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 10.363,
+            "loss": 0.7625
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 11.113,
+            "loss": 1.5625
+          }
+        ]
+      },
+      {
+        "candidate": 1.45,
+        "floor": 3,
+        "cost": 0.7,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.025,
+            "loss": 0.425
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.8,
+            "loss": 0.975
+          }
+        ]
+      },
+      {
+        "candidate": 1.5,
+        "floor": 3,
+        "cost": 0.475,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.812,
+            "loss": 0.2875
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.588,
+            "loss": 0.6625
+          }
+        ]
+      },
+      {
+        "candidate": 1.55,
+        "floor": 3,
+        "cost": 0.48124999999999996,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.537,
+            "loss": 0.4875
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.3,
+            "loss": 0.475
+          }
+        ]
+      },
+      {
+        "candidate": 1.6,
+        "floor": 3,
+        "cost": 0.73125,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 9.275,
+            "loss": 1.025
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.113,
+            "loss": 0.4375
+          }
+        ]
+      },
+      {
+        "candidate": 1.65,
+        "floor": 3,
+        "cost": 0.8562500000000001,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 9.1,
+            "loss": 1.35
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.762,
+            "loss": 0.3625
+          }
+        ]
+      },
+      {
+        "candidate": 1.7,
+        "floor": 3,
+        "cost": 1.25625,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 6,
+            "bladeWins": null,
+            "mean": 8.963,
+            "loss": 1.9375
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.45,
+            "loss": 0.575
+          }
+        ]
+      },
+      {
+        "candidate": 1.75,
+        "floor": 3,
+        "cost": 1.6624999999999999,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 9,
+            "bladeWins": null,
+            "mean": 8.738,
+            "loss": 2.6125
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.312,
+            "loss": 0.7125
+          }
+        ]
+      },
+      {
+        "candidate": 1.8,
+        "floor": 3,
+        "cost": 2.1,
+        "groups": [
+          {
+            "id": "boss_proto03",
+            "wins": 80,
+            "outside": 10,
+            "bladeWins": null,
+            "mean": 8.537,
+            "loss": 2.9625
+          },
+          {
+            "id": "boss_dynamo",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 8.938,
+            "loss": 1.2375
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 1.0,
+        "floor": 4,
+        "cost": 14.837499999999999,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 80,
+            "bladeWins": null,
+            "mean": 14.275,
+            "loss": 16.275
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 69,
+            "bladeWins": null,
+            "mean": 13.05,
+            "loss": 13.4
+          }
+        ]
+      },
+      {
+        "candidate": 1.05,
+        "floor": 4,
+        "cost": 12.86875,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 79,
+            "bladeWins": null,
+            "mean": 13.525,
+            "loss": 15.375
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 52,
+            "bladeWins": null,
+            "mean": 12.562,
+            "loss": 10.3625
+          }
+        ]
+      },
+      {
+        "candidate": 1.1,
+        "floor": 4,
+        "cost": 10.4375,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 77,
+            "bladeWins": null,
+            "mean": 13.088,
+            "loss": 14.6375
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 28,
+            "bladeWins": null,
+            "mean": 12.037,
+            "loss": 6.2375
+          }
+        ]
+      },
+      {
+        "candidate": 1.15,
+        "floor": 4,
+        "cost": 7.94375,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 68,
+            "bladeWins": null,
+            "mean": 12.812,
+            "loss": 13.0125
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 9,
+            "bladeWins": null,
+            "mean": 11.525,
+            "loss": 2.875
+          }
+        ]
+      },
+      {
+        "candidate": 1.2,
+        "floor": 4,
+        "cost": 5.69375,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 52,
+            "bladeWins": null,
+            "mean": 12.488,
+            "loss": 10.2875
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 11.1,
+            "loss": 1.1
+          }
+        ]
+      },
+      {
+        "candidate": 1.25,
+        "floor": 4,
+        "cost": 3.4125,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 27,
+            "bladeWins": null,
+            "mean": 11.9,
+            "loss": 5.95
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.85,
+            "loss": 0.875
+          }
+        ]
+      },
+      {
+        "candidate": 1.3,
+        "floor": 4,
+        "cost": 1.2875,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 5,
+            "bladeWins": null,
+            "mean": 11.2,
+            "loss": 1.95
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.575,
+            "loss": 0.625
+          }
+        ]
+      },
+      {
+        "candidate": 1.35,
+        "floor": 4,
+        "cost": 0.68125,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 10.625,
+            "loss": 0.925
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.287,
+            "loss": 0.4375
+          }
+        ]
+      },
+      {
+        "candidate": 1.4,
+        "floor": 4,
+        "cost": 0.38125,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.2,
+            "loss": 0.4
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.988,
+            "loss": 0.3625
+          }
+        ]
+      },
+      {
+        "candidate": 1.45,
+        "floor": 4,
+        "cost": 0.33125,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.975,
+            "loss": 0.225
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.762,
+            "loss": 0.4375
+          }
+        ]
+      },
+      {
+        "candidate": 1.5,
+        "floor": 4,
+        "cost": 0.45625000000000004,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.75,
+            "loss": 0.325
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.488,
+            "loss": 0.5875
+          }
+        ]
+      },
+      {
+        "candidate": 1.55,
+        "floor": 4,
+        "cost": 0.65625,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.525,
+            "loss": 0.5
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.188,
+            "loss": 0.8125
+          }
+        ]
+      },
+      {
+        "candidate": 1.6,
+        "floor": 4,
+        "cost": 0.84375,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.262,
+            "loss": 0.7375
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.05,
+            "loss": 0.95
+          }
+        ]
+      },
+      {
+        "candidate": 1.65,
+        "floor": 4,
+        "cost": 1.18125,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.05,
+            "loss": 1.1
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 8.887,
+            "loss": 1.2625
+          }
+        ]
+      },
+      {
+        "candidate": 1.7,
+        "floor": 4,
+        "cost": 1.85,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 8.85,
+            "loss": 1.6
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 5,
+            "bladeWins": null,
+            "mean": 8.65,
+            "loss": 2.1
+          }
+        ]
+      },
+      {
+        "candidate": 1.75,
+        "floor": 4,
+        "cost": 2.2750000000000004,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 7,
+            "bladeWins": null,
+            "mean": 8.662,
+            "loss": 2.3875
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 5,
+            "bladeWins": null,
+            "mean": 8.588,
+            "loss": 2.1625
+          }
+        ]
+      },
+      {
+        "candidate": 1.8,
+        "floor": 4,
+        "cost": 3.1875,
+        "groups": [
+          {
+            "id": "boss_glacia",
+            "wins": 80,
+            "outside": 12,
+            "bladeWins": null,
+            "mean": 8.425,
+            "loss": 3.375
+          },
+          {
+            "id": "boss_snowbinder",
+            "wins": 80,
+            "outside": 10,
+            "bladeWins": null,
+            "mean": 8.5,
+            "loss": 3.0
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 1.0,
+        "floor": 5,
+        "cost": 16.15,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 79,
+            "bladeWins": null,
+            "mean": 14.125,
+            "loss": 15.975
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 80,
+            "bladeWins": null,
+            "mean": 14.325,
+            "loss": 16.325
+          }
+        ]
+      },
+      {
+        "candidate": 1.05,
+        "floor": 5,
+        "cost": 15.425,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 76,
+            "bladeWins": null,
+            "mean": 13.75,
+            "loss": 15.15
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 80,
+            "bladeWins": null,
+            "mean": 13.7,
+            "loss": 15.7
+          }
+        ]
+      },
+      {
+        "candidate": 1.1,
+        "floor": 5,
+        "cost": 14.1625,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 67,
+            "bladeWins": null,
+            "mean": 13.213,
+            "loss": 13.2625
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 79,
+            "bladeWins": null,
+            "mean": 13.213,
+            "loss": 15.0625
+          }
+        ]
+      },
+      {
+        "candidate": 1.15,
+        "floor": 5,
+        "cost": 12.25625,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 51,
+            "bladeWins": null,
+            "mean": 12.787,
+            "loss": 10.4375
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 74,
+            "bladeWins": null,
+            "mean": 12.975,
+            "loss": 14.075
+          }
+        ]
+      },
+      {
+        "candidate": 1.2,
+        "floor": 5,
+        "cost": 8.93125,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 28,
+            "bladeWins": null,
+            "mean": 12.3,
+            "loss": 6.5
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 58,
+            "bladeWins": null,
+            "mean": 12.662,
+            "loss": 11.3625
+          }
+        ]
+      },
+      {
+        "candidate": 1.25,
+        "floor": 5,
+        "cost": 5.362500000000001,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 11,
+            "bladeWins": null,
+            "mean": 11.988,
+            "loss": 3.6375
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 33,
+            "bladeWins": null,
+            "mean": 12.137,
+            "loss": 7.0875
+          }
+        ]
+      },
+      {
+        "candidate": 1.3,
+        "floor": 5,
+        "cost": 3.24375,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 4,
+            "bladeWins": null,
+            "mean": 11.6,
+            "loss": 2.2
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 18,
+            "bladeWins": null,
+            "mean": 11.588,
+            "loss": 4.2875
+          }
+        ]
+      },
+      {
+        "candidate": 1.35,
+        "floor": 5,
+        "cost": 1.775,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 11.325,
+            "loss": 1.625
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 6,
+            "bladeWins": null,
+            "mean": 11.025,
+            "loss": 1.925
+          }
+        ]
+      },
+      {
+        "candidate": 1.4,
+        "floor": 5,
+        "cost": 0.86875,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.863,
+            "loss": 0.8625
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 10.55,
+            "loss": 0.875
+          }
+        ]
+      },
+      {
+        "candidate": 1.45,
+        "floor": 5,
+        "cost": 0.46875,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.45,
+            "loss": 0.475
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.262,
+            "loss": 0.4625
+          }
+        ]
+      },
+      {
+        "candidate": 1.5,
+        "floor": 5,
+        "cost": 0.26875,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.3,
+            "loss": 0.35
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.062,
+            "loss": 0.1875
+          }
+        ]
+      },
+      {
+        "candidate": 1.55,
+        "floor": 5,
+        "cost": 0.19375,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.075,
+            "loss": 0.2
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.887,
+            "loss": 0.1875
+          }
+        ]
+      },
+      {
+        "candidate": 1.6,
+        "floor": 5,
+        "cost": 0.25,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.95,
+            "loss": 0.175
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.7,
+            "loss": 0.325
+          }
+        ]
+      },
+      {
+        "candidate": 1.65,
+        "floor": 5,
+        "cost": 0.40625,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.787,
+            "loss": 0.2625
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.45,
+            "loss": 0.55
+          }
+        ]
+      },
+      {
+        "candidate": 1.7,
+        "floor": 5,
+        "cost": 0.59375,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.55,
+            "loss": 0.45
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.262,
+            "loss": 0.7375
+          }
+        ]
+      },
+      {
+        "candidate": 1.75,
+        "floor": 5,
+        "cost": 0.84375,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.363,
+            "loss": 0.6375
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.1,
+            "loss": 1.05
+          }
+        ]
+      },
+      {
+        "candidate": 1.8,
+        "floor": 5,
+        "cost": 0.9874999999999999,
+        "groups": [
+          {
+            "id": "boss_gravion",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.238,
+            "loss": 0.7625
+          },
+          {
+            "id": "boss_eclipse",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 8.938,
+            "loss": 1.2125
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 1.0,
+        "floor": 6,
+        "cost": 3.74375,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 25,
+            "bladeWins": null,
+            "mean": 11.725,
+            "loss": 5.475
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 6,
+            "bladeWins": null,
+            "mean": 11.113,
+            "loss": 2.0125
+          }
+        ]
+      },
+      {
+        "candidate": 1.05,
+        "floor": 6,
+        "cost": 2.2,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 11,
+            "bladeWins": null,
+            "mean": 11.2,
+            "loss": 2.85
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 5,
+            "bladeWins": null,
+            "mean": 10.75,
+            "loss": 1.55
+          }
+        ]
+      },
+      {
+        "candidate": 1.1,
+        "floor": 6,
+        "cost": 1.38125,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 5,
+            "bladeWins": null,
+            "mean": 10.85,
+            "loss": 1.65
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 10.463,
+            "loss": 1.1125
+          }
+        ]
+      },
+      {
+        "candidate": 1.15,
+        "floor": 6,
+        "cost": 0.98125,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 4,
+            "bladeWins": null,
+            "mean": 10.425,
+            "loss": 1.2
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.238,
+            "loss": 0.7625
+          }
+        ]
+      },
+      {
+        "candidate": 1.2,
+        "floor": 6,
+        "cost": 0.9,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 10.05,
+            "loss": 1.0
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.1,
+            "loss": 0.8
+          }
+        ]
+      },
+      {
+        "candidate": 1.25,
+        "floor": 6,
+        "cost": 0.71875,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 9.875,
+            "loss": 0.775
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.863,
+            "loss": 0.6625
+          }
+        ]
+      },
+      {
+        "candidate": 1.3,
+        "floor": 6,
+        "cost": 0.86875,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 9.625,
+            "loss": 1.05
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.588,
+            "loss": 0.6875
+          }
+        ]
+      },
+      {
+        "candidate": 1.35,
+        "floor": 6,
+        "cost": 1.04375,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 9.412,
+            "loss": 1.2125
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.475,
+            "loss": 0.875
+          }
+        ]
+      },
+      {
+        "candidate": 1.4,
+        "floor": 6,
+        "cost": 1.00625,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 9.2,
+            "loss": 1.225
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.363,
+            "loss": 0.7875
+          }
+        ]
+      },
+      {
+        "candidate": 1.45,
+        "floor": 6,
+        "cost": 1.9187500000000002,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 11,
+            "bladeWins": null,
+            "mean": 8.925,
+            "loss": 2.825
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.213,
+            "loss": 1.0125
+          }
+        ]
+      },
+      {
+        "candidate": 1.5,
+        "floor": 6,
+        "cost": 2.7312499999999997,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 19,
+            "bladeWins": null,
+            "mean": 8.525,
+            "loss": 4.35
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.213,
+            "loss": 1.1125
+          }
+        ]
+      },
+      {
+        "candidate": 1.55,
+        "floor": 6,
+        "cost": 3.28125,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 26,
+            "bladeWins": null,
+            "mean": 8.387,
+            "loss": 5.5625
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.1,
+            "loss": 1.0
+          }
+        ]
+      },
+      {
+        "candidate": 1.6,
+        "floor": 6,
+        "cost": 4.16875,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 33,
+            "bladeWins": null,
+            "mean": 8.175,
+            "loss": 6.8
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 8.912,
+            "loss": 1.5375
+          }
+        ]
+      },
+      {
+        "candidate": 1.65,
+        "floor": 6,
+        "cost": 4.6375,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 37,
+            "bladeWins": null,
+            "mean": 7.975,
+            "loss": 7.575
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 8.775,
+            "loss": 1.7
+          }
+        ]
+      },
+      {
+        "candidate": 1.7,
+        "floor": 6,
+        "cost": 4.84375,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 39,
+            "bladeWins": null,
+            "mean": 7.9,
+            "loss": 7.95
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 8.713,
+            "loss": 1.7375
+          }
+        ]
+      },
+      {
+        "candidate": 1.75,
+        "floor": 6,
+        "cost": 5.4625,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 41,
+            "bladeWins": null,
+            "mean": 7.838,
+            "loss": 8.3125
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 8,
+            "bladeWins": null,
+            "mean": 8.588,
+            "loss": 2.6125
+          }
+        ]
+      },
+      {
+        "candidate": 1.8,
+        "floor": 6,
+        "cost": 6.1312500000000005,
+        "groups": [
+          {
+            "id": "boss_mirage",
+            "wins": 80,
+            "outside": 49,
+            "bladeWins": null,
+            "mean": 7.675,
+            "loss": 9.675
+          },
+          {
+            "id": "boss_tideweaver",
+            "wins": 80,
+            "outside": 7,
+            "bladeWins": null,
+            "mean": 8.463,
+            "loss": 2.5875
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 1.0,
+        "floor": 7,
+        "cost": 0.66875,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.963,
+            "loss": 0.9625
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.625,
+            "loss": 0.375
+          }
+        ]
+      },
+      {
+        "candidate": 1.05,
+        "floor": 7,
+        "cost": 0.65,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.662,
+            "loss": 0.7375
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.438,
+            "loss": 0.5625
+          }
+        ]
+      },
+      {
+        "candidate": 1.1,
+        "floor": 7,
+        "cost": 1.0875,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.35,
+            "loss": 0.65
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 8.925,
+            "loss": 1.525
+          }
+        ]
+      },
+      {
+        "candidate": 1.15,
+        "floor": 7,
+        "cost": 1.55,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.887,
+            "loss": 0.5375
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 8,
+            "bladeWins": null,
+            "mean": 8.637,
+            "loss": 2.5625
+          }
+        ]
+      },
+      {
+        "candidate": 1.2,
+        "floor": 7,
+        "cost": 1.9625,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.363,
+            "loss": 0.6875
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 11,
+            "bladeWins": null,
+            "mean": 8.412,
+            "loss": 3.2375
+          }
+        ]
+      },
+      {
+        "candidate": 1.25,
+        "floor": 7,
+        "cost": 3.96875,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8.988,
+            "loss": 1.0125
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 32,
+            "bladeWins": null,
+            "mean": 7.875,
+            "loss": 6.925
+          }
+        ]
+      },
+      {
+        "candidate": 1.3,
+        "floor": 7,
+        "cost": 5.35625,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8.637,
+            "loss": 1.3625
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 46,
+            "bladeWins": null,
+            "mean": 7.55,
+            "loss": 9.35
+          }
+        ]
+      },
+      {
+        "candidate": 1.35,
+        "floor": 7,
+        "cost": 6.8062499999999995,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8.4,
+            "loss": 1.6
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 61,
+            "bladeWins": null,
+            "mean": 7.138,
+            "loss": 12.0125
+          }
+        ]
+      },
+      {
+        "candidate": 1.4,
+        "floor": 7,
+        "cost": 7.85625,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8.162,
+            "loss": 1.8375
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 71,
+            "bladeWins": null,
+            "mean": 6.775,
+            "loss": 13.875
+          }
+        ]
+      },
+      {
+        "candidate": 1.45,
+        "floor": 7,
+        "cost": 8.46875,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8.025,
+            "loss": 1.975
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 77,
+            "bladeWins": null,
+            "mean": 6.588,
+            "loss": 14.9625
+          }
+        ]
+      },
+      {
+        "candidate": 1.5,
+        "floor": 7,
+        "cost": 8.6,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8,
+            "loss": 2.0
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 78,
+            "bladeWins": null,
+            "mean": 6.5,
+            "loss": 15.2
+          }
+        ]
+      },
+      {
+        "candidate": 1.55,
+        "floor": 7,
+        "cost": 8.9375,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 7.975,
+            "loss": 2.325
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 79,
+            "bladeWins": null,
+            "mean": 6.3,
+            "loss": 15.55
+          }
+        ]
+      },
+      {
+        "candidate": 1.6,
+        "floor": 7,
+        "cost": 9.51875,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 7,
+            "bladeWins": null,
+            "mean": 7.912,
+            "loss": 3.1375
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 80,
+            "bladeWins": null,
+            "mean": 6.1,
+            "loss": 15.9
+          }
+        ]
+      },
+      {
+        "candidate": 1.65,
+        "floor": 7,
+        "cost": 10.03125,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 12,
+            "bladeWins": null,
+            "mean": 7.85,
+            "loss": 3.95
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 80,
+            "bladeWins": null,
+            "mean": 5.888,
+            "loss": 16.1125
+          }
+        ]
+      },
+      {
+        "candidate": 1.7,
+        "floor": 7,
+        "cost": 11.19375,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 25,
+            "bladeWins": null,
+            "mean": 7.688,
+            "loss": 6.0625
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 80,
+            "bladeWins": null,
+            "mean": 5.675,
+            "loss": 16.325
+          }
+        ]
+      },
+      {
+        "candidate": 1.75,
+        "floor": 7,
+        "cost": 11.862499999999999,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 32,
+            "bladeWins": null,
+            "mean": 7.537,
+            "loss": 7.2625
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 80,
+            "bladeWins": null,
+            "mean": 5.537,
+            "loss": 16.4625
+          }
+        ]
+      },
+      {
+        "candidate": 1.8,
+        "floor": 7,
+        "cost": 12.89375,
+        "groups": [
+          {
+            "id": "boss_inferno",
+            "wins": 80,
+            "outside": 44,
+            "bladeWins": null,
+            "mean": 7.312,
+            "loss": 9.2875
+          },
+          {
+            "id": "boss_foundry",
+            "wins": 80,
+            "outside": 80,
+            "bladeWins": null,
+            "mean": 5.5,
+            "loss": 16.5
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 1.0,
+        "floor": 8,
+        "cost": 15.56875,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 79,
+            "bladeWins": null,
+            "mean": 13.588,
+            "loss": 15.4375
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 80,
+            "bladeWins": null,
+            "mean": 13.7,
+            "loss": 15.7
+          }
+        ]
+      },
+      {
+        "candidate": 1.05,
+        "floor": 8,
+        "cost": 14.0,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 67,
+            "bladeWins": null,
+            "mean": 12.963,
+            "loss": 13.0125
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 78,
+            "bladeWins": null,
+            "mean": 13.287,
+            "loss": 14.9875
+          }
+        ]
+      },
+      {
+        "candidate": 1.1,
+        "floor": 8,
+        "cost": 11.40625,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 47,
+            "bladeWins": null,
+            "mean": 12.488,
+            "loss": 9.5375
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 69,
+            "bladeWins": null,
+            "mean": 12.925,
+            "loss": 13.275
+          }
+        ]
+      },
+      {
+        "candidate": 1.15,
+        "floor": 8,
+        "cost": 7.40625,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 23,
+            "bladeWins": null,
+            "mean": 11.938,
+            "loss": 5.3875
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 46,
+            "bladeWins": null,
+            "mean": 12.525,
+            "loss": 9.425
+          }
+        ]
+      },
+      {
+        "candidate": 1.2,
+        "floor": 8,
+        "cost": 3.68125,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 12,
+            "bladeWins": null,
+            "mean": 11.338,
+            "loss": 3.1375
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 15,
+            "bladeWins": null,
+            "mean": 11.975,
+            "loss": 4.225
+          }
+        ]
+      },
+      {
+        "candidate": 1.25,
+        "floor": 8,
+        "cost": 1.6875,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 10.775,
+            "loss": 1.075
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 5,
+            "bladeWins": null,
+            "mean": 11.55,
+            "loss": 2.3
+          }
+        ]
+      },
+      {
+        "candidate": 1.3,
+        "floor": 8,
+        "cost": 0.79375,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.387,
+            "loss": 0.6125
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.975,
+            "loss": 0.975
+          }
+        ]
+      },
+      {
+        "candidate": 1.35,
+        "floor": 8,
+        "cost": 0.6375,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.975,
+            "loss": 0.625
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.625,
+            "loss": 0.65
+          }
+        ]
+      },
+      {
+        "candidate": 1.4,
+        "floor": 8,
+        "cost": 0.38125,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.738,
+            "loss": 0.4375
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.225,
+            "loss": 0.325
+          }
+        ]
+      },
+      {
+        "candidate": 1.45,
+        "floor": 8,
+        "cost": 0.41875,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.412,
+            "loss": 0.6125
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.025,
+            "loss": 0.225
+          }
+        ]
+      },
+      {
+        "candidate": 1.5,
+        "floor": 8,
+        "cost": 0.6,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.175,
+            "loss": 0.85
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.775,
+            "loss": 0.35
+          }
+        ]
+      },
+      {
+        "candidate": 1.55,
+        "floor": 8,
+        "cost": 0.8250000000000001,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8.9,
+            "loss": 1.1
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.475,
+            "loss": 0.55
+          }
+        ]
+      },
+      {
+        "candidate": 1.6,
+        "floor": 8,
+        "cost": 1.08125,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8.613,
+            "loss": 1.3875
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.225,
+            "loss": 0.775
+          }
+        ]
+      },
+      {
+        "candidate": 1.65,
+        "floor": 8,
+        "cost": 1.46875,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8.387,
+            "loss": 1.6125
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 8.825,
+            "loss": 1.325
+          }
+        ]
+      },
+      {
+        "candidate": 1.7,
+        "floor": 8,
+        "cost": 1.7374999999999998,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8.287,
+            "loss": 1.7125
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 8.537,
+            "loss": 1.7625
+          }
+        ]
+      },
+      {
+        "candidate": 1.75,
+        "floor": 8,
+        "cost": 2.3625,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 8.162,
+            "loss": 2.2875
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 5,
+            "bladeWins": null,
+            "mean": 8.312,
+            "loss": 2.4375
+          }
+        ]
+      },
+      {
+        "candidate": 1.8,
+        "floor": 8,
+        "cost": 3.7437500000000004,
+        "groups": [
+          {
+            "id": "boss_inquisitor",
+            "wins": 80,
+            "outside": 8,
+            "bladeWins": null,
+            "mean": 7.987,
+            "loss": 3.2125
+          },
+          {
+            "id": "boss_conductor",
+            "wins": 80,
+            "outside": 15,
+            "bladeWins": null,
+            "mean": 7.975,
+            "loss": 4.275
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 1.0,
+        "floor": 9,
+        "cost": 8.20625,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 69,
+            "bladeWins": null,
+            "mean": 13.988,
+            "loss": 14.3375
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 4,
+            "bladeWins": null,
+            "mean": 11.325,
+            "loss": 2.075
+          }
+        ]
+      },
+      {
+        "candidate": 1.05,
+        "floor": 9,
+        "cost": 6.8500000000000005,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 60,
+            "bladeWins": null,
+            "mean": 13.425,
+            "loss": 12.425
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 11,
+            "loss": 1.275
+          }
+        ]
+      },
+      {
+        "candidate": 1.1,
+        "floor": 9,
+        "cost": 5.58125,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 47,
+            "bladeWins": null,
+            "mean": 12.863,
+            "loss": 9.9125
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.6,
+            "loss": 1.25
+          }
+        ]
+      },
+      {
+        "candidate": 1.15,
+        "floor": 9,
+        "cost": 3.79375,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 29,
+            "bladeWins": null,
+            "mean": 12.35,
+            "loss": 6.7
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.188,
+            "loss": 0.8875
+          }
+        ]
+      },
+      {
+        "candidate": 1.2,
+        "floor": 9,
+        "cost": 2.94375,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 20,
+            "bladeWins": null,
+            "mean": 11.825,
+            "loss": 4.825
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.887,
+            "loss": 1.0625
+          }
+        ]
+      },
+      {
+        "candidate": 1.25,
+        "floor": 9,
+        "cost": 2.075,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 10,
+            "bladeWins": null,
+            "mean": 11.475,
+            "loss": 2.975
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.55,
+            "loss": 1.175
+          }
+        ]
+      },
+      {
+        "candidate": 1.3,
+        "floor": 9,
+        "cost": 1.4,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 11.15,
+            "loss": 1.625
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.425,
+            "loss": 1.175
+          }
+        ]
+      },
+      {
+        "candidate": 1.35,
+        "floor": 9,
+        "cost": 1.33125,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 10.75,
+            "loss": 1.05
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 9.162,
+            "loss": 1.6125
+          }
+        ]
+      },
+      {
+        "candidate": 1.4,
+        "floor": 9,
+        "cost": 1.2312500000000002,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.425,
+            "loss": 0.675
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 4,
+            "bladeWins": null,
+            "mean": 9.113,
+            "loss": 1.7875
+          }
+        ]
+      },
+      {
+        "candidate": 1.45,
+        "floor": 9,
+        "cost": 1.2625,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 10.037,
+            "loss": 0.6375
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 4,
+            "bladeWins": null,
+            "mean": 8.887,
+            "loss": 1.8875
+          }
+        ]
+      },
+      {
+        "candidate": 1.5,
+        "floor": 9,
+        "cost": 1.375,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.775,
+            "loss": 0.625
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 5,
+            "bladeWins": null,
+            "mean": 8.725,
+            "loss": 2.125
+          }
+        ]
+      },
+      {
+        "candidate": 1.55,
+        "floor": 9,
+        "cost": 1.775,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.45,
+            "loss": 0.7
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 8,
+            "bladeWins": null,
+            "mean": 8.4,
+            "loss": 2.85
+          }
+        ]
+      },
+      {
+        "candidate": 1.6,
+        "floor": 9,
+        "cost": 2.18125,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.162,
+            "loss": 0.8875
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 11,
+            "bladeWins": null,
+            "mean": 8.175,
+            "loss": 3.475
+          }
+        ]
+      },
+      {
+        "candidate": 1.65,
+        "floor": 9,
+        "cost": 3.23125,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.012,
+            "loss": 1.1625
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 21,
+            "bladeWins": null,
+            "mean": 7.85,
+            "loss": 5.3
+          }
+        ]
+      },
+      {
+        "candidate": 1.7,
+        "floor": 9,
+        "cost": 4.03125,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 5,
+            "bladeWins": null,
+            "mean": 8.775,
+            "loss": 1.975
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 25,
+            "bladeWins": null,
+            "mean": 7.662,
+            "loss": 6.0875
+          }
+        ]
+      },
+      {
+        "candidate": 1.75,
+        "floor": 9,
+        "cost": 4.7,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 9,
+            "bladeWins": null,
+            "mean": 8.537,
+            "loss": 2.8125
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 28,
+            "bladeWins": null,
+            "mean": 7.612,
+            "loss": 6.5875
+          }
+        ]
+      },
+      {
+        "candidate": 1.8,
+        "floor": 9,
+        "cost": 5.75,
+        "groups": [
+          {
+            "id": "boss_axiom",
+            "wins": 80,
+            "outside": 16,
+            "bladeWins": null,
+            "mean": 8.262,
+            "loss": 4.1375
+          },
+          {
+            "id": "boss_cartographer",
+            "wins": 80,
+            "outside": 32,
+            "bladeWins": null,
+            "mean": 7.438,
+            "loss": 7.3625
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "candidate": 1.0,
+        "floor": 10,
+        "cost": 17.0,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 80,
+            "bladeWins": null,
+            "mean": 15.037,
+            "loss": 17.0375
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 78,
+            "bladeWins": null,
+            "mean": 15.262,
+            "loss": 16.9625
+          }
+        ]
+      },
+      {
+        "candidate": 1.05,
+        "floor": 10,
+        "cost": 13.88125,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 76,
+            "bladeWins": null,
+            "mean": 14.075,
+            "loss": 15.475
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 56,
+            "bladeWins": null,
+            "mean": 13.887,
+            "loss": 12.2875
+          }
+        ]
+      },
+      {
+        "candidate": 1.1,
+        "floor": 10,
+        "cost": 10.08125,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 54,
+            "bladeWins": null,
+            "mean": 13.363,
+            "loss": 11.4625
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 39,
+            "bladeWins": null,
+            "mean": 12.85,
+            "loss": 8.7
+          }
+        ]
+      },
+      {
+        "candidate": 1.15,
+        "floor": 10,
+        "cost": 7.425,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 36,
+            "bladeWins": null,
+            "mean": 12.537,
+            "loss": 7.9375
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 31,
+            "bladeWins": null,
+            "mean": 12.262,
+            "loss": 6.9125
+          }
+        ]
+      },
+      {
+        "candidate": 1.2,
+        "floor": 10,
+        "cost": 6.23125,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 31,
+            "bladeWins": null,
+            "mean": 11.85,
+            "loss": 6.5
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 28,
+            "bladeWins": null,
+            "mean": 11.762,
+            "loss": 5.9625
+          }
+        ]
+      },
+      {
+        "candidate": 1.25,
+        "floor": 10,
+        "cost": 3.39375,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 16,
+            "bladeWins": null,
+            "mean": 11.238,
+            "loss": 3.6375
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 14,
+            "bladeWins": null,
+            "mean": 11,
+            "loss": 3.15
+          }
+        ]
+      },
+      {
+        "candidate": 1.3,
+        "floor": 10,
+        "cost": 1.55625,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 4,
+            "bladeWins": null,
+            "mean": 10.8,
+            "loss": 1.425
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 6,
+            "bladeWins": null,
+            "mean": 10.363,
+            "loss": 1.6875
+          }
+        ]
+      },
+      {
+        "candidate": 1.35,
+        "floor": 10,
+        "cost": 0.98125,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 2,
+            "bladeWins": null,
+            "mean": 10.45,
+            "loss": 0.9
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.863,
+            "loss": 1.0625
+          }
+        ]
+      },
+      {
+        "candidate": 1.4,
+        "floor": 10,
+        "cost": 0.925,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.975,
+            "loss": 0.55
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 9.45,
+            "loss": 1.3
+          }
+        ]
+      },
+      {
+        "candidate": 1.45,
+        "floor": 10,
+        "cost": 0.91875,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.525,
+            "loss": 0.7
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.037,
+            "loss": 1.1375
+          }
+        ]
+      },
+      {
+        "candidate": 1.5,
+        "floor": 10,
+        "cost": 1.08125,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 9.137,
+            "loss": 0.9375
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8.825,
+            "loss": 1.225
+          }
+        ]
+      },
+      {
+        "candidate": 1.55,
+        "floor": 10,
+        "cost": 1.2875,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8.875,
+            "loss": 1.175
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8.625,
+            "loss": 1.4
+          }
+        ]
+      },
+      {
+        "candidate": 1.6,
+        "floor": 10,
+        "cost": 1.6625,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 0,
+            "bladeWins": null,
+            "mean": 8.725,
+            "loss": 1.3
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 3,
+            "bladeWins": null,
+            "mean": 8.425,
+            "loss": 2.025
+          }
+        ]
+      },
+      {
+        "candidate": 1.65,
+        "floor": 10,
+        "cost": 3.0,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 1,
+            "bladeWins": null,
+            "mean": 8.525,
+            "loss": 1.625
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 16,
+            "bladeWins": null,
+            "mean": 8.025,
+            "loss": 4.375
+          }
+        ]
+      },
+      {
+        "candidate": 1.7,
+        "floor": 10,
+        "cost": 4.9375,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 12,
+            "bladeWins": null,
+            "mean": 8.2,
+            "loss": 3.6
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 27,
+            "bladeWins": null,
+            "mean": 7.775,
+            "loss": 6.275
+          }
+        ]
+      },
+      {
+        "candidate": 1.75,
+        "floor": 10,
+        "cost": 6.89375,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 22,
+            "bladeWins": null,
+            "mean": 7.925,
+            "loss": 5.375
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 39,
+            "bladeWins": null,
+            "mean": 7.438,
+            "loss": 8.4125
+          }
+        ]
+      },
+      {
+        "candidate": 1.8,
+        "floor": 10,
+        "cost": 8.80625,
+        "groups": [
+          {
+            "id": "boss_omega_bug",
+            "wins": 80,
+            "outside": 39,
+            "bladeWins": null,
+            "mean": 7.638,
+            "loss": 8.2125
+          },
+          {
+            "id": "boss_null_crown",
+            "wins": 80,
+            "outside": 44,
+            "bladeWins": null,
+            "mean": 7.2,
+            "loss": 9.4
+          }
+        ]
+      }
+    ]
+  ],
+  "selected": {
+    "posture": {
+      "일반": 45,
+      "정예": 75,
+      "수문장": 100,
+      "최종 보스": 100
+    },
+    "perAttackAP": 5,
+    "correctBonus": 27,
+    "counterDamageTaken": 0.6,
+    "breakPower": 1.5,
+    "breakMP": 6,
+    "repeatPower": [
+      1,
+      0.8,
+      0.6,
+      0.4
+    ],
+    "tutorialRepeatFloor": 0.9,
+    "reactions": true,
+    "mechanics": true,
+    "counterPower": [
+      1,
+      1.25,
+      1.5,
+      1.45,
+      1.55,
+      1.25,
+      1.05,
+      1.4,
+      1.4,
+      1.45
+    ],
+    "tutorialBossGuard": 0.55
+  }
+}

@@ -76,7 +76,7 @@ function getGearTab(state, data, openKey, settings) {
       key: `gear:${gear.uid}`,
       icon: `${SLOT_META_BY_KEY[db.slot].icon}${gear.fractured ? `<i class="cell-crack">${icon('fracture')}</i>` : ''}`,
       name: getShortName(db.name),
-      label: `${db.rarity} ${db.name} +${enh} ${getGearInfo(gear)}${gear.fractured ? ' 균열' : ''}${gear.locked ? ' 잠김' : ''}`,
+      label: `${db.rarity} ${db.name} +${enh} ${getGearInfo(gear, data)}${gear.fractured ? ' 균열' : ''}${gear.locked ? ' 잠김' : ''}`,
       tone: getRarityBadgeClass(db.rarity),
       mark: `Lv.${normalizeGearTraits(gear).level}`,
       badge: enh > 0 ? `+${enh}` : '',

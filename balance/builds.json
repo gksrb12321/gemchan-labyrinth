@@ -1,0 +1,15 @@
+{
+  "skills": ["bolt", "shield", "blade", "burst"],
+  "floors": {
+    "B1F":  {"lv":1,  "plus":0, "gear":["staff_novice","coat_phase","charm_phase","brooch_iron"], "engravings":[]},
+    "B2F":  {"lv":3,  "plus":1, "gear":["staff_silver","cape_alchemist","pendant_mana","brooch_iron"], "engravings":[["c_hp_1","active"],["c_mp_1","active"]]},
+    "B3F":  {"lv":5,  "plus":2, "gear":["tome_overload","cape_alchemist","ring_silver_atk","pendant_mana"], "engravings":[["c_atk_2","active"],["c_mp_1","active"],["c_hp_1","active"]]},
+    "B4F":  {"lv":7,  "plus":3, "gear":["staff_crystal","coat_cryo","ring_silver_atk","pendant_mana"], "engravings":[["c_atk_2","active"],["c_mp_1","active"],["c_hp_1","active"]]},
+    "B5F":  {"lv":9,  "plus":4, "gear":["staff_crystal","cloak_shadow","ring_silver_atk","pendant_mana"], "engravings":[["c_atk_2","active"],["c_crit_1","active"],["glass_cannon","purified"]]},
+    "B6F":  {"lv":11, "plus":5, "gear":["staff_crystal","vestment_blood","ring_silver_atk","pendant_mana"], "engravings":[["c_atk_2","active"],["weakness_sight","overcome"],["glass_cannon","active"]]},
+    "B7F":  {"lv":13, "plus":6, "gear":["staff_astra","cape_alchemist","locket_purifier","ring_silver_atk"], "engravings":[["c_atk_2","active"],["c_crit_1","active"],["glass_cannon","overcome"]]},
+    "B8F":  {"lv":15, "plus":7, "gear":["grimoire_blank","cloak_silence","locket_purifier","ring_silver_atk"], "engravings":[["c_atk_2","active"],["c_crit_1","active"],["glass_cannon","overcome"],["breaker_wedge","overcome"]]},
+    "B9F":  {"lv":17, "plus":8, "gear":["grimoire_blank","robe_scales","locket_purifier","ribbon_gemchan"], "engravings":[["executioner_verdict","overcome"],["weakness_sight","overcome"],["glass_cannon","overcome"],["breaker_wedge","overcome"]]},
+    "B10F": {"lv":20, "plus":9, "gear":["grimoire_blank","robe_scales","locket_purifier","ribbon_gemchan"], "engravings":[["executioner_verdict","overcome"],["overload","overcome"],["glass_cannon","overcome"],["breaker_wedge","overcome"]]}
+  }
+}

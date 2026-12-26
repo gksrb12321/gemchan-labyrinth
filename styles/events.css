@@ -1,0 +1,39 @@
+/* Use the same brass, slate and teal accents as the dungeon. */
+#event-modal .pack-choice {
+  display: grid;
+  gap: 3px;
+  padding: 10px 13px;
+  text-align: left;
+  line-height: 1.38;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  border-color: var(--gold-line);
+}
+#event-modal .pack-choice strong { font-size: 13px; }
+#event-modal .pack-choice span { font-size: 12px; color: var(--gold-bright); font-weight: 600; }
+#event-modal .pack-choice span:last-child { color: var(--teal); }
+#event-modal .pack-choice:disabled { opacity: 0.65; }
+#event-modal .pack-choice:disabled span:last-child { color: #ffadba; }
+#event-modal .pack-choice:focus-visible,
+#event-modal .pack-choice:hover:not(:disabled) { border-color: var(--teal); }
+#event-modal .pack-skip { min-height: 38px; color: var(--text-secondary); }
+.vent-preview { margin: 8px auto 4px; width: min(100%, 205px); }
+.vent-heading { color: var(--gold); text-align: center; font-size: 12px; margin-bottom: 5px; }
+.vent-grid { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 3px; }
+.vent-grid span {
+  aspect-ratio: 1; display: grid; place-items: center;
+  color: var(--text-primary); font-size: 10.5px;
+  background: var(--surface-2); border-radius: 4px;
+}
+.vent-grid .empty { background: none; }
+.vent-grid .east,
+.vent-grid .west { border: 1px dashed var(--teal); background: #15464a; }
+.vent-grid .west { border-color: var(--gold); background: #584424; }
+.map-node.dense-mist .node-orb { outline: 1px dashed #a4ed89; outline-offset: 2px; }
+.map-node.graded-chest:not(.is-player) .node-orb {
+  border-radius: 25%;
+  background: var(--tone);
+  color: #12151a;
+  font-weight: 900;
+  box-shadow: 0 0 6px var(--tone);
+}

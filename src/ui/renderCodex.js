@@ -1,12 +1,12 @@
 /**
  * Stage 5 Codex & Floor Exploration Progress Screen (도감 · 탐사율 · 토벌 보상):
  * - Tab 1: B1F~B10F + EX Floor Exploration % bars, Boss Clear stars & EX Depth record
- * - Tab 2: Monster Codex (39 monsters) with Kill-Count Milestone Rewards (claimable individually or batch) + Passive Damage Mastery (+10%/+20%)
+ * - Tab 2: Monster Codex (74 monsters) with Kill-Count Milestone Rewards (claimable individually or batch) + Passive Damage Mastery (+10%/+20%)
  * - Tab 3: Hidden Mutation Recipe Codex (8 recipes)
  */
 
 import { FLOOR_IDS, getFloorUnlockRequirementText, isFloorUnlocked } from '../engine/state.js';
-import { getCodexExplorationSummary } from '../engine/exploration.js';
+import { getCodexExplorationSummary, canClaimSurvey } from '../engine/exploration.js';
 import {
   getClaimableCodexRewards,
   getCodexMasteryBonus,
@@ -57,6 +57,7 @@ export function renderCodexView(container, state, data) {
       .map((f) => {
         const unlocked = isFloorUnlocked(state, f.fId);
         const reqText = unlocked ? '' : getFloorUnlockRequirementText(f.fId);
+        const total = state.codex.floorTotals?.[f.fId];
         const statusBadge =
           !unlocked
             ? `<span class="badge b-danger">${icon('lock')} 잠김</span>`
@@ -82,6 +83,12 @@ export function renderCodexView(container, state, data) {
               <div class="bar-track"><div class="bar-fill fill-exp" style="width: ${f.pct}%"></div></div>
             </div>
             <div class="muted" style="margin-top: 4px;">${unlocked ? f.meta?.subtitle || '' : reqText}</div>
+            ${unlocked ? `<div class="row-between survey-record">
+              <span>누적 ${total?.rooms || 0}방 · 지도 ${total?.runs || 0}개</span>
+              ${canClaimSurvey(state, f.fId)
+                ? `<button type="button" class="btn btn-sm btn-gold" data-action="claim-survey" data-floor="${f.fId}">완전 탐사 · 촉매 1개 수령</button>`
+                : `<span>${state.codex?.claimedRewards?.['survey:' + f.fId] ? '✓ 완전 탐사 보상 수령' : '첫 100% · 촉매 1개'}</span>`}
+            </div>` : ''}
           </div>
         `;
       })
@@ -98,7 +105,7 @@ export function renderCodexView(container, state, data) {
         ${
           state.endingCleared
             ? `<div class="gimmick-banner theme-tribunal" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                 <span>${icon('victory')} 최종 보스 [오메가 버그] 디버깅 완료!</span>
+                 <span>${icon('victory')} 최종 보스 디버깅 완료!</span>
                  <button type="button" class="btn btn-sm btn-gold" data-action="open-ending">엔딩 보기</button>
                </div>`
             : ''
@@ -132,7 +139,7 @@ export function renderCodexView(container, state, data) {
                       <strong class="muted">??? (${m.tier})</strong>
                       <span class="badge">미조우</span>
                     </div>
-                    <div class="muted" style="margin-top: 3px;">출현 구역: ${grp} — 처치 누적 시 유물·피해 +20% 해금</div>
+                    <div class="muted" style="margin-top: 3px;">${m.baseId ? `${grp} · 전술 전투에서 조우 가능` : `출현 구역: ${grp} — 처치 누적 시 유물·피해 +20% 해금`}</div>
                   </div>
                 </div>
               `;
@@ -172,6 +179,7 @@ export function renderCodexView(container, state, data) {
                       ${mastery > 0 ? `<span class="badge b-overclock">${icon('crit')} 피해 +${Math.round(mastery * 100)}%</span>` : ''}
                     </div>
                     <div class="muted" style="margin-top: 4px;">${m.passiveDesc || '특수 기믹 없음'}</div>
+                    ${m.tactic ? `<div class="ck-note">전술 전투 · ${m.tactic}</div>` : ''}
                   </div>
                 </div>
                 <div class="codex-milestones">${msHtml}</div>

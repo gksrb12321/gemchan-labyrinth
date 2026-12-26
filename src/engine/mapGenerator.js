@@ -598,3 +598,8 @@ export function generateFloorLayout(floorId, baseSeed = Date.now() % 100000) {
   }
   throw new Error(`맵 생성 실패 (${floorId}, seed=${baseSeed})`);
 }
+
+/** New optional events must leave the floor's guaranteed tutorials and landmarks intact. */
+export function isGuaranteedFloorEvent(floorId, eventId) {
+  return FLOOR_SPECS[floorId]?.guaranteedEvents?.includes(eventId) || false;
+}

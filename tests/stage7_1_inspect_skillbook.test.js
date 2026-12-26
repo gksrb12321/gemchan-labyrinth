@@ -33,7 +33,7 @@ function engrave(item, id, state = 'active') {
   return uid;
 }
 
-test('All 16 skills expose their per-hit, combined shield or utility values and conditions', () => {
+test('All 56 skills expose per-hit, combined shield or utility values and conditions', () => {
   const cases = {
     bolt: ['출력 ×1.0', 26, '오버클럭 ×1.6'],
     shield: ['출력 ×0.9 + 내구 ×1.5', 38, '집중 보호'],
@@ -53,10 +53,15 @@ test('All 16 skills expose their per-hit, combined shield or utility values and 
     flare_nova: ['출력 ×1.75', 46, '적 화상 +4'],
   };
   for (const skill of data.skills) {
-    const [label, base, ...expected] = cases[skill.id];
     const result = scale(skill.id);
-    assert.equal(result.shortLabel, label);
-    assert.equal(result.base, base);
+    const [label, base, ...expected] = cases[skill.id] || [];
+    if (skill.mastery) {
+      assert.ok(result.shortLabel, skill.id);
+      assert.ok(result.detailLines.some((line) => line.includes(skill.combo.desc)));
+    } else {
+      assert.equal(result.shortLabel, label);
+      assert.equal(result.base, base);
+    }
     const effect = skill.kind === 'defense' ? 'shield' : skill.kind === 'utility' ? 'utility' : 'damage';
     assert.equal(result.effect, effect);
     assert.equal(result.hits, effect === 'damage' ? skill.hits || 1 : 0);
@@ -324,7 +329,10 @@ test('Decode list retains older rows and exposes every new level together in cat
   s.shards = 0;
   s.skillBooks = ['flare_nova'];
   assert.equal(s.unlockedSkills.length, 5);
-  for (const [lv, count, next] of [[1, 0, 2], [2, 1, 3], [5, 4, 6], [6, 5, 7], [7, 7, 8], [8, 9, null], [10, 9, null]]) {
+  for (const [lv, count, next] of [
+    [1, 0, 2], [2, 6, 3], [3, 12, 4], [4, 13, 5], [5, 19, 6], [6, 25, 7],
+    [7, 27, 8], [8, 34, 10], [10, 39, 13], [13, 44, 16], [16, 49, null],
+  ]) {
     s.lv = lv;
     const { skills, nextUnlockLv } = getVisibleDecodeSkills(s, data);
     assert.equal(skills.length, count);
@@ -350,7 +358,7 @@ test('Decode tab hides books and future names, inventory enables reading only in
   const box = {};
   renderTownView(box, s, data);
   assert.ok(box.innerHTML.includes(`${icon('lock')} Lv.2 달성 시`));
-  assert.ok(box.innerHTML.includes(`${icon('skillbook')} 희귀 스킬북은 가방에서`));
+  assert.ok(box.innerHTML.includes(`${icon('skillbook')} 스킬북은 도시에서 가방 → 소모·재료`));
   assert.doesNotMatch(box.innerHTML, /learn-skill|스파크 탭|플레어 노바|해독 완료/);
   s.lv = 2;
   s.selectedLibrarySkillId = 'spark_tap';
@@ -379,6 +387,8 @@ test('Level-up notification names only newly visible ordinary skills, even with 
   ctx.combat.enemy.hp = 1;
   useCombatSkill(ctx, 'bolt');
   assert.equal(s.lv, 5);
-  assert.deepEqual(win.newSkills, [data.skillsById.venom_needle.name]);
+  assert.deepEqual(win.newSkills, [
+    data.skillsById.venom_needle.name, '잿값', '빙하 절단', '도약 전류', '늪지 여과막', '궤도 깃펜',
+  ]);
   assert.deepEqual(s.skillBooks, ['triple_dart']);
 });

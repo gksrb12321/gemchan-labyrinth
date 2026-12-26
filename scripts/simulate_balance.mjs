@@ -6,7 +6,7 @@ const t0 = performance.now();
 const report = runBalanceSimulation(data, { totalFights: 1000 });
 const elapsedMs = (performance.now() - t0).toFixed(1);
 
-console.log(`\n=== 젬쨩의 미궁도시 5단계 (B1F~B10F + EX) 밸런스 & 트리거 스트레스 시뮬레이터 ===`);
+console.log(`\n=== 젬쨩의 미궁도시 Stage 9 (B1F~B10F + EX) 밸런스 & 트리거 스트레스 시뮬레이터 ===`);
 console.log(
   `총 전투: ${report.totalFights}판 | 소요: ${elapsedMs}ms | 이벤트 버스 발동: ${report.totalEvents.toLocaleString()}회 | 최고 깊이: ${report.peakTriggerDepth} | 루프 차단: ${report.loopGuardHits}회 | AP0 시작: ${report.apZeroStarts ?? 0}회 | 수치 이상(NaN): ${report.anomalies}건\n`
 );

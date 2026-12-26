@@ -113,6 +113,7 @@ function renderMenu(state, data) {
   `;
 
   const menu = [
+    { sub: 'fusion', icon: icon('workshop'), name: '장비 가공', desc: '본체 합성 · 재단조 · 수식어 이식 · 강화 계승' },
     { sub: 'enhance', icon: icon('enhance'), name: '장비 강화', desc: '무제한 술식 조율 · 균열 수리' },
     {
       sub: 'engrave',
@@ -143,7 +144,7 @@ function renderMenu(state, data) {
       ${menu
         .map(
           (m) => `
-        <button type="button" class="menu-card" id="ws-menu-${m.sub}" data-action="facility-sub" data-sub="${m.sub}">
+        <button type="button" class="menu-card" id="ws-menu-${m.sub}" data-action="${m.sub === 'fusion' ? 'open-fusion' : 'facility-sub'}" data-sub="${m.sub}">
           <span class="menu-ico" aria-hidden="true">${m.icon}</span>
           <span class="menu-text"><strong>${m.name}</strong><span class="muted">${m.desc}</span></span>
           ${m.badge || ''}
@@ -179,7 +180,7 @@ function renderGearChip(gear, state, data, selected) {
     target: `data-action="select-workshop-gear" data-gear-uid="${gear.uid}"`,
     icon: `${SLOT_META_BY_KEY[db.slot].icon}${gear.fractured ? `<i class="cell-crack">${icon('fracture')}</i>` : ''}`,
     name: getShortName(db.name, 8),
-    label: `${db.rarity} ${db.name} +${enh} ${getGearInfo(gear)} 각인 ${gear.engravings.length}/${max}${equipped ? ' 장착중' : ''}`,
+    label: `${db.rarity} ${db.name} +${enh} ${getGearInfo(gear, data)} 각인 ${gear.engravings.length}/${max}${equipped ? ' 장착중' : ''}`,
     tone: getRarityBadgeClass(db.rarity),
     mark: equipped ? 'E' : '',
     badge: enh > 0 ? `+${enh}` : '',

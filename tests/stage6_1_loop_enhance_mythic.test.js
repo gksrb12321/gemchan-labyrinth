@@ -129,7 +129,7 @@ test('Stage 6-1 §1: 18 base + 3 mythic rows (10k midpoints), depth 2→3 gate, 
   for (const fId of FLOOR_IDS) {
     const pool = getAppraisalPoolForBucket('mythicGear', fId, data);
     if (fId === 'B10F' || fId === 'EX') {
-      assert.deepEqual(pool, MYTHIC_GEAR_POOL);
+      assert.deepEqual(pool, [...MYTHIC_GEAR_POOL, 'ux_last_bell', 'ux_endless_sea', 'ux_oracle_crown']);
     } else {
       assert.deepEqual(pool, []);
     }
@@ -191,7 +191,7 @@ test('Stage 6-1 §1: 18 base + 3 mythic rows (10k midpoints), depth 2→3 gate, 
   depthState.exDepth = 4; // mutate after combat begins
   assert.equal(depthCtx.combat.dropDepth, 2);
 
-  // Mythic 349G fail (0 RNG/state change) vs 350G succeed (1 RNG call, 1/3 uniform)
+  // Mythic 349G fail (0 RNG/state change) vs 350G succeed (1 RNG call, 40% original and 60% local gear)
   const ms = createInitialState(data);
   const mr = grantUnidentifiedRelic(
     ms,
@@ -223,7 +223,7 @@ test('Stage 6-1 §1: 18 base + 3 mythic rows (10k midpoints), depth 2→3 gate, 
   assert.equal(reloaded.unidentifiedRelics.length, 1);
 
   reloaded.gold = 350;
-  const cr1 = countingRng([0.5]);
+  const cr1 = countingRng([0.2]);
   const ok350 = appraiseRelic(reloaded, data, mr.uid, cr1.fn);
   assert.equal(ok350.ok, true);
   assert.equal(cr1.getCalls(), 1, 'normal appraisal uses exactly 1 RNG call');

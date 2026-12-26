@@ -452,7 +452,15 @@ export const DEFAULT_SIM_SCENARIOS = [
   { label: '고급 세팅 B3F 감독관', floorId: 'B3F', mobId: 'reactor_overseer', presetKey: 'UNCOMMON_B3F_ELITE', tier: '고급' },
 ];
 
-export function runBalanceSimulation(data, { totalFights = 1000, baseSeed = 7777 } = {}) {
+export function runBalanceSimulation(data, options) {
+  const steps = balanceSimulationSteps(data, options);
+  let step;
+  do { step = steps.next(); } while (!step.done);
+  return step.value;
+}
+
+// The UI can repaint, accept a cancellation or navigate between individual fights.
+export function* balanceSimulationSteps(data, { totalFights = 1000, baseSeed = 7777 } = {}) {
   const nScenarios = DEFAULT_SIM_SCENARIOS.length;
   const basePerScenario = Math.max(1, Math.floor(totalFights / nScenarios));
   const remainder = totalFights >= nScenarios ? totalFights % nScenarios : 0;
@@ -490,6 +498,7 @@ export function runBalanceSimulation(data, { totalFights = 1000, baseSeed = 7777
         seed: baseSeed + sIdx * 10000 + i * 17,
       });
       grandTotalFights += 1;
+      yield grandTotalFights;
       if (res.outcome === 'victory') {
         wins += 1;
         winTurnsList.push(res.turns);

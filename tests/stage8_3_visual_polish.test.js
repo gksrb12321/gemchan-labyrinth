@@ -16,9 +16,9 @@ function fakeElement() {
   };
 }
 
-test('polish.css loads last, right after components.css', async () => {
+test('expansion styles follow base components and polish', async () => {
   const sheets = [...(await read('index.html')).matchAll(/<link rel="stylesheet" href="\.\/styles\/([\w.]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(sheets, ['tokens.css', 'main.css', 'components.css', 'polish.css']);
+  assert.deepEqual(sheets, ['tokens.css', 'main.css', 'components.css', 'polish.css', 'events.css', 'tactics.css', 'skills.css', 'expansion.css']);
 });
 
 test('polish.css holds both hit effects and calms them for reduced motion', async () => {

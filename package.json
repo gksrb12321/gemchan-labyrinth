@@ -1,11 +1,18 @@
 {
   "name": "gemchan-labyrinth",
-  "version": "0.1.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
-  "description": "젬쨩의 미궁도시 — Stage 1 Engine Foundation & B1F",
+  "description": "젬쨩의 미궁도시 — 다시 내려갈 이유",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "sim": "node scripts/simulate_balance.mjs"
+    "opening": "node scripts/opening.mjs",
+    "progression": "node scripts/progression.mjs",
+    "sim": "node scripts/simulate_balance.mjs",
+    "build": "node scripts/build.mjs",
+    "check": "node --test --test-isolation=none tests/*.test.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
   }
 }

@@ -1,0 +1,1104 @@
+{
+  "$schema": "./events.schema.json",
+  "kind": "tile",
+  "events": [
+    {
+      "id": "tile_missing_tooth",
+      "floors": ["B1F"],
+      "title": "앞니 빠진 돌사자",
+      "body": "돌사자의 입 안에 고블린 동전이 굴러다닌다. 턱은 아직도 딱딱 맞물린다.",
+      "choices": [
+        {
+          "label": "이 빠진 틈으로 손 넣기",
+          "check": {
+            "stat": "agi",
+            "base": 59,
+            "loss": {"hp": 4},
+            "failLine": "아야! 빠진 쪽으로 넣었는데 왜 물려?!"
+          },
+          "reward": {"gold": 14},
+          "line": "손이 눈보다 빠르다지? 넌 눈도 돌이구나♡"
+        },
+        {
+          "label": "지팡이로 송곳니 녹이기",
+          "cost": {"mp": 5},
+          "reward": {"shards": 6},
+          "line": "송곳니까지 파편이 되네. 치과 적성도 있나 봐~"
+        },
+        {"label": "턱이 닫힐 때 지나가기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_mirror_fleck",
+      "floors": ["B1F"],
+      "title": "부츠에 붙은 거울",
+      "body": "밑창에 슬라임 조각이 붙었다. 마법진을 비추자 흠집 하나가 거꾸로 메워진다.",
+      "choices": [
+        {
+          "label": "빛을 상처에 모으기",
+          "cost": {"mp": 4},
+          "reward": {"hp": 10},
+          "line": "반사각 조금 바꾸니까 되잖아? 흉터 남으면 큰일이거든."
+        },
+        {"label": "돌계단에 밑창 문지르기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_chalk_tally",
+      "floors": ["B1F"],
+      "title": "꼬리가 긴 빗금",
+      "body": "벽에 새긴 빗금 맨 끝이 바닥까지 길게 늘어졌다. 여기에 획 하나만 보태면…",
+      "choices": [
+        {
+          "label": "끊긴 획 이어 그리기",
+          "check": {
+            "stat": "calc",
+            "base": 52,
+            "loss": {"mp": 4},
+            "failLine": "어라? 이거 마법진이 아니라 고블린 키 재는 눈금이야?!"
+          },
+          "reward": {"calc": 15},
+          "line": "세상에, 기초 연산이 벽 한 면을 다 쓰네. 난 암산인데~"
+        },
+        {"label": "분필 가루 털어 내기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_cricket_guard",
+      "floors": ["B1F"],
+      "title": "귀뚜라미의 보초 교대",
+      "body": "손톱만 한 귀뚜라미가 갑주 두 벌을 내민다. 한 벌을 입으면 다른 한 벌은 적에게 배달된다.",
+      "choices": [
+        {
+          "label": "내 몫의 갑주 받아 입기",
+          "aftermath": {"enemyShield": 8},
+          "reward": {"shield": 17},
+          "line": "이게 맞을 리가… 어? 맞네. 야, 웃지 마! 위상 갑주잖아!"
+        },
+        {"label": "경례만 받아 주기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_ribbon_knot",
+      "floors": ["B1F"],
+      "title": "리본을 문 돌 틈",
+      "body": "선배들이 묶어 둔 길잡이 리본이 돌 틈에 끼었다. 매듭 속에 빨갛고 파란 약병이 보인다.",
+      "choices": [
+        {
+          "label": "돌 틈을 벌려 빨간 병 꺼내기",
+          "check": {
+            "stat": "atk",
+            "base": 41,
+            "loss": {"hp": 6},
+            "failLine": "잠깐! 손가락 빼기 전엔 닫히면 안 되지!!"
+          },
+          "reward": {"potions": 1},
+          "line": "리본은 도로 묶어 놨어. 후배들 길 잃으면 내가 찾으러 와야 하잖아."
+        },
+        {
+          "label": "파란 병 자리에 수정 달기",
+          "cost": {"shards": 7},
+          "reward": {"manaPotions": 1},
+          "line": "자, 이제 어두워도 잘 보이지? 수고비는 이걸로 받을게♡"
+        },
+        {"label": "매듭을 그대로 두기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_snail_track",
+      "floors": ["B2F"],
+      "title": "밤길을 그리는 달팽이",
+      "body": "발광 달팽이의 자취가 가느다란 나선을 그린다. 끝자락이 잎 뒤로 사라지고 있다.",
+      "choices": [
+        {
+          "label": "빛이 식기 전에 나선 맞추기",
+          "check": {
+            "stat": "calc",
+            "base": 51,
+            "loss": {"mp": 5},
+            "failLine": "이봐, 왜 갑자기 유턴해! 내 수식 다 꼬였잖아!"
+          },
+          "reward": {"shield": 13},
+          "line": "달팽이한테 배운 결계라니. 논문에 공저자도 넣어 줘야 돼?"
+        },
+        {"label": "껍데기를 피해 걷기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_root_tap",
+      "floors": ["B2F"],
+      "title": "꼭지가 달린 뿌리",
+      "body": "줄기 안에서 푸른 수액이 찰랑거린다. 꼭지엔 ‘잔돈은 뿌리가 먹습니다’라고 쓰여 있다.",
+      "choices": [
+        {
+          "label": "동전으로 꼭지 돌리기",
+          "cost": {"gold": 9},
+          "reward": {"mp": 12},
+          "line": "달다! 근데 지금 뿌리 쪽에서 동전 씹는 소리 나지 않았어?"
+        },
+        {
+          "label": "빈 약병에 결정 가루 깔기",
+          "cost": {"shards": 6},
+          "reward": {"antidotes": 1},
+          "line": "침전물은 버리고 윗물만. 넌 레시피에 별표나 쳐 둬~"
+        },
+        {"label": "빈 잔 엎어 두기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_winged_pollen",
+      "floors": ["B2F"],
+      "title": "옷깃의 포자 한 쌍",
+      "body": "딱 붙은 쌍둥이 포자가 마력을 나눠 먹는다. 한쪽을 떼면 다른 쪽은 적에게 날아간다.",
+      "choices": [
+        {
+          "label": "작은 쪽을 터뜨려 흡수하기",
+          "aftermath": {"enemyShield": 10},
+          "reward": {"mp": 15, "calc": 6},
+          "line": "마나 맛이 풀맛이야… 마력에도 편식이 생길 줄은 몰랐네."
+        },
+        {"label": "둘 다 나뭇잎에 옮기기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_umbrella_vein",
+      "floors": ["B2F"],
+      "title": "뒤집힌 우산잎",
+      "body": "독비를 받아 낸 우산잎이 축 늘어졌다. 잎맥 사이로 굳은 결정이 반짝인다.",
+      "choices": [
+        {
+          "label": "빗방울을 버티며 결정 떼기",
+          "check": {
+            "stat": "def",
+            "base": 57,
+            "loss": {"hp": 5},
+            "failLine": "따가워! 왜 꼭 소매랑 장갑 사이로만 들어오냐고!"
+          },
+          "reward": {"shards": 10},
+          "line": "이래서 이 천재가 장갑까지 맞춰 입는 거야. 패션에 기능까지 완벽♡"
+        },
+        {"label": "처마 밑으로 돌아가기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_shy_bud",
+      "floors": ["B2F"],
+      "title": "낯을 가리는 봉오리",
+      "body": "눈만 마주치면 꽃잎이 오므라든다. 안쪽에 약솜이 동그랗게 뭉쳐 있다.",
+      "choices": [
+        {
+          "label": "등 뒤로 마력을 뻗어 솜 뽑기",
+          "check": {
+            "stat": "agi",
+            "base": 55,
+            "loss": {"mp": 5},
+            "failLine": "얘 뒤에도 눈 달렸어?! …아, 네가 봤구나!"
+          },
+          "reward": {"hp": 14},
+          "line": "봐 봐, 트윈테일 사이로 마력 줄기가 쏙~ 이래서 머린 묶어야 돼."
+        },
+        {"label": "꽃이 잠들게 두기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_spring_mouse",
+      "floors": ["B3F"],
+      "title": "태엽쥐의 삐걱대는 발",
+      "body": "한쪽 다리가 굳은 태엽쥐가 발치만 빙빙 돈다. 목에는 수리비 주머니가 달렸다.",
+      "choices": [
+        {
+          "label": "마력으로 베어링 풀기",
+          "cost": {"mp": 6},
+          "reward": {"gold": 19},
+          "line": "고쳐 주자마자 퇴근하는 거 봐. 본받을 점이 많은 쥐네."
+        },
+        {
+          "label": "구부러진 축 펴기",
+          "check": {
+            "stat": "atk",
+            "base": 45,
+            "loss": {"hp": 5},
+            "failLine": "앗 따가! 고쳐 주는 사람을 전기로 지져?!"
+          },
+          "reward": {"gold": 12, "shards": 5},
+          "line": "똑바로 잘 뛰네. 야, 저기… 네 귀에서 나사 하나 떨어졌어."
+        },
+        {"label": "수리반 쪽으로 돌려보내기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_arc_hop",
+      "floors": ["B3F"],
+      "title": "파란 불꽃 징검돌",
+      "body": "돌 세 개에 차례로 불꽃이 튄다. 마지막 불꽃은 늘 발뒤꿈치를 쫓아온다.",
+      "choices": [
+        {
+          "label": "불꽃보다 반 박자 늦게 뛰기",
+          "check": {
+            "stat": "agi",
+            "base": 55,
+            "loss": {"hp": 6},
+            "failLine": "꺅! 리본 끝이 탔어! 반 박자가 이렇게 길었어?!"
+          },
+          "reward": {"mp": 16},
+          "line": "지각 한 번에 마나가 차네? 아카데미도 이 제도 들여오자♡"
+        },
+        {"label": "절연판 쪽으로 걷기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_copper_fuzz",
+      "floors": ["B3F"],
+      "title": "코일에 감긴 금발",
+      "body": "도선에 머리카락이 몇 올 감겼다. 흐르는 전류가 젬쨩의 마력과 꼭 맞아떨어진다.",
+      "choices": [
+        {
+          "label": "금발 한 올 더 감기",
+          "cost": {"hp": 4},
+          "reward": {"calc": 20},
+          "line": "한 올에 이 정도 연산력이면, 내 머리빗은 경매에 부쳐도 되겠는데?"
+        },
+        {"label": "머리를 손으로 감싸기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_split_plug",
+      "floors": ["B3F"],
+      "title": "두 갈래 충전선",
+      "body": "충전선이 중간에서 갈라져 경비 장치 쪽으로 이어진다. 플러그를 꽂으면 양쪽에 전기가 오른다.",
+      "choices": [
+        {
+          "label": "두 선을 함께 꽂기",
+          "aftermath": {"enemyShield": 13},
+          "reward": {"mp": 18, "shield": 6},
+          "line": "저쪽도 충전됐네? 누가 더 전기를 잘 쓰나 내기할까~"
+        },
+        {
+          "label": "절연용 파편 끼우기",
+          "cost": {"shards": 5},
+          "reward": {"mp": 12},
+          "line": "여기만 살짝 끊으면 내 쪽으로만 쪼르르. 전기 참 솔직하지?"
+        },
+        {"label": "덮개 닫기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_dial_skip",
+      "floors": ["B3F"],
+      "title": "한 칸 건너뛰는 계기판",
+      "body": "바늘이 빈 눈금 위에서 매번 튕긴다. 점검용 캡슐이 계기판 뒤에 걸렸다.",
+      "choices": [
+        {
+          "label": "튀는 순간 전류 되감기",
+          "check": {
+            "stat": "calc",
+            "base": 40,
+            "loss": {"mp": 7},
+            "failLine": "아니, 바늘이 나보다 먼저 두 바퀴나 돌았어?!"
+          },
+          "reward": {"manaPotions": 1},
+          "line": "고장 신고는 취소해. 수석님이 직접 땜질했으니까~"
+        },
+        {"label": "바늘에 점검 딱지 붙이기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_footnote",
+      "floors": ["B4F"],
+      "title": "각주로 이어지는 발자국",
+      "body": "책등에서 떨어진 작은 발자국이 눈밭을 기어간다. 맨 끝에 별표가 하나 찍혔다.",
+      "choices": [
+        {
+          "label": "발자국 순서대로 각주 읽기",
+          "check": {
+            "stat": "calc",
+            "base": 49,
+            "loss": {"mp": 5},
+            "failLine": "참고 문헌의 참고 문헌의… 아, 이거 끝이 없잖아!"
+          },
+          "reward": {"calc": 21},
+          "line": "푸흡, 본문보다 각주가 낫네. 다음 판엔 자리 바꾸자?"
+        },
+        {"label": "발자국 옆으로 비켜서기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_icicle_vowel",
+      "floors": ["B4F"],
+      "title": "고드름에 맺힌 모음",
+      "body": "고드름 두 개가 나란히 ‘ㅏ’ 모양으로 녹아내린다. 그 아래엔 ‘ㅁㄴ’이 새겨진 찻잔이 놓여 있다.",
+      "choices": [
+        {
+          "label": "따뜻한 입김으로 글자 녹이기",
+          "cost": {"hp": 4},
+          "reward": {"mp": 17},
+          "line": "마, 나! 글자를 우려서 마시니까 외울 필요도 없잖아?!"
+        },
+        {"label": "찻잔을 제자리에 놓기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_book_moth",
+      "floors": ["B4F"],
+      "title": "책벌레의 책갈피",
+      "body": "서리나방이 날개를 접자 얇은 은박이 드러났다. 문양을 찍으면 적의 갑옷에도 같은 무늬가 번진다.",
+      "choices": [
+        {
+          "label": "손바닥에 문양 찍기",
+          "aftermath": {"enemyShield": 12},
+          "reward": {"shield": 24},
+          "line": "다음 녀석이랑 무늬가 겹치겠네. 누가 더 잘 어울릴지는 뻔하지♡"
+        },
+        {"label": "날개가 펴지길 기다리기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_ice_blade",
+      "floors": ["B4F"],
+      "title": "빙판을 달리는 자",
+      "body": "반쯤 언 서가 아래로 사서의 은빛 자가 미끄러진다. 바닥에 반짝이는 부스러기가 길게 남았다.",
+      "choices": [
+        {
+          "label": "부츠로 멈춰 세우기",
+          "check": {
+            "stat": "agi",
+            "base": 51,
+            "loss": {"hp": 6},
+            "failLine": "어어어, 이거 브레이크 어딨어?! 벽! 벽 온다!!"
+          },
+          "reward": {"shards": 12},
+          "line": "정지 거리 정확히 삼 센티. 흠, 마지막에 한 바퀴 돈 건 연출이야."
+        },
+        {
+          "label": "부스러기만 끌어당기기",
+          "cost": {"mp": 5},
+          "reward": {"shards": 7},
+          "line": "어릴 때 잃어버린 귀걸이도 이렇게 찾았거든. 응용이 중요해~"
+        },
+        {"label": "서가에서 발 빼기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_library_mitten",
+      "floors": ["B4F"],
+      "title": "털장갑 속 간식",
+      "body": "대출함 틈에 누가 장갑을 놓고 갔다. ‘간식값은 손가락 칸에’라는 쪽지가 붙었다.",
+      "choices": [
+        {
+          "label": "엄지 칸에 간식값 넣기",
+          "cost": {"gold": 14},
+          "reward": {"hp": 14, "mp": 5},
+          "line": "따끈한 군밤이야… 글라시아한텐 비밀이다? 서고는 음식물 금지거든."
+        },
+        {"label": "입맛만 다시기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_sand_orbit",
+      "floors": ["B5F"],
+      "title": "떠오르는 모래 한 줌",
+      "body": "뒤집힌 모래시계에서 알갱이가 흩어진다. 큰 알갱이 몇 개는 허리띠 둘레를 돈다.",
+      "choices": [
+        {
+          "label": "공전 궤도 묶기",
+          "check": {
+            "stat": "calc",
+            "base": 45,
+            "loss": {"mp": 7},
+            "failLine": "에취! 왜 하필 콧구멍을 궤도에 넣었지…"
+          },
+          "reward": {"shield": 22},
+          "line": "내 주위로 모여드는 것 좀 봐. 천재한텐 끌리는 법이지♡"
+        },
+        {
+          "label": "작은 알갱이만 굳히기",
+          "cost": {"mp": 6},
+          "reward": {"shards": 9},
+          "line": "결정 무게 잴 때까진 뒤집히지 마라, 제발."
+        },
+        {"label": "모래시계 입구 막아 주기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_coin_sky",
+      "floors": ["B5F"],
+      "title": "천장에 고인 잔돈",
+      "body": "은화들이 천장을 따라 흘러가다 갈라진 틈에 걸렸다. 곧 중력이 뒤집힌다.",
+      "choices": [
+        {
+          "label": "쏟아지는 은화 받아 내기",
+          "check": {
+            "stat": "def",
+            "base": 56,
+            "loss": {"hp": 7},
+            "failLine": "악! 이게 다 얼마짜리야?! 아니, 치료비가!"
+          },
+          "reward": {"gold": 31},
+          "line": "머리 위로 돈이 쏟아진다는 게 이런 기분이구나~ 한 번만 더!"
+        },
+        {"label": "지팡이로 머리 가리기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_leash_knot",
+      "floors": ["B5F"],
+      "title": "사냥개의 긴 목줄",
+      "body": "목줄 양 끝에 묶인 매듭이 함께 조여진다. 반대쪽 매듭은 적의 목덜미에 걸려 있다.",
+      "choices": [
+        {
+          "label": "손목에 매듭 감기",
+          "aftermath": {"enemyShield": 15},
+          "reward": {"calc": 25, "shards": 5},
+          "line": "끈 하나로 거리까지 계산해 주네. 사냥개가 나보다 비싼 거 쓰잖아?"
+        },
+        {"label": "목줄을 갈고리에 걸기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_sideways_rain",
+      "floors": ["B5F"],
+      "title": "옆으로 내리는 비",
+      "body": "가느다란 마력비가 벽을 향해 떨어진다. 빗줄기를 따라가니 찌그러진 깔때기가 보인다.",
+      "choices": [
+        {
+          "label": "깔때기를 펴서 빗물 받기",
+          "check": {
+            "stat": "atk",
+            "base": 42,
+            "loss": {"hp": 6},
+            "failLine": "야! 빗물이 옆으로 오면 우산도 옆으로 씌워 줘야지!"
+          },
+          "reward": {"manaPotions": 1, "mp": 5},
+          "line": "맑고 투명한 마력 한 병 완성~ 남은 건 시음용이야."
+        },
+        {"label": "옷자락 걷어 쥐기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_double_step",
+      "floors": ["B5F"],
+      "title": "돌아오는 발판",
+      "body": "밟았다 뗀 발판이 발바닥을 따라 올라온다. 밑에 낀 약초 주머니가 눌릴 때마다 향이 난다.",
+      "choices": [
+        {
+          "label": "파편으로 발판 고이기",
+          "cost": {"shards": 6},
+          "reward": {"hp": 18},
+          "line": "아~ 발이 가벼워. 이건 중력 탓만은 아닌데?"
+        },
+        {
+          "label": "몸을 띄워 주머니 낚아채기",
+          "check": {
+            "stat": "agi",
+            "base": 43,
+            "loss": {"mp": 6},
+            "failLine": "헛디뎠잖아! 공중에서 자세 잡는 데 마나가 얼마나 드는데…"
+          },
+          "reward": {"potions": 1},
+          "line": "한 손에 약초, 다른 손엔 지팡이! 착지 점수 만점이지?"
+        },
+        {"label": "발판을 살살 내려놓기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_paper_skiff",
+      "floors": ["B6F"],
+      "title": "글씨가 번진 종이배",
+      "body": "발등에 걸린 종이배가 낯익다. 아카데미 첫 실습 때 몰래 접었던 그 답안지다.",
+      "choices": [
+        {
+          "label": "물결에 비친 답 맞춰 보기",
+          "check": {
+            "stat": "calc",
+            "base": 47,
+            "loss": {"mp": 7},
+            "failLine": "어라? 여기서 부호 하나 틀렸다고? 그래서 그때 감점이…!"
+          },
+          "reward": {"calc": 26},
+          "line": "공식 밑에 내 이름도 썼네. 어릴 때부터 저작권 의식이 철저했지."
+        },
+        {"label": "뱃머리를 돌려 띄우기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_borrowed_bruise",
+      "floors": ["B6F"],
+      "title": "어제의 멍 자국",
+      "body": "수면에 비친 팔에만 멍이 들었다. 손끝으로 누르니 멍이 푸른 마력으로 번진다.",
+      "choices": [
+        {
+          "label": "멍을 이쪽으로 옮기기",
+          "cost": {"hp": 6},
+          "reward": {"mp": 19, "shards": 4},
+          "line": "아, 아야… 미리 알면 덜 아플 줄 알았는데 똑같잖아!"
+        },
+        {"label": "소매를 내려 가리기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_second_ribbon",
+      "floors": ["B6F"],
+      "title": "한 박자 늦는 리본",
+      "body": "수면에 비친 리본이 한 박자 늦게 풀린다. 매듭 아래 반짝이는 브로치는 이쪽엔 없다.",
+      "choices": [
+        {
+          "label": "다시 묶이기 전에 브로치 빼기",
+          "check": {
+            "stat": "agi",
+            "base": 49,
+            "loss": {"hp": 6},
+            "failLine": "꺄악! 야, 넌 내 머리카락을 왜 뽑아?!"
+          },
+          "reward": {"gold": 23, "shards": 6},
+          "line": "나랑 얼굴은 똑같은데 손이 느리네~ 이래서 원본이 귀한 거야."
+        },
+        {
+          "label": "파편으로 브로치 본뜨기",
+          "cost": {"shards": 7},
+          "reward": {"shield": 18},
+          "line": "여기 핀을 잠그면 짠~ 방어 술식이 리본 따라 쫙 퍼지지!"
+        },
+        {"label": "물가에서 리본 고쳐 매기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_lullaby_bubble",
+      "floors": ["B6F"],
+      "title": "자장가 한 방울",
+      "body": "거품 안에서 잊었던 자장가가 흐른다. 터지면 저편의 누군가에게도 포근한 이불이 덮인다.",
+      "choices": [
+        {
+          "label": "귀에 대고 터뜨리기",
+          "aftermath": {"enemyShield": 17},
+          "reward": {"hp": 22, "mp": 7},
+          "line": "이 멜로디… 딱 한 소절만 더 듣고 가면 안 돼? 진짜 딱 한 소절만."
+        },
+        {"label": "거품을 물 위로 보내기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_sunken_locker",
+      "floors": ["B6F"],
+      "title": "희미한 분실물 번호표",
+      "body": "낡은 번호표를 건드리자 물속에서 누군가 약병을 흔든다. 보관료 대신 다른 포션을 내도 된단다.",
+      "choices": [
+        {
+          "label": "회복 포션과 교환하기",
+          "cost": {"potions": 1},
+          "reward": {"manaPotions": 1, "shards": 5},
+          "line": "분명히 맡긴 건 딸기우유였는데… 시간 지나면 다 마나가 되나 봐."
+        },
+        {
+          "label": "보관료 치르기",
+          "cost": {"gold": 17},
+          "reward": {"potions": 1},
+          "line": "영수증은 됐어. 여기 맡겼다간 그것도 보관료 받으려 들걸?"
+        },
+        {"label": "번호표를 돌려놓기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_coal_stamp",
+      "floors": ["B7F"],
+      "title": "불합격 낙인",
+      "body": "폐품 틈에 박힌 도장이 아직 뜨겁다. 뒤쪽에 찍힌 ‘불합격’ 세 글자가 거꾸로 빛난다.",
+      "choices": [
+        {
+          "label": "‘불’ 자만 녹여 내기",
+          "check": {
+            "stat": "atk",
+            "base": 39,
+            "loss": {"hp": 8},
+            "failLine": "뜨거! 왜 ‘합격’부터 녹는 건데?!"
+          },
+          "reward": {"shards": 16},
+          "line": "자, 합격품이니까 이제 안 태워도 되지? 이 파편은 내가 데려갈게."
+        },
+        {"label": "잿더미로 덮기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_ash_sparrow",
+      "floors": ["B7F"],
+      "title": "젖은 잿빛 날개",
+      "body": "물 한 방울에 재로 빚은 새가 주저앉았다. 날갯죽지엔 푸른 잔불이 가물거린다.",
+      "choices": [
+        {
+          "label": "젖은 날개 말려 주기",
+          "cost": {"mp": 7},
+          "reward": {"calc": 22},
+          "line": "어라, 날갯짓에 맞춰서 식이 풀려. 너 혹시 수학과 출신이야?"
+        },
+        {"label": "마른 돌 위로 옮겨 주기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_heel_print",
+      "floors": ["B7F"],
+      "title": "식지 않는 발자국",
+      "body": "발자국들이 안전선 앞에서 뚝 끊겼다. 마지막 자국에 녹은 금속이 한 움큼 고였다.",
+      "choices": [
+        {
+          "label": "열기가 빠질 때까지 틀 잡기",
+          "check": {
+            "stat": "def",
+            "base": 53,
+            "loss": {"hp": 9},
+            "failLine": "아 뜨뜨뜨! 손잡이까지 쇳물인 건 설계 미스잖아!!"
+          },
+          "reward": {"gold": 36},
+          "line": "금화에 내 발자국이 찍혔어. 이거 나중에 프리미엄 붙어♡"
+        },
+        {
+          "label": "찬 마력으로 얇게 펴기",
+          "cost": {"mp": 9},
+          "reward": {"shield": 23},
+          "line": "첫 합금치곤 반짝임이 꽤 괜찮네. 이리 줘, 얼굴 좀 보게."
+        },
+        {"label": "안전선 안쪽으로 걷기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_double_glaze",
+      "floors": ["B7F"],
+      "title": "두 칸짜리 유약 접시",
+      "body": "깨진 접시 한쪽에 손을 대자 나머지 칸에서 수호병의 장갑을 굽기 시작한다.",
+      "choices": [
+        {
+          "label": "손등에 유약 입히기",
+          "aftermath": {"enemyShield": 21},
+          "reward": {"shield": 32, "calc": 9},
+          "line": "손끝까지 매끈해졌어~ …잠깐, 지팡이가 자꾸 미끄러져!"
+        },
+        {"label": "재로 불씨 끄기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_twelfth_drop",
+      "floors": ["B7F"],
+      "title": "열두 번째 물방울",
+      "body": "냉각수 열한 방울은 닿자마자 증발했다. 열두 번째 물방울만 공중에서 얼어붙는다.",
+      "choices": [
+        {
+          "label": "녹기 직전 병으로 받기",
+          "check": {
+            "stat": "agi",
+            "base": 46,
+            "loss": {"hp": 7},
+            "failLine": "앗 차가! 아니 뜨거! 이 층 진짜 어느 쪽이냐고!"
+          },
+          "reward": {"manaPotions": 1, "mp": 8},
+          "line": "입안까지 시원해~ 이 맛이면 소각장 앞에 가판대 차려도 되겠어."
+        },
+        {"label": "얼음이 녹을 때까지 기다리기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_eighth_rest",
+      "floors": ["B8F"],
+      "title": "바닥에 누운 쉼표",
+      "body": "음표가 지워진 악보에 쉼표 하나가 덩그러니 남았다. 일정한 박자에 맞춰 가장자리가 빛난다.",
+      "choices": [
+        {
+          "label": "박자를 세며 빈 마디 접기",
+          "check": {
+            "stat": "calc",
+            "base": 44,
+            "loss": {"mp": 9},
+            "failLine": "…나 속으로도 박자를 놓쳐? 아니, 종이가 한 번 더 접혔다니까!"
+          },
+          "reward": {"calc": 30},
+          "line": "반주가 없어도 이 정도야. 박수는 손만 흔들면 돼~"
+        },
+        {"label": "악보를 돌돌 말아 두기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_bell_clapper",
+      "floors": ["B8F"],
+      "title": "종에서 빠진 혀",
+      "body": "작은 쇳조각이 돌바닥을 구른다. 종소리를 못 낼 때마다 금빛 가루가 떨어진다.",
+      "choices": [
+        {
+          "label": "지팡이 끝으로 잘게 쪼개기",
+          "check": {
+            "stat": "atk",
+            "base": 36,
+            "loss": {"hp": 9},
+            "failLine": "소리 없이 튀니까 피할 수가 없잖아! 방금 비명은 못 들었지?"
+          },
+          "reward": {"gold": 26, "shards": 8},
+          "line": "이만큼 갈아냈는데도 고요하네. 대장간 소음 민원은 여기서 해결하면 되겠다."
+        },
+        {"label": "빈 종 밑에 놓기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_lipsync",
+      "floors": ["B8F"],
+      "title": "벽에 새긴 입 모양",
+      "body": "초상 부조의 입술이 조용히 ‘물’ 하고 움직인다. 손바닥을 펴니 마른 약초가 보인다.",
+      "choices": [
+        {
+          "label": "마력 포션을 한 모금씩 먹이기",
+          "cost": {"manaPotions": 1},
+          "reward": {"potions": 1, "hp": 8},
+          "line": "‘고마워’래. 입 모양쯤이야 읽지~ 마지막에 ‘꼬마’는 못 본 걸로 해 줄게."
+        },
+        {
+          "label": "마력으로 이슬 맺기",
+          "cost": {"mp": 6},
+          "reward": {"hp": 15},
+          "line": "씁쓸해… 저기요, 돌 선생님? 꿀은 따로 없어?"
+        },
+        {"label": "조용히 목례하기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_soft_boot",
+      "floors": ["B8F"],
+      "title": "소리를 모으는 안창",
+      "body": "한 짝뿐인 안창이 발소리를 삼킨다. 반대쪽 발소리는 적의 발밑에서 벽으로 굳는다.",
+      "choices": [
+        {
+          "label": "한 발로 힘껏 구르기",
+          "aftermath": {"enemyShield": 19},
+          "reward": {"mp": 22, "calc": 12},
+          "line": "발 구르면 마나가 차네? 진작 알았으면 수업 시간에도 했지~"
+        },
+        {"label": "발끝으로 비켜 가기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_sliced_shadow",
+      "floors": ["B8F"],
+      "title": "가느다란 그림자 조각",
+      "body": "술식 절단자가 잘라 놓은 그림자 한 줄이 문틈에서 펄럭인다. 다가서면 그림자도 가늘어진다.",
+      "choices": [
+        {
+          "label": "옆으로 돌아서 낚아채기",
+          "check": {
+            "stat": "agi",
+            "base": 44,
+            "loss": {"hp": 8},
+            "failLine": "으악! 그림자가 베였는데 왜 내 손까지 쓰려?!"
+          },
+          "reward": {"shards": 15, "shield": 8},
+          "line": "내 그림자한테 목도리 하나 둘러 줬어. 제법 든든한걸?"
+        },
+        {"label": "빛을 가려 지나가기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_gavel_chip",
+      "floors": ["B9F"],
+      "title": "의사봉의 깨진 귀퉁이",
+      "body": "나무 조각이 떨어질 때마다 판결이 바뀐다. 지금은 ‘습득자에게 사례금 지급’이다.",
+      "choices": [
+        {
+          "label": "선고가 뒤집히기 전에 줍기",
+          "check": {
+            "stat": "agi",
+            "base": 43,
+            "loss": {"hp": 9},
+            "failLine": "항소! 물건 좀 주웠다고 손등을 내리치는 법이 어딨어?!"
+          },
+          "reward": {"gold": 43},
+          "line": "땅땅땅~ 이 돈의 소유권은 이 젬쨩님한테 있습니다♡"
+        },
+        {"label": "판사석 밑으로 밀어 두기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_odd_weight",
+      "floors": ["B9F"],
+      "title": "눈금 하나가 남는 저울",
+      "body": "양쪽에 같은 추를 올려도 바늘이 조금씩 기운다. 금박 아래 낯익은 장난이 숨어 있다.",
+      "choices": [
+        {
+          "label": "바늘이 숨긴 오차 계산하기",
+          "check": {
+            "stat": "calc",
+            "base": 40,
+            "loss": {"mp": 10},
+            "failLine": "소수점 밑에 또 저울이 있어?! 야, 이건 반칙이지!"
+          },
+          "reward": {"shards": 17, "calc": 9},
+          "line": "추야, 네 몸무게는 죄가 없어. 사기는 저 눈금이 친 거지~"
+        },
+        {
+          "label": "눈금을 마력으로 드러내기",
+          "cost": {"mp": 8},
+          "reward": {"gold": 28},
+          "line": "수수료가 이렇게 작게 쓰여 있었네? 다 돌려받았으니 이번엔 봐준다."
+        },
+        {"label": "추를 통에 담아 두기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_oath_hole",
+      "floors": ["B9F"],
+      "title": "증인의 서약 고리",
+      "body": "금빛 고리에 손을 넣으면 반대편 증인도 보호를 받는단다. 증인석엔 적의 이름표가 걸려 있다.",
+      "choices": [
+        {
+          "label": "손을 넣어 서약하기",
+          "aftermath": {"enemyShield": 23},
+          "reward": {"shield": 35, "mp": 9},
+          "line": "내가 먼저 부술 거니까 너도 잠깐은 누려 봐, 증인 씨~"
+        },
+        {"label": "고리에서 손 떼기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_spectator_token",
+      "floors": ["B9F"],
+      "title": "방청석의 식권",
+      "body": "작은 식권의 유효기간이 곧 끝난다. 자동인형이 마지막 손님을 향해 메뉴판을 펼쳤다.",
+      "choices": [
+        {
+          "label": "식권에 추가금 얹기",
+          "cost": {"gold": 18},
+          "reward": {"hp": 25, "mp": 6},
+          "line": "유죄 무죄 따지기 전에 이 수프에 후추부터 좀 더 넣자."
+        },
+        {
+          "label": "보온병째 사기",
+          "cost": {"shards": 7},
+          "reward": {"manaPotions": 1},
+          "line": "종 치면 퇴정이잖아. 이 천재는 마실 것도 들고 뛸 수 있게 챙기지."
+        },
+        {"label": "다음 방청객에게 넘기기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_brass_seal",
+      "floors": ["B9F"],
+      "title": "압인기 밑의 증거물",
+      "body": "고장 난 압인기가 증거 봉투를 물고 있다. 틈이 벌어질 때마다 붉은 약병이 흔들린다.",
+      "choices": [
+        {
+          "label": "압인기를 어깨로 받치기",
+          "check": {
+            "stat": "def",
+            "base": 49,
+            "loss": {"hp": 10},
+            "failLine": "악! 어깨에 ‘증거물’이라고 찍혔어! 이거 지워지는 거지?!"
+          },
+          "reward": {"potions": 1, "gold": 14},
+          "line": "봉투 밑에 ‘습득 시 사용 바람’이라고 적혀 있거든? 진짜거든?!"
+        },
+        {"label": "접수함에 고장 신고 넣기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_cursor_bite",
+      "floors": ["B10F"],
+      "title": "깜박이는 입력 막대",
+      "body": "금이 간 바닥에 ‘젬쨔’가 떠 있다. 막대가 깜박일 때마다 앞 글자도 조금씩 지워진다.",
+      "choices": [
+        {
+          "label": "이름 끝에 받침 밀어 넣기",
+          "check": {
+            "stat": "agi",
+            "base": 42,
+            "loss": {"hp": 10},
+            "failLine": "아야!! 나 ‘젬쨔’ 아니라고! 받침 뱉어 내!"
+          },
+          "reward": {"calc": 30, "mp": 10},
+          "line": "젬쨩. 짠, 이름만 입력해도 연산이 착착 되잖아♡"
+        },
+        {"label": "이름이 사라질 때까지 기다리기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_cycle_ash",
+      "floors": ["B10F"],
+      "title": "세 번 변하는 얼룩",
+      "body": "옅은 얼룩 하나가 초록 안개, 푸른 불꽃, 검은 파문 순으로 바뀐다. 한 바퀴 돌 때마다 결정이 맺힌다.",
+      "choices": [
+        {
+          "label": "다음 변화를 예측해 봉합하기",
+          "check": {
+            "stat": "calc",
+            "base": 36,
+            "loss": {"mp": 11},
+            "failLine": "넷째 색이 왜 나와?! 방금 건 오류 신고할 거야!"
+          },
+          "reward": {"shards": 21},
+          "line": "처음 보는 척이라도 해 줄까? 내가 여기까지 몇 층을 내려왔는데~"
+        },
+        {
+          "label": "불꽃만 병에 담기",
+          "cost": {"hp": 7},
+          "reward": {"mp": 22},
+          "line": "뜨거운 마력은 한 번 불어 마셔야 돼. …내 혀 좀 봐, 데었나 봐!"
+        },
+        {"label": "얼룩 밖으로 돌아가기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_lost_pixel",
+      "floors": ["B10F"],
+      "title": "금발에 박힌 검은 점",
+      "body": "머리카락 사이에 정사각형 구멍이 보인다. 가장자리를 누르니 미처 그리지 못한 조각들이 튀어나온다.",
+      "choices": [
+        {
+          "label": "금빛으로 덧칠하기",
+          "cost": {"gold": 20},
+          "reward": {"shards": 12, "shield": 8},
+          "line": "원래 내 머리색은 이 금화보다 살짝 더 밝아. 다음엔 색 좀 맞춰 와."
+        },
+        {"label": "리본으로 가리기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_sync_twin",
+      "floors": ["B10F"],
+      "title": "복제 중인 맥박",
+      "body": "손끝의 맥박을 읽던 작은 바늘이 멎었다. 맞은편 바늘은 적의 방어 회로에 물려 있다.",
+      "choices": [
+        {
+          "label": "양쪽 회로에 박동 보내기",
+          "aftermath": {"enemyShield": 26},
+          "reward": {"hp": 30, "calc": 12},
+          "line": "맥박 왜 이렇게 빠르냐고? 아, 아직 동기화가 덜 끝나서 그래!"
+        },
+        {"label": "센서에서 손 떼기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_appendix_zero",
+      "floors": ["B10F"],
+      "title": "삭제 대기 중인 부록",
+      "body": "허공에 ‘부록 0’이라는 낱장 하나가 매달려 있다. 맨 아래 줄부터 검게 타들어 간다.",
+      "choices": [
+        {
+          "label": "지워지는 줄에 마력탄 쏘기",
+          "check": {
+            "stat": "atk",
+            "base": 32,
+            "loss": {"hp": 11},
+            "failLine": "탄환마저 삭제하냐?! 아파! 그럼 반동도 지워 주든가!!"
+          },
+          "reward": {"gold": 34, "shards": 10},
+          "line": "고대 연구비 내역 발견~ 잔액은 오늘부로 후속 연구에 들어갑니다."
+        },
+        {"label": "낱장이 사라지게 두기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_chalk_return",
+      "floors": ["EX"],
+      "title": "미래의 나에게서 온 쪽지",
+      "body": "분필 조각 밑에 쪽지가 있다. ‘다음엔 네가 알려 줘.’ 획 끝을 치켜올린 버릇까지 내 글씨다.",
+      "choices": [
+        {
+          "label": "답장으로 새 공식 적기",
+          "cost": {"mp": 12},
+          "reward": {"calc": 32, "shards": 7},
+          "line": "이거 옛날의 내가 알아보려나? …흥, 나잖아. 당연히 알겠지."
+        },
+        {
+          "label": "필압으로 뒷장 읽어 내기",
+          "check": {
+            "stat": "calc",
+            "base": 31,
+            "loss": {"mp": 13},
+            "failLine": "풀이 생략?! 과거의 나한테 너무한 거 아니야?!"
+          },
+          "reward": {"shield": 32, "gold": 22},
+          "line": "정답 옆에 헛소리까지 똑같네. 미래의 나도 여전히 천재구나~"
+        },
+        {"label": "분필을 벽에 기대 두기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_finite_fall",
+      "floors": ["EX"],
+      "title": "끝없이 떨어지는 동전",
+      "body": "같은 동전이 눈앞을 거듭 지나간다. 다음 동전이 떨어질 때마다 두 궤적이 조금씩 겹친다.",
+      "choices": [
+        {
+          "label": "두 동전이 포개질 때 움켜쥐기",
+          "check": {
+            "stat": "def",
+            "base": 45,
+            "loss": {"hp": 12},
+            "failLine": "얼마나 오래 떨어진 거야! 손바닥에 구멍 나는 줄 알았잖아!!"
+          },
+          "reward": {"gold": 52},
+          "line": "이거 봐, 지금까지 떨어진 게 모조리 한 줌에 잡혔어!"
+        },
+        {"label": "동전이 지나는 틈으로 걷기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_paired_boot",
+      "floors": ["EX"],
+      "title": "오른발 두 짝",
+      "body": "발자국이 둘 다 오른발이다. 옆 회랑을 걷는 적도 같은 발을 내딛고 있다.",
+      "choices": [
+        {
+          "label": "보폭을 맞춰 균열 밟기",
+          "aftermath": {"enemyShield": 29},
+          "reward": {"mp": 30, "shield": 17},
+          "line": "어라, 박자 잘 맞네? 우리 합이 좋은 건 딱 여기까지야♡"
+        },
+        {"label": "왼발부터 내딛기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_minute_hand",
+      "floors": ["EX"],
+      "title": "한 모금 늦는 약병",
+      "body": "바닥에 비친 약병은 아직 가득 차 있다. 손 안의 병보다 한 모금 늦은 시간이다.",
+      "choices": [
+        {
+          "label": "회복 포션을 과거와 나누기",
+          "cost": {"potions": 1},
+          "reward": {"hp": 21, "manaPotions": 1},
+          "line": "한 모금 남겨 뒀더니 다른 맛으로 돌아오네. 어제의 나, 센스 있어~"
+        },
+        {
+          "label": "시간차로 두 병 맞바꾸기",
+          "check": {
+            "stat": "agi",
+            "base": 36,
+            "loss": {"hp": 11},
+            "failLine": "잠깐, 내 손도 병이랑 같이 바뀌면 어떡해!! 돌려놔!!"
+          },
+          "reward": {"potions": 1, "mp": 18},
+          "line": "어차피 저쪽도 나야. 누구 하나 손해 보진… 않겠지?"
+        },
+        {"label": "물결을 흐트러뜨리기", "skip": true}
+      ]
+    },
+    {
+      "id": "tile_last_stitch",
+      "floors": ["EX"],
+      "title": "회랑 끝의 실밥",
+      "body": "해진 허공에 금실 한 가닥이 남았다. 그 너머로 첫 회랑의 앞니 빠진 돌사자가 하품한다.",
+      "choices": [
+        {
+          "label": "실밥을 단숨에 끊기",
+          "check": {
+            "stat": "atk",
+            "base": 29,
+            "loss": {"hp": 13},
+            "failLine": "으악, 이게 왜 내 리본이랑 이어져 있어?! 너 저쪽에서 당기지 마!"
+          },
+          "reward": {"shards": 22, "calc": 14},
+          "line": "돌사자야, 여기까지 봐 봐~ …푸흡, 너 아직도 앞니가 안 났니?"
+        },
+        {
+          "label": "파편 단추로 틈 여미기",
+          "cost": {"shards": 11},
+          "reward": {"shield": 29, "hp": 13},
+          "line": "이 정도면 튼튼하지? 회랑까지 꿰매다니, 나 진짜 못 하는 게 뭐야~"
+        },
+        {"label": "금실을 남겨 두기", "skip": true}
+      ]
+    }
+  ]
+}

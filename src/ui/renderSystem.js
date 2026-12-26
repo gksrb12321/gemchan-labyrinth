@@ -1,10 +1,10 @@
 /**
- * System screen: Versioned Save Management (v4) + Interactive 1,000-fight Balance & Stress Simulator.
+ * System screen: Versioned Save Management (v9) + Interactive 1,000-fight Balance & Stress Simulator.
  */
 
 import { icon } from './icons.js';
 
-export function renderSystemView(container, state, saveManager, simReport = null) {
+export function renderSystemView(container, state, saveManager, simReport = null, simProgress = null) {
   const status = saveManager.getStatus();
   const code = saveManager.encode(state);
   const storageBadge = status.storageAvailable
@@ -43,11 +43,12 @@ export function renderSystemView(container, state, saveManager, simReport = null
     <section class="card">
       <div class="card-head">
         <span>${icon('save')} 세이브 관리</span>
-        <span class="badge mono">saveVersion v${status.saveVersion}</span>
+        <button type="button" class="btn btn-sm" data-action="guide">길잡이</button>
+        <span class="badge mono">세이브 v${status.saveVersion}</span>
       </div>
       <div class="status-row" style="margin-bottom: 9px;">${storageBadge}</div>
       <p class="muted" style="margin: 0 0 9px;">
-        안드로이드 로컬 열기(content://)에서 <code>localStorage</code>가 차단돼도 에러 없이 동작해! 아래 코드(Base64/JSON)로 언제든 백업·복구 가능해.
+        다른 기기나 파일로 옮기기 전에 아래 코드를 복사해 보관해. 전투 도중 종료하면 전투는 이어지지 않아.
       </p>
       <textarea class="save-area" id="save-code" aria-label="세이브 백업 코드">${code}</textarea>
       <div class="row-gap" style="margin-top: 9px;">
@@ -62,7 +63,7 @@ export function renderSystemView(container, state, saveManager, simReport = null
     <section class="card">
       <div class="card-head">
         <span>${icon('spark')} 1,000판 밸런스 & 트리거 스트레스 검증</span>
-        <button type="button" class="btn btn-sm btn-gold" id="btn-run-sim" data-action="run-sim">${icon('play')} 1,000판 실행</button>
+        <button type="button" class="btn btn-sm btn-gold" id="btn-run-sim" data-action="run-sim">${simProgress === null ? icon('play') + ' 1,000판 실행' : simProgress + '/1000 · 중지'}</button>
       </div>
       ${simHtml}
     </section>

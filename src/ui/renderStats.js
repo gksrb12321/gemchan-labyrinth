@@ -24,6 +24,7 @@ import {
   renderEngravingStateBadgeHtml,
 } from './gearSlots.js';
 import { getEnhanceLevel, getGearInfo } from '../engine/gear.js';
+import { getSkillMastery } from '../engine/skillMastery.js';
 import { icon } from './icons.js';
 
 const fmtSigned = (n) => (n > 0 ? `+${n}` : n < 0 ? `${n}` : '0');
@@ -255,7 +256,7 @@ function renderGearBadgeHtml(gear, data) {
     <span class="badge gear-badge ${rCls}">
       <span aria-hidden="true">${SLOT_META_BY_KEY[gdb?.slot]?.icon || icon('sword')}</span>
       <span class="rarity-name ${rCls}">${gdb?.name || gear.id}</span>
-      <small>${getGearInfo(gear)}</small>
+      <small>${getGearInfo(gear, data)}</small>
       ${enh > 0 ? `<b class="mono">+${enh}</b>` : ''}
       ${gear.fractured ? `<b class="c-red">${icon('fracture')} 균열</b>` : ''}
     </span>
@@ -278,7 +279,12 @@ function renderLoadoutHtml(state, data, activeCurses) {
     .map((gear) => renderGearBadgeHtml(gear, data))
     .join('');
   const skillHtml = state.equippedSkills
-    .map((id) => `<span class="badge b-shield">${data.skillsById[id]?.name || id}</span>`)
+    .map((id) => {
+      const skill = data.skillsById[id];
+      const progress = getSkillMastery(state, skill);
+      const level = progress ? ` · Lv.${progress.current.level}${progress.branch ? ' ' + progress.branch.name : ''}` : '';
+      return `<span class="badge b-shield">${skill?.name || id}${level}</span>`;
+    })
     .join('');
   const engravings = getAllEquippedEngravings(state).filter((e) => data.engravingsById[e.id]);
   const engHtml = engravings

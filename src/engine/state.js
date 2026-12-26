@@ -276,6 +276,10 @@ export function createInitialState(data, seeds) {
     runBlessing: null,
     carryCalcGauge: 0,
     carryShield: 0,
+    carryEnemyShield: 0,
+    tacticalMode: false,
+    trackedBook: null,
+    bookWins: {},
     stepFeed: [],
     materials: {
       spore_core: 0,
@@ -294,6 +298,7 @@ export function createInitialState(data, seeds) {
     codex: {
       seenMobs: {},
       floorExploration: {},
+      floorTotals: {},
       discoveredMutations: [],
       claimedRewards: {},
     },
@@ -309,6 +314,7 @@ export function createInitialState(data, seeds) {
     ],
     unidentifiedRelics: [],
     skillBooks: [],
+    skillMastery: {},
     unlockedSkills,
     equippedSkills,
     uidSeq: 20,

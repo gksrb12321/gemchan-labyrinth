@@ -19,7 +19,7 @@ import { purifyEngraving, restInTown, synthesizeMutation } from '../src/engine/w
 
 const data = await loadGameData();
 
-test('Stage 6-1 data contains 63 gears (60+3 mythic), 44 engravings (24 cursed + 12 common + 8 mutated), and 16 skills', () => {
+test('Stage 9 data contains 103 gears (97+6 mythic), 44 engravings (24 cursed + 12 common + 8 mutated), and 56 skills', () => {
   const cursedEngs = data.engravings.filter((e) => !e.mutated && e.tier !== 'common');
   const commonEngs = data.engravings.filter((e) => e.tier === 'common');
   const mutEngs = data.engravings.filter((e) => e.mutated);
@@ -27,8 +27,8 @@ test('Stage 6-1 data contains 63 gears (60+3 mythic), 44 engravings (24 cursed +
   assert.equal(commonEngs.length, 12, '12 basic common engravings');
   assert.equal(mutEngs.length, 8, '8 hidden mutations');
   assert.equal(data.mutationRecipes.length, 8);
-  assert.equal(data.gears.length, 63);
-  assert.equal(data.skills.length, 16);
+  assert.equal(data.gears.length, 103);
+  assert.equal(data.skills.length, 56);
 });
 
 test('Stage 1 engravings (glass_cannon, unstable_amp, counter_barrier, mana_siphon) work via EventBus', () => {

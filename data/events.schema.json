@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "젬쨩의 미궁도시 탐사 사건 팩",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "events"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "kind": { "enum": ["room", "tile"] },
+    "events": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/event" } }
+  },
+  "if": { "properties": { "kind": { "const": "room" } } },
+  "then": {
+    "properties": {
+      "events": {
+        "minItems": 45, "maxItems": 45,
+        "items": { "properties": { "id": { "pattern": "^room_" }, "choices": { "minItems": 3 } } }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "events": {
+        "minItems": 55, "maxItems": 55,
+        "items": { "properties": { "id": { "pattern": "^tile_" } } }
+      }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "amount": { "type": "integer", "minimum": 1 },
+    "event": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "floors", "title", "body", "choices"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^(room|tile)_[a-z][a-z0-9_]*$" },
+        "floors": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "enum": ["B1F","B2F","B3F","B4F","B5F","B6F","B7F","B8F","B9F","B10F","EX"] }
+        },
+        "title": { "$ref": "#/$defs/text" },
+        "body": { "$ref": "#/$defs/text" },
+        "choices": {
+          "type": "array", "minItems": 2, "maxItems": 3, "uniqueItems": true,
+          "contains": { "$ref": "#/$defs/skip" }, "minContains": 1, "maxContains": 1,
+          "items": { "oneOf": [ { "$ref": "#/$defs/action" }, { "$ref": "#/$defs/skip" } ] }
+        }
+      }
+    },
+    "skip": {
+      "type": "object", "additionalProperties": false,
+      "required": ["label", "skip"],
+      "properties": { "label": { "$ref": "#/$defs/text" }, "skip": { "const": true } }
+    },
+    "action": {
+      "type": "object", "additionalProperties": false,
+      "required": ["label", "reward", "line"],
+      "anyOf": [ { "required": ["cost"] }, { "required": ["check"] }, { "required": ["aftermath"] } ],
+      "properties": {
+        "label": { "$ref": "#/$defs/text" },
+        "line": { "$ref": "#/$defs/text" },
+        "cost": {
+          "description": "판정 전에 지불한다. HP는 1 이상 남아야 한다.",
+          "type": "object", "minProperties": 1, "maxProperties": 1,
+          "propertyNames": { "enum": ["hp","mp","gold","shards","potions","manaPotions"] },
+          "additionalProperties": { "$ref": "#/$defs/amount" }
+        },
+        "check": {
+          "description": "성공률은 base + ⌊능력치 / 2⌋를 20~90%로 제한한다. 실패하면 loss만 추가로 차감한다.",
+          "type": "object", "additionalProperties": false,
+          "required": ["stat", "base", "loss", "failLine"],
+          "properties": {
+            "stat": { "enum": ["calc","agi","atk","def"] },
+            "base": { "type": "integer", "minimum": 1, "maximum": 89 },
+            "loss": {
+              "type": "object", "minProperties": 1, "maxProperties": 1,
+              "propertyNames": { "enum": ["hp","mp"] },
+              "additionalProperties": { "$ref": "#/$defs/amount" }
+            },
+            "failLine": { "$ref": "#/$defs/text" }
+          }
+        },
+        "aftermath": {
+          "description": "성공하면 다음 전투에서 적이 얻는 보호막을 누적한다.",
+          "type": "object", "additionalProperties": false,
+          "required": ["enemyShield"],
+          "properties": { "enemyShield": { "$ref": "#/$defs/amount" } }
+        },
+        "reward": {
+          "type": "object", "additionalProperties": false, "minProperties": 1, "maxProperties": 2,
+          "properties": {
+            "hp": { "$ref": "#/$defs/amount" }, "mp": { "$ref": "#/$defs/amount" },
+            "gold": { "$ref": "#/$defs/amount" }, "shards": { "$ref": "#/$defs/amount" },
+            "potions": { "$ref": "#/$defs/amount" }, "manaPotions": { "$ref": "#/$defs/amount" },
+            "antidotes": { "$ref": "#/$defs/amount" },
+            "shield": { "$ref": "#/$defs/amount", "maximum": 60 },
+            "calc": { "$ref": "#/$defs/amount", "maximum": 100 },
+            "gear": { "const": 1 }, "engraving": { "const": 1 }
+          }
+        }
+      },
+      "not": {
+        "required": ["cost"],
+        "anyOf": [
+          { "properties": { "cost": { "required": ["hp"] }, "reward": { "required": ["hp"] } } },
+          { "properties": { "cost": { "required": ["mp"] }, "reward": { "required": ["mp"] } } },
+          { "properties": { "cost": { "required": ["gold"] }, "reward": { "required": ["gold"] } } },
+          { "properties": { "cost": { "required": ["shards"] }, "reward": { "required": ["shards"] } } },
+          { "properties": { "cost": { "required": ["potions"] }, "reward": { "required": ["potions"] } } },
+          { "properties": { "cost": { "required": ["manaPotions"] }, "reward": { "required": ["manaPotions"] } } }
+        ]
+      }
+    }
+  }
+}

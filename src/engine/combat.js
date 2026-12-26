@@ -23,8 +23,13 @@ import { calcMitigatedDamage, getEffectiveStats, getSkillBasePower } from './sta
 import { registerCombatHooks, TELEGRAPH_INTENTS } from './engravingHooks.js';
 import { getCodexMasteryBonus } from './codex.js';
 import { getVisibleDecodeSkills, tryDropSkillBook } from './library.js';
+import { gainSkillMastery, resolveSkill } from './skillMastery.js';
 import { pickDialogue } from './dataLoader.js';
 import { INN_BLESSINGS } from './workshop.js';
+import {
+  beginTacticalTurn, createTactics, finishTacticalCast, planTacticalCast,
+  resolveTacticalBreak, scaleTacticalIntent,
+} from './tactics.js';
 
 export const DAMAGE_SOURCE_TYPES = Object.freeze([
   'external_attack',
@@ -56,6 +61,7 @@ export function addCombatLog(combat, msg, cls = '') {
 }
 
 export function getEnemyIntent(combat) {
+  if (combat.tactics?.move) return combat.tactics.move;
   const p = combat.enemy.pattern;
   return p[combat.enemy.turnIdx % p.length];
 }
@@ -82,6 +88,7 @@ export function getCoreCycleStage(combat) {
 }
 
 export function getEffectiveSkillCost(state, combat, skill, data = null) {
+  skill = resolveSkill(state, skill, combat, data);
   const mcPenalty = data
     ? hasActiveCursePenalty(state, data, 'mana_compress')
     : (() => {
@@ -201,6 +208,7 @@ function beginPlayerTurn(ctx, isFirstTurn = false) {
   const turnPayload = { ctx, turn: combat.turn, mpRegenApplied: 0 };
   bus.emit('onTurnStart', turnPayload, 0);
 
+  if (combat.tactics) beginTacticalTurn(combat, state, getEffectiveStats(state, data).maxMp);
   if (!isFirstTurn) {
     const regenText =
       turnPayload.mpRegenApplied >= 0
@@ -218,7 +226,7 @@ function beginPlayerTurn(ctx, isFirstTurn = false) {
 export function computeEnemyIntentSnapshot(state, data, combat) {
   const st = getEffectiveStats(state, data);
   const cc = data.statsConfig.combatConstants;
-  const intent = getEnemyIntent(combat);
+  const intent = scaleTacticalIntent(combat, getEnemyIntent(combat));
   const e = combat.enemy;
 
   let outgoingDmg = intent.dmg || 0;
@@ -388,6 +396,7 @@ function summarizeSkillPreviewEvents(ctx, elig, castRes, before) {
     }
   };
 
+  if (elig.skill.comboActive) pushNote(`연계 · ${elig.skill.combo.desc}`);
   for (const ev of events) {
     if (ev.type === 'defense') {
       shieldGain += ev.shieldGain || 0;
@@ -504,7 +513,13 @@ function runSkillPreviewPass(state, combat, elig, data, before, { critMainHits }
   const st = getEffectiveStats(ctx.state, data);
   const castRes = resolvePlayerSkillCast(ctx, elig.skill, elig.cost, st, preCastAxiomPhase);
   const summary = summarizeSkillPreviewEvents(ctx, elig, castRes, before);
-  return { ...summary, conditional };
+  const tactic = castRes.tactic;
+  if (tactic) {
+    if (tactic.responds) summary.notes.push('대응 성공');
+    if (tactic.points) summary.notes.push(`자세 +${tactic.points}${tactic.breaks ? ' · 붕괴' : ''}`);
+    if (tactic.fatigue < 1) summary.notes.push(`반복 피로 · 위력 ${Math.round(tactic.fatigue * 100)}%`);
+  }
+  return { ...summary, conditional, tactic };
 }
 
 export function previewPlayerSkillEffect(state, combat, skill, data) {
@@ -729,7 +744,20 @@ function buildEndTurnBranchResult(ctx, pre, initialCharmReviveUsed, probability,
   };
 }
 
-export function previewEndTurnDots(state, combat, data) {
+// Only the pending field effect can be cancelled. Ending AP remains visible
+// to turn-end hooks, and the operation cannot chain or trigger a skill refund.
+export function fieldAction(combat) {
+  if (!combat || combat.resolved || combat.enemy.hp <= 0 || !(combat.ap >= 1)) return null;
+  if (combat.floorId === 'B2F' && combat.toxicFieldActive)
+    return { id:'vent', name:'환기', effect:'이번 독안개 중첩 차단 · 이미 걸린 독은 유지' };
+  if (combat.floorId === 'B3F' && combat.reactorFieldActive && combat.turn % 3 === 0)
+    return { id:'ground', name:'접지', effect:'과전류 피해 차단 · MP 10 증발은 유지' };
+  if (combat.floorId === 'B7F' && combat.furnaceFieldActive)
+    return { id:'exhaust', name:'배기', effect:'다음 필드 화상 차단 · 기존 화상과 적의 공격은 유지' };
+  return null;
+}
+
+export function previewEndTurnDots(state, combat, data, {hold = false} = {}) {
   if (
     !combat ||
     combat.resolved ||
@@ -787,7 +815,7 @@ export function previewEndTurnDots(state, combat, data) {
       },
     });
 
-    const pre = resolveEndTurnBeforeEnemy(ctx);
+    const pre = resolveEndTurnBeforeEnemy(ctx, hold);
     const branchResult = buildEndTurnBranchResult(
       ctx,
       pre,
@@ -927,7 +955,12 @@ export function createCombatSession({
   recordCodexEncounter(state, mob.id, false);
 
   const maxDepth = data.statsConfig.combatConstants.maxTriggerDepth ?? MAX_TRIGGER_DEPTH;
-  const toxicFieldActive = Boolean(inToxicMist || (floorId === 'B2F' && mob.id === 'boss_venoma'));
+  const toxicFieldActive = Boolean(inToxicMist || (floorId === 'B2F' && mob.passive === 'venoma_mist'));
+  const floor = state.floorStates?.B2F;
+  const pos = floor?.playerPos;
+  const denseMist = toxicFieldActive && floorId === 'B2F' && state.currentFloor === 'B2F' &&
+    state.inDungeon && mob.passive !== 'venoma_mist' && pos &&
+    floor.flags?.ventilation?.dense?.includes(`${pos.x},${pos.y}`);
   const reactorFieldActive = floorId === 'B3F';
   const cryoFieldActive = floorId === 'B4F';
   const gravityFieldActive = floorId === 'B5F';
@@ -982,7 +1015,9 @@ export function createCombatSession({
     mobId,
     floorId,
     dropDepth,
+    tactics: createTactics(state, data, mob, floorId),
     toxicFieldActive,
+    mistPoisonPerTurn: denseMist ? 3 : 2,
     reactorFieldActive,
     cryoFieldActive,
     gravityFieldActive,
@@ -1009,7 +1044,7 @@ export function createCombatSession({
       hp: scaledHp,
       maxHp: scaledHp,
       def: mob.def,
-      shield: 0,
+      shield: state.carryEnemyShield || 0,
       reflect: false,
       poison: 0,
       burn: 0,
@@ -1134,7 +1169,8 @@ export function createCombatSession({
   if (mastery > 0) {
     addCombatLog(combat, `📖 [도감 숙련 보너스] 이 적에게 주는 피해 +${Math.round(mastery * 100)}%!`, 'c-gold');
   }
-  if (toxicFieldActive) addCombatLog(combat, '☠️ [B2F 독안개 심부] 매 턴 독 +2중첩!', 'c-purple');
+  if (combat.enemy.shield) addCombatLog(combat, `사건 후유증 · 적 보호막 +${combat.enemy.shield}`, 'c-amber');
+  if (toxicFieldActive) addCombatLog(combat, `☠️ [B2F 독안개 심부] 매 턴 독 +${combat.mistPoisonPerTurn}중첩!`, 'c-purple');
   if (reactorFieldActive) addCombatLog(combat, '⚡ [B3F 기관실] 3턴마다 MP 10 증발 + 과전류!', 'c-amber');
   if (cryoFieldActive) addCombatLog(combat, '❄️ [B4F 영창 보존고] 연속 2턴 AP 0 종료 시 냉기 +1!', 'c-cyan');
   if (gravityFieldActive) addCombatLog(combat, '🪐 [B5F 중력 관측실] 홀수 턴 보호막 -50% / 짝수 턴 회피 2배!', 'c-gold');
@@ -1147,9 +1183,8 @@ export function createCombatSession({
   if (appliedBlessingName) addCombatLog(combat, `✨ [여관 축복: ${appliedBlessingName}] 적용!`, 'c-gold');
   if (combat.calcGauge > 0) addCombatLog(combat, `⚡ 전투 시작 연산 게이지 ${combat.calcGauge}/100 충전!`, 'c-gold');
   if (combat.shield > 0) addCombatLog(combat, `🛡️ 전투 시작 보호막 +${combat.shield} 전개!`, 'c-cyan');
-  addCombatLog(combat, `적 예고: ${getEnemyIntent(combat).label}`, 'c-red');
-
   beginPlayerTurn(ctx, true);
+  addCombatLog(combat, `적 예고: ${getEnemyIntent(combat).label}`, 'c-red');
 
   if (mob.id === 'gemchan_doppel' || mob.passive === 'doppel_mirror_gem') {
     emitGem('overclock', pickDialogue(data, 'combat_start_doppel'));
@@ -1232,6 +1267,7 @@ function createPreviewContext(state, combat, data, choices = {}) {
 
   const clonedCombat = {
     ...combat,
+    tactics: combat.tactics ? { ...combat.tactics, ready: [...combat.tactics.ready] } : null,
     onWin: null,
     log: [],
     lastPlayerHit: combat.lastPlayerHit ? { ...combat.lastPlayerHit } : null,
@@ -2128,7 +2164,7 @@ function getSkillCastEligibility(state, combat, skillId, data) {
   if (!combat || combat.resolved || state.hp <= 0) {
     return { ok: false, reason: 'inactive', skill: null, cost: null, lackAp: false, lackMp: false };
   }
-  const skill = data?.skillsById?.[skillId];
+  const skill = resolveSkill(state, data?.skillsById?.[skillId], combat, data);
   if (!skill) {
     return {
       ok: false,
@@ -2348,6 +2384,7 @@ function resolvePlayerSkillCast(ctx, skill, cost, st, preCastAxiomPhase) {
   let preCastGauge = combat.calcGauge;
   let earlyEnded = false;
   let mpRestore = 0;
+  let tactic = null;
 
   try {
     const cast = planCastGauge(state, combat, skill, data);
@@ -2389,13 +2426,17 @@ function resolvePlayerSkillCast(ctx, skill, cost, st, preCastAxiomPhase) {
       }
     }
 
+    const plan = planTacticalCast(combat, skill);
+    const hpBefore = combat.enemy.hp;
+    const shieldBefore = combat.enemy.shield;
     if (skill.kind === 'defense' || skill.kind === 'utility') {
       resolveSupportEffects(ctx, skill, st);
     } else {
       if (!isOverclock) {
         emitGemDialogue(ctx, 'smug', 'skill_cast');
       }
-      const { raw, detonateStacks } = computeSkillRaw(st, combat, skill, cast);
+      const attackSkill = plan ? { ...skill, atkRatio: (skill.atkRatio || 1) * plan.power } : skill;
+      const { raw, detonateStacks } = computeSkillRaw(st, combat, attackSkill, cast);
       if (detonateStacks > 0) {
         addLog(combat, `💥 [맹독 기폭] 적 독 ${detonateStacks}중첩 연쇄 폭발!`, 'c-gold');
       }
@@ -2418,13 +2459,15 @@ function resolvePlayerSkillCast(ctx, skill, cost, st, preCastAxiomPhase) {
         dealEnemyDamage(ctx, raw, buildSkillHitOptions(skill, cast, h, hits), 0);
       }
     }
+    const landed = combat.enemy.hp < hpBefore || combat.enemy.shield < shieldBefore;
+    tactic = finishTacticalCast(ctx, skill, plan, landed);
   } finally {
     combat.currentCastId = 0;
     combat.currentCastPaidAp = 0;
     combat.currentCastDiceRoll = null;
   }
 
-  return { isOverclock, preCastGauge, earlyEnded, mpRestore };
+  return { isOverclock, preCastGauge, earlyEnded, mpRestore, tactic };
 }
 
 export function useCombatSkill(ctx, skillId) {
@@ -2543,6 +2586,14 @@ export function useCombatSkill(ctx, skillId) {
 
   const preCastAxiomPhase = getAxiomPhase(combat.enemy);
   const castRes = resolvePlayerSkillCast(ctx, elig.skill, elig.cost, st, preCastAxiomPhase);
+  if (!castRes.earlyEnded && !ctx.isPreview) {
+    if (elig.skill.comboActive) addLog(combat, `[${elig.skill.name}] 연계 · ${elig.skill.combo.desc}`, 'c-cyan');
+    const level = gainSkillMastery(state, elig.skill);
+    if (level) {
+      const notice = level === elig.skill.mastery.branchLevel ? ' · 도서관에서 분기 선택 가능' : '';
+      addLog(combat, `[${elig.skill.name}] 숙련 Lv.${level}${notice}`, 'c-gold');
+    }
+  }
 
   checkCombatEnd(ctx);
   if (!castRes.earlyEnded && !combat.resolved && state.hp > 0 && state.mp < 4) {
@@ -2558,7 +2609,7 @@ function computeDotTick(hp, amount) {
   return { amount: dmg, hpLoss, hpAfter: Math.max(0, curHp - dmg) };
 }
 
-function resolveEndTurnFieldsAndPlayerDots(ctx, endingAp) {
+function resolveEndTurnFieldsAndPlayerDots(ctx, endingAp, action) {
   const { state, combat, addLog } = ctx;
 
   if (combat.disruptedTurns > 0 && combat.turn >= (combat.disruptedUntilTurn || 0)) {
@@ -2571,14 +2622,15 @@ function resolveEndTurnFieldsAndPlayerDots(ctx, endingAp) {
   // Field Gimmicks at Turn End
   const coreCycle = getCoreCycleStage(combat);
   let mistAdded = 0;
-  if ((combat.toxicFieldActive || coreCycle === 1) && state.hp > 0) {
-    mistAdded = 2;
-    combat.playerPoison += 2;
+  if (action) addLog(combat, '보류 · ' + action.name + ' · ' + action.effect, 'c-cyan');
+  if ((combat.toxicFieldActive || coreCycle === 1) && state.hp > 0 && action?.id !== 'vent') {
+    mistAdded = coreCycle === 1 ? 2 : combat.mistPoisonPerTurn ?? 2;
+    combat.playerPoison += mistAdded;
     addLog(
       combat,
       coreCycle === 1
         ? '🧬 [B10F 코어 순환: 독안개] 본인 독 +2중첩!'
-        : '☠️ [독안개 심부] 짙은 포자가 스며들었다! 본인 독 +2중첩',
+        : `☠️ [독안개 심부] 짙은 포자가 스며들었다! 본인 독 +${mistAdded}중첩`,
       'c-purple'
     );
   }
@@ -2599,10 +2651,10 @@ function resolveEndTurnFieldsAndPlayerDots(ctx, endingAp) {
       combat,
       coreCycle === 2
         ? `🧬 [B10F 코어 순환: 마력 증발] MP -${mpLost} + 과전류!`
-        : `⚡ [B3F 기관실 폭주] 3턴 마력 증발! MP -${mpLost} + 과전류!`,
+        : `⚡ [B3F 기관실 폭주] 3턴 마력 증발! MP -${mpLost}${action?.id === 'ground' ? '' : ' + 과전류!'}`,
       'c-amber'
     );
-    applyPlayerDamage(ctx, drainAmt, 'dot', 0, {
+    if (action?.id !== 'ground') applyPlayerDamage(ctx, drainAmt, 'dot', 0, {
       effectId: coreCycle === 2 ? 'core_overvolt' : 'reactor_overvolt',
       label: coreCycle === 2 ? '코어 과전류' : '과전류',
     });
@@ -2658,7 +2710,7 @@ function resolveEndTurnFieldsAndPlayerDots(ctx, endingAp) {
     });
     combat.playerBurn = Math.max(0, combat.playerBurn - 1);
   }
-  if (combat.furnaceFieldActive && state.hp > 0) {
+  if (combat.furnaceFieldActive && state.hp > 0 && action?.id !== 'exhaust') {
     combat.playerBurn += 1;
     recordPreviewEffect(ctx, {
       type: 'next_effect',
@@ -2718,10 +2770,12 @@ function resolveEnemyDots(ctx) {
   }
 }
 
-function resolveEndTurnBeforeEnemy(ctx) {
+function resolveEndTurnBeforeEnemy(ctx, hold) {
+  const action = hold ? fieldAction(ctx.combat) : null;
   const { state, combat, bus, addLog } = ctx;
   // Snapshot ending AP before turn-end hooks modify or bank AP
   const endingAp = combat.ap;
+  if (combat.tactics) resolveTacticalBreak(ctx, getEffectiveStats(state, ctx.data).maxMp);
 
   // 1. Player turn-end hooks
   bus.emit('onTurnEnd', { ctx, turn: combat.turn, endingAp }, 0);
@@ -2754,7 +2808,7 @@ function resolveEndTurnBeforeEnemy(ctx) {
     }
   }
 
-  resolveEndTurnFieldsAndPlayerDots(ctx, endingAp);
+  resolveEndTurnFieldsAndPlayerDots(ctx, endingAp, action);
   resolveEnemyDots(ctx);
 
   const out3 = getCombatOutcomeBeforeRewards(state, combat);
@@ -2762,11 +2816,11 @@ function resolveEndTurnBeforeEnemy(ctx) {
   return { outcome: null, stoppedAt: null };
 }
 
-export function endPlayerTurn(ctx) {
+export function endPlayerTurn(ctx, {hold = false} = {}) {
   const { state, data, combat, bus, rng, addLog, emitGem } = ctx;
   if (!combat || combat.resolved) return { ended: true };
 
-  const pre = resolveEndTurnBeforeEnemy(ctx);
+  const pre = resolveEndTurnBeforeEnemy(ctx, hold);
   if (pre.outcome) {
     checkCombatEnd(ctx);
     return { ended: true, outcome: combat.outcome };
@@ -2952,6 +3006,7 @@ export function endPlayerTurn(ctx) {
   if (checkCombatEnd(ctx)) return { ended: true, outcome: combat.outcome };
 
   // 3. Advance to Next Player Turn (unified start-of-turn handler)
+  if (combat.tactics?.exposed) combat.tactics.posture = 0;
   combat.enemy.turnIdx += 1;
   combat.turn += 1;
   combat.shield = Math.floor(combat.shield * 0.3);
@@ -2992,6 +3047,9 @@ export function checkCombatEnd(ctx) {
   const preOutcome = getCombatOutcomeBeforeRewards(state, combat);
   if (!combat || combat.resolved) return true;
   if (!preOutcome) return false;
+  // Event debt survives fleeing and is settled only by a decisive outcome.
+  if (state.carryEnemyShield) state.carryEnemyShield = 0;
+  const dropMobId = data.monstersById[combat.enemy.id]?.baseId || combat.enemy.id;
 
   const st = getEffectiveStats(state, data);
   const cc = data.statsConfig.combatConstants;
@@ -3050,7 +3108,7 @@ export function checkCombatEnd(ctx) {
             source: dropSource,
             floorId: combat.floorId,
             label: droppedRelicLabel,
-            mobId: combat.enemy.id,
+            mobId: dropMobId,
           };
           if (combat.dropDepth !== null && combat.dropDepth !== undefined) {
             relicMeta.dropDepth = combat.dropDepth;
@@ -3063,7 +3121,7 @@ export function checkCombatEnd(ctx) {
 
     const droppedSkillBook = tryDropSkillBook(state, data, {
       floorId: combat.floorId,
-      mobId: combat.enemy.id,
+      mobId: dropMobId,
       tier: combat.enemy.tier,
       source: 'combat',
       rng,
