@@ -13,6 +13,7 @@
 import { BUCKET_TO_RARITY, getTargetedGearWeights } from '../engine/appraiser.js';
 import { getProficiencyLevel, isActiveCurse, isFloorUnlocked } from '../engine/state.js';
 import { getEnhanceQuote } from '../engine/workshop.js';
+import { icon } from './icons.js';
 import { getDiscountText } from './renderAppraiser.js';
 import {
   FLOOR_MATERIALS,
@@ -66,7 +67,7 @@ function maxSlotsOf(gear, db) {
 function renderRepairButton(gear, state) {
   return `
     <button type="button" class="btn btn-sm btn-danger" data-action="clear-fracture" data-gear-uid="${gear.uid}" ${(state.suppressants || 0) < 1 ? 'disabled' : ''}>
-      🔧 균열 수리 (억제제 1)
+      ${icon('repair')} 균열 수리 (억제제 1)
     </button>
   `;
 }
@@ -76,9 +77,9 @@ function renderRepairButton(gear, state) {
 function renderProficiencyRow(state) {
   const exploreLv = getProficiencyLevel(state, 'explore');
   return [
-    ['alchemy', '⚗️ 연금', `강화비 ${getDiscountText(state, 'alchemy')}`],
-    ['appraisal', '🔍 감정', `감정료 ${getDiscountText(state, 'appraisal')}`],
-    ['explore', '🧭 탐사', exploreLv > 0 ? `함정 회피 +${exploreLv * 3}%p` : '보너스 없음'],
+    ['alchemy', `${icon('workshop')} 연금`, `강화비 ${getDiscountText(state, 'alchemy')}`],
+    ['appraisal', `${icon('appraiser')} 감정`, `감정료 ${getDiscountText(state, 'appraisal')}`],
+    ['explore', `${icon('explore')} 탐사`, exploreLv > 0 ? `함정 회피 +${exploreLv * 3}%p` : '보너스 없음'],
   ]
     .map(
       ([key, name, effect]) =>
@@ -111,22 +112,22 @@ function renderMenu(state, data) {
   `;
 
   const menu = [
-    { sub: 'enhance', icon: '🔨', name: '장비 강화', desc: '술식 조율 +1~+10 · 균열 수리' },
+    { sub: 'enhance', icon: icon('enhance'), name: '장비 강화', desc: '술식 조율 +1~+10 · 균열 수리' },
     {
       sub: 'engrave',
-      icon: '💜',
+      icon: icon('engrave'),
       name: '각인 전승·정화',
       desc: `각인 장착·해제 · 저주 강제정화 (보관함 ${state.engravingsBag.length}개)`,
     },
     {
       sub: 'mutate',
-      icon: '⚗️',
+      icon: icon('gene'),
       name: '변이 연금술',
       desc: `각인 2개로 변이 합성 (${data.mutationRecipes.length}종)`,
       badge: readyMutations > 0 ? `<span class="badge b-overclock">합성 가능 ${readyMutations}</span>` : '',
     },
-    { sub: 'expand', icon: '❖', name: '슬롯 확장', desc: '촉매 1개로 ❖ 각인 슬롯 +1' },
-    { sub: 'craft', icon: '🎯', name: '부위 저격 유물 연성', desc: '층 소재로 원하는 부위의 유물 만들기' },
+    { sub: 'expand', icon: icon('catalyst'), name: '슬롯 확장', desc: '촉매 1개로 ❖ 각인 슬롯 +1' },
+    { sub: 'craft', icon: icon('crit'), name: '부위 저격 유물 연성', desc: '층 소재로 원하는 부위의 유물 만들기' },
   ];
 
   return `
@@ -175,7 +176,7 @@ function renderGearChip(gear, state, data, selected) {
   const equipped = Boolean(getEquippedSlotLabel(state, gear.uid));
   return renderGridCellHtml({
     target: `data-action="select-workshop-gear" data-gear-uid="${gear.uid}"`,
-    icon: `${SLOT_META_BY_KEY[db.slot].icon}${gear.fractured ? '<i class="cell-crack">⚠️</i>' : ''}`,
+    icon: `${SLOT_META_BY_KEY[db.slot].icon}${gear.fractured ? `<i class="cell-crack">${icon('fracture')}</i>` : ''}`,
     name: getShortName(db.name, 8),
     label: `${db.rarity} ${db.name} +${enh} 각인 ${gear.engravings.length}/${max}${equipped ? ' 장착중' : ''}`,
     tone: getRarityBadgeClass(db.rarity),
@@ -227,7 +228,7 @@ function renderGearWorkbench(state, data, renderWork) {
 function renderEnhanceWork(gear, state, data, wantStab) {
   if (gear.fractured) {
     return `
-      <div class="work-main"><strong class="is-bad">⚠️ 과부하 균열</strong> 장착 시 DEF -3 · 수리해야 다시 조율할 수 있어</div>
+      <div class="work-main"><strong class="is-bad">${icon('fracture')} 과부하 균열</strong> 장착 시 DEF -3 · 수리해야 다시 조율할 수 있어</div>
       <div class="inspect-actions">${renderRepairButton(gear, state)}</div>
     `;
   }
@@ -518,19 +519,19 @@ function renderCraft(state, data) {
       <div class="craft-odds">${oddsHtml}</div>
       <div class="work-costs">${costs.map(([text, ok]) => `<span class="${ok ? '' : 'is-short'}">${text}${ok ? '' : ' 부족'}</span>`).join('')}</div>
       <div class="inspect-actions has-more">
-        <button type="button" class="btn" data-action="open-facility" data-facility="appraiser" data-sub="appraise">🔍 감정 (${relicCount})</button>
-        <button type="button" class="btn btn-gold" data-action="craft-targeted-relic" data-slot="${slot.key}" data-floor="${picked.floorId}" ${canCraft ? '' : 'disabled'}>🎯 ${slot.label} 유물 연성!</button>
+        <button type="button" class="btn" data-action="open-facility" data-facility="appraiser" data-sub="appraise">${icon('appraiser')} 감정 (${relicCount})</button>
+        <button type="button" class="btn btn-gold" data-action="craft-targeted-relic" data-slot="${slot.key}" data-floor="${picked.floorId}" ${canCraft ? '' : 'disabled'}>${icon('crit')} ${slot.label} 유물 연성!</button>
       </div>
     </div>
   `;
 }
 
 const SUB_VIEWS = {
-  enhance: { title: '🔨 장비 강화', render: renderEnhance },
-  engrave: { title: '💜 각인 전승·정화', render: renderEngrave },
-  mutate: { title: '⚗️ 변이 연금술', render: renderMutate },
-  expand: { title: '❖ 슬롯 확장', render: renderExpand },
-  craft: { title: '🎯 부위 저격 유물 연성', render: renderCraft },
+  enhance: { title: `${icon('enhance')} 장비 강화`, render: renderEnhance },
+  engrave: { title: `${icon('engrave')} 각인 전승·정화`, render: renderEngrave },
+  mutate: { title: `${icon('gene')} 변이 연금술`, render: renderMutate },
+  expand: { title: `${icon('catalyst')} 슬롯 확장`, render: renderExpand },
+  craft: { title: `${icon('crit')} 부위 저격 유물 연성`, render: renderCraft },
 };
 
 export function renderWorkshopView(
@@ -560,7 +561,7 @@ export function renderWorkshopView(
   const backBarHtml = showBackBar
     ? `<div class="back-bar">
         <button type="button" class="btn btn-sm" data-action="town-facility" data-facility="hub">← 도시 광장</button>
-        <strong style="color: var(--gold);">⚗️ 연금 공방</strong>
+        <strong style="color: var(--gold);">${icon('workshop')} 연금 공방</strong>
       </div>`
     : '';
   container.innerHTML = `<div class="one-screen workshop-screen workshop-lobby">${backBarHtml}${renderMenu(state, data)}</div>`;

@@ -6,7 +6,7 @@
 
    1 Base and type   2 Header and bars   3 Navigation   4 Panels   5 Buttons   6 Tabs, badges, chips
    7 Rarity glass    8 Combat            9 Town         10 Other screens       11 Dialogs and rewards
-   12 Motion         13 Reduced motion */
+   12 Motion         13 Reduced motion    14 SVG icons */
 
 :root {
   /* Lit from the top, darker at the foot */
@@ -234,10 +234,6 @@ nav.bottom-nav {
 }
 
 nav.bottom-nav button { color: var(--text-dim); }
-
-/* Emoji become engraved marks: stone when idle, brass when active */
-nav.bottom-nav .nav-ico { filter: grayscale(1) brightness(0.92) opacity(0.7); }
-nav.bottom-nav button.active .nav-ico { filter: grayscale(1) sepia(1) saturate(2.6) hue-rotate(-8deg) brightness(1.08); }
 
 nav.bottom-nav button.active {
   background: radial-gradient(ellipse 50% 92% at 50% 0%, rgba(227, 191, 116, 0.2) 0%, transparent 100%) no-repeat border-box;
@@ -951,3 +947,38 @@ nav.bottom-nav button.active::before {
     100% { opacity: 0; }
   }
 }
+
+/* ---------- 14. SVG icons (src/ui/icons.js): the colour is inherited, only the icon itself is sized ---------- */
+
+.ui-ico {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.14em;
+  flex-shrink: 0;
+}
+
+/* At 10-12px a 1.75 line falls below one pixel */
+.badge .ui-ico,
+.sp-chip .ui-ico,
+.currency-pill .ui-ico,
+.cell-lock .ui-ico,
+.cell-crack .ui-ico { stroke-width: 2.2; }
+
+/* Alone in its box: no baseline gap */
+[data-icon] .ui-ico,
+.cell-ico > .ui-ico,
+.paperdoll-ico > .ui-ico,
+.menu-ico .ui-ico { display: block; margin-inline: auto; }
+
+/* The text follows without a visible space */
+.ck-hit .ui-ico,
+.ck-dot .ui-ico,
+.ck-gauge .ui-ico,
+.sp-main .ui-ico { margin-right: 0.15em; }
+
+/* Item icons take the rarity or tone colour of their cell. Emoji could not. */
+.inv-cell[class*='rarity-'] .cell-ico,
+.inv-cell[class*='tone-'] .cell-ico { color: var(--cell-tone); }
+.paperdoll-slot.rarity-card .paperdoll-ico { color: var(--tone); }
+.cell-crack { color: var(--crimson); }
+.cell-lock { color: var(--gold); }

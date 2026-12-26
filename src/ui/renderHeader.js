@@ -5,6 +5,7 @@
 
 import { clampVitals } from '../engine/stats.js';
 import { renderGemAvatar } from './assets.js';
+import { mountIcons } from './icons.js';
 
 /**
  * Reads EXP progress toward the next level (`exp` = EXP earned within the current level).
@@ -45,6 +46,7 @@ function bindGemStrip() {
 }
 
 export function updateHeaderView(state, data, isCombat) {
+  mountIcons(document);
   bindGemStrip();
   if (!isCombat) {
     document.querySelector('.gem-strip')?.classList.remove('is-open');

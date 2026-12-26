@@ -37,6 +37,7 @@ import {
   renderSlotFilterBarHtml,
   renderSocketDotsHtml,
 } from './gearSlots.js';
+import { icon } from './icons.js';
 
 const USE_POTION =
   '<button type="button" class="btn btn-sm btn-primary" data-action="use-field-potion">사용</button>';
@@ -50,7 +51,7 @@ function facilityBtn(label, facility, sub, cls = 'btn-gold') {
   return `<button type="button" class="btn btn-sm ${cls}" data-action="open-facility" data-facility="${facility}" data-sub="${sub}">${label}</button>`;
 }
 
-const TO_ENHANCE = facilityBtn('🔨 강화 공방 →', 'workshop', 'enhance');
+const TO_ENHANCE = facilityBtn(`${icon('enhance')} 강화 공방 →`, 'workshop', 'enhance');
 
 /* ---------- Gear ---------- */
 
@@ -74,7 +75,7 @@ function getGearTab(state, data, openKey) {
     const maxSlots = db.slots + (gear.extraSlots || 0);
     return renderGridCellHtml({
       key: `gear:${gear.uid}`,
-      icon: `${SLOT_META_BY_KEY[db.slot].icon}${gear.fractured ? '<i class="cell-crack">⚠️</i>' : ''}`,
+      icon: `${SLOT_META_BY_KEY[db.slot].icon}${gear.fractured ? `<i class="cell-crack">${icon('fracture')}</i>` : ''}`,
       name: getShortName(db.name),
       label: `${db.rarity} ${db.name} +${enh}${eqKey ? ' 장착중' : ''}${gear.fractured ? ' 균열' : ''}${gear.locked ? ' 잠김' : ''}`,
       tone: getRarityBadgeClass(db.rarity),
@@ -131,7 +132,7 @@ function getEngravingTab(state, data, openKey) {
       tone: `tone-card ${getEngravingLook(inspected, db).tone}`,
       title: '<strong>각인 상세</strong>',
       body: renderEngravingDetailHtml(state, data, inspected),
-      actions: facilityBtn('💜 각인 전승·정화 공방 →', 'workshop', 'engrave', 'btn-primary'),
+      actions: facilityBtn(`${icon('engrave')} 각인 전승·정화 공방 →`, 'workshop', 'engrave', 'btn-primary'),
     });
   }
   return { cells, label: '각인 보관함', emptyText: '보관함에 대기 중인 각인이 없어.', panel };
@@ -140,10 +141,10 @@ function getEngravingTab(state, data, openKey) {
 /* ---------- Unidentified relics ---------- */
 
 const RELIC_KIND = Object.freeze({
-  gear: { icon: '⚔️', label: '장비' },
-  engraving: { icon: '💜', label: '각인 결정' },
+  gear: { icon: icon('sword'), label: '장비' },
+  engraving: { icon: icon('engrave'), label: '각인 결정' },
 });
-const RELIC_BUNDLE = Object.freeze({ icon: '🎁', label: '유물 보따리' });
+const RELIC_BUNDLE = Object.freeze({ icon: icon('gift'), label: '유물 보따리' });
 
 function getRelicTab(state, openKey) {
   const relics = (state.unidentifiedRelics || []).filter(Boolean);
@@ -173,7 +174,7 @@ function getRelicTab(state, openKey) {
       tone: `rarity-card ${getRarityBadgeClass(inspected.rolledRarity)}`,
       title: '<strong>미감정 유물</strong>',
       body: renderRelicMainHtml(inspected, `${inspected.floorId} 출토 · ${kind.label} · ${costText}`),
-      actions: facilityBtn('🔍 감정소 →', 'appraiser', 'appraise'),
+      actions: facilityBtn(`${icon('appraiser')} 감정소 →`, 'appraiser', 'appraise'),
     });
   }
   return {
@@ -198,15 +199,15 @@ function getOwnedItems(state, data) {
   if (hasActiveCursePenalty(state, data, 'deaths_edge')) healMult *= 0.5;
   const combatMult = state.inDungeon && state.currentFloor === 'B7F' ? healMult * 0.6 : healMult;
   const stock = [
-    { id: 'potion', count: state.potions, icon: '🧪', name: '회복 포션', tone: 'tone-emerald', desc: `HP +${Math.round(35 * healMult)} 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)`, action: USE_POTION },
-    { id: 'antidote', count: state.antidotes, icon: '🍵', name: '연금 해독제', tone: 'tone-emerald', desc: `전투 중 본인 독 전체 해제 + HP +${Math.round(12 * combatMult)}`, action: BATTLE_ONLY },
-    { id: 'mana_potion', count: state.manaPotions, icon: '💧', name: '초급 마력 회복 포션', short: '초급 마력 포션', tone: 'tone-teal', desc: '즉시 MP +20 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)', action: useManaBtn('mana_potion') },
-    { id: 'ether_ampoule', count: state.etherAmpoules, icon: '💉', name: '고농축 에테르 앰플', short: '에테르 앰플', tone: 'tone-teal', desc: '즉시 MP +38 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)', action: useManaBtn('ether_ampoule') },
-    { id: 'unstable_mana_drink', count: state.unstableManaDrinks, icon: '🥤', name: '불안정 마력 드링크', tone: 'tone-curse', desc: '즉시 MP +30, 연산 게이지 +20, HP -6 (AP 0)', action: BATTLE_ONLY },
-    { id: 'chant_elixir', count: state.chantElixirs, icon: '⚗️', name: '영창 가속 엘릭서', tone: 'tone-gold', desc: '3턴간 매 턴 시작 시 MP 자연 회복 +6 추가 (전투 중 AP 1)', action: BATTLE_ONLY },
-    { id: 'stabilizer', count: state.stabilizers, icon: '🧲', name: '강화 안정제', tone: 'tone-teal', desc: '+7~+10 술식 조율 시 하락 방지 (결과 무관 1개 소모)', action: TO_ENHANCE },
-    { id: 'suppressant', count: state.suppressants, icon: '🧯', name: '과부하 억제제', tone: 'tone-curse', desc: '균열 장비 1개에 사용해 즉시 수리 (DEF -3 해제)', action: TO_ENHANCE },
-    { id: 'catalyst', count: state.catalysts, icon: '❖', name: '심연의 촉매', tone: 'tone-teal is-glyph', desc: '장비 각인 슬롯 +1 확장 · +6 이상 조율 재료', action: facilityBtn('❖ 슬롯 확장 공방 →', 'workshop', 'expand') },
+    { id: 'potion', count: state.potions, icon: icon('potion'), name: '회복 포션', tone: 'tone-emerald', desc: `HP +${Math.round(35 * healMult)} 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)`, action: USE_POTION },
+    { id: 'antidote', count: state.antidotes, icon: icon('antidote'), name: '연금 해독제', tone: 'tone-emerald', desc: `전투 중 본인 독 전체 해제 + HP +${Math.round(12 * combatMult)}`, action: BATTLE_ONLY },
+    { id: 'mana_potion', count: state.manaPotions, icon: icon('mana'), name: '초급 마력 회복 포션', short: '초급 마력 포션', tone: 'tone-teal', desc: '즉시 MP +20 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)', action: useManaBtn('mana_potion') },
+    { id: 'ether_ampoule', count: state.etherAmpoules, icon: icon('ether'), name: '고농축 에테르 앰플', short: '에테르 앰플', tone: 'tone-teal', desc: '즉시 MP +38 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)', action: useManaBtn('ether_ampoule') },
+    { id: 'unstable_mana_drink', count: state.unstableManaDrinks, icon: icon('spark'), name: '불안정 마력 드링크', tone: 'tone-curse', desc: '즉시 MP +30, 연산 게이지 +20, HP -6 (AP 0)', action: BATTLE_ONLY },
+    { id: 'chant_elixir', count: state.chantElixirs, icon: icon('sparkle'), name: '영창 가속 엘릭서', tone: 'tone-gold', desc: '3턴간 매 턴 시작 시 MP 자연 회복 +6 추가 (전투 중 AP 1)', action: BATTLE_ONLY },
+    { id: 'stabilizer', count: state.stabilizers, icon: icon('stabilizer'), name: '강화 안정제', tone: 'tone-teal', desc: '+7~+10 술식 조율 시 하락 방지 (결과 무관 1개 소모)', action: TO_ENHANCE },
+    { id: 'suppressant', count: state.suppressants, icon: icon('suppressant'), name: '과부하 억제제', tone: 'tone-curse', desc: '균열 장비 1개에 사용해 즉시 수리 (DEF -3 해제)', action: TO_ENHANCE },
+    { id: 'catalyst', count: state.catalysts, icon: icon('catalyst'), name: '심연의 촉매', tone: 'tone-teal is-glyph', desc: '장비 각인 슬롯 +1 확장 · +6 이상 조율 재료', action: facilityBtn(`${icon('catalyst')} 슬롯 확장 공방 →`, 'workshop', 'expand') },
     ...FLOOR_MATERIALS.map((m) => ({
       ...m,
       id: m.key,
@@ -231,12 +232,12 @@ function getOwnedItems(state, data) {
       return {
         key: `book:${sk.id}`,
         count: 1,
-        icon: '📘',
+        icon: icon('skillbook'),
         name: `[${sk.name}] 스킬북`,
         short: sk.name,
         tone: 'rarity-rare',
         desc: [sk.desc, desc].filter(Boolean).join('<br>'),
-        action: `<button type="button" class="btn btn-sm btn-primary" data-action="use-skill-book" data-skill-id="${sk.id}" ${state.inDungeon || known ? 'disabled' : ''}>${known ? '습득 완료' : '📘 스킬북 익히기'}</button>`,
+        action: `<button type="button" class="btn btn-sm btn-primary" data-action="use-skill-book" data-skill-id="${sk.id}" ${state.inDungeon || known ? 'disabled' : ''}>${known ? '습득 완료' : `${icon('skillbook')} 스킬북 익히기`}</button>`,
       };
     });
 
@@ -276,10 +277,10 @@ function getConsumableTab(state, data, openKey) {
 /* ---------- Screen ---------- */
 
 const TABS = Object.freeze([
-  { key: 'gear', label: '⚔️ 장비' },
-  { key: 'engravings', label: '💜 각인' },
-  { key: 'relics', label: '❓ 유물' },
-  { key: 'consumables', label: '🧪 소모·재료' },
+  { key: 'gear', label: `${icon('sword')} 장비` },
+  { key: 'engravings', label: `${icon('engrave')} 각인` },
+  { key: 'relics', label: `${icon('relic')} 유물` },
+  { key: 'consumables', label: `${icon('potion')} 소모·재료` },
 ]);
 
 export function renderInventoryView(container, state, data) {

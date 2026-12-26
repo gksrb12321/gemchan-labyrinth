@@ -30,9 +30,9 @@ test('A locked piece carries the grid mark and the card offers the opposite acti
   assert.match(buttonOf(grid, 'gear:a'), /cell-lock/);
   assert.doesNotMatch(buttonOf(grid, 'gear:g1'), /cell-lock/);
   s.selectedInvItem = 'gear:a';
-  assert.match(buttonOf(render(renderInventoryView, s), 'toggle-gear-lock'), /data-gear-uid="a"[\s\S]*🔓 해제/);
+  assert.match(buttonOf(render(renderInventoryView, s), 'toggle-gear-lock'), /data-gear-uid="a"[\s\S]*ico-unlock[\s\S]* 해제/);
   s.selectedInvItem = 'gear:g1';
-  assert.match(buttonOf(render(renderInventoryView, s), 'toggle-gear-lock'), /🔒 잠금/);
+  assert.match(buttonOf(render(renderInventoryView, s), 'toggle-gear-lock'), /ico-lock[\s\S]* 잠금/);
 });
 
 test('Batch buttons promise exactly what the engine then does, and rendering changes nothing', () => {

@@ -11,6 +11,7 @@ import {
   previewPlayerSkillEffect,
   useCombatSkill,
 } from '../src/engine/combat.js';
+import { icon } from '../src/ui/icons.js';
 import { renderCombatView } from '../src/ui/renderCombat.js';
 
 const baseData = await loadGameData();
@@ -852,11 +853,11 @@ test('6. Edge cases: unusable skills, inactive DoT, conditional branches, dice/e
   const box = { innerHTML: '', querySelectorAll: () => [] };
   renderCombatView(box, uiEnv.ctx);
   assert.ok(box.innerHTML.includes('skill-preview is-overclock'), 'Overclock skill should be highlighted');
-  assert.ok(box.innerHTML.includes('🛡️ +'), 'Defense skill shield badge must render');
+  assert.ok(box.innerHTML.includes(`${icon('shield')} +`), 'Defense skill shield badge must render');
   assert.ok(box.innerHTML.includes('턴 종료 나 -10'), 'Player DoT pill must render when > 0');
   assert.ok(box.innerHTML.includes('턴 종료 적 -20 (화상 4중첩)'), 'Enemy DoT pill must render when > 0');
   assert.ok(box.innerHTML.includes('적 행동 전 승리 확정!'), 'Enemy turn cancel banner must show on guaranteed DoT kill');
-  assert.ok(box.innerHTML.includes('🏆 처치 확정'), 'End-turn button must show kill badge');
+  assert.ok(box.innerHTML.includes(`${icon('victory')} 처치 확정`), 'End-turn button must show kill badge');
 
   // After antidote, player DoT pill clears
   useCombatSkill(uiEnv.ctx, 'antidote');
@@ -866,5 +867,5 @@ test('6. Edge cases: unusable skills, inactive DoT, conditional branches, dice/e
   // Reflect badge check
   uiEnv.combat.enemy.reflect = true;
   renderCombatView(box, uiEnv.ctx);
-  assert.ok(box.innerHTML.includes('⚠️반사 · 내 HP −'), 'Reflect warning badge must render on pure spells');
+  assert.ok(box.innerHTML.includes(`${icon('warn')}반사 · 내 HP −`), 'Reflect warning badge must render on pure spells');
 });

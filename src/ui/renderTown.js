@@ -16,6 +16,7 @@ import { getClaimableCodexRewards } from '../engine/codex.js';
 import { getLibrarySnapshot } from '../engine/library.js';
 import { INN_BLESSINGS, getRestCost } from '../engine/workshop.js';
 import { renderKeepingScroll } from './gearSlots.js';
+import { icon } from './icons.js';
 import { renderWorkshopView } from './renderWorkshop.js';
 import { previewDismantle, renderAppraiserView } from './renderAppraiser.js';
 import { renderCodexView } from './renderCodex.js';
@@ -102,27 +103,27 @@ export function renderTownView(container, state, data, opts = {}) {
       const effect = b.shield > 0 ? `시작 보호막 +${b.shield}` : `시작 연산 +${b.calc}`;
       return `
         <button type="button" class="btn btn-sm ${isBooked ? 'btn-gold' : ''}" id="btn-blessing-${b.id}" data-action="buy-blessing" data-blessing-id="${b.id}" ${disabled ? 'disabled' : ''}>
-          <span>${isBooked ? `✓ ${b.name} 예약됨` : `${b.id === 'meal' ? '🍲' : '🔥'} ${b.name} (${b.cost}G)`}</span>
+          <span>${isBooked ? `✓ ${b.name} 예약됨` : `${icon(b.id === 'meal' ? 'meal' : 'burn')} ${b.name} (${b.cost}G)`}</span>
           <small>${effect} · ${b.uses}전투</small>
         </button>
       `;
     })
     .join('');
 
-  const alert = (icon, count, label) =>
-    count > 0 ? `<span class="badge b-danger" aria-label="${label} ${count}">${icon} ${count}</span>` : '';
+  const alert = (title, count, label) =>
+    count > 0 ? `<span class="badge b-danger" aria-label="${label} ${count}">${title} ${count}</span>` : '';
 
   renderKeepingScroll(
     container,
     `
     <div class="one-screen town-screen">
-      <button type="button" class="btn btn-gold town-gate" data-action="open-view" data-view="dungeon">⚔️ 던전 출정</button>
+      <button type="button" class="btn btn-gold town-gate" data-action="open-view" data-view="dungeon">${icon('sword')} 던전 출정</button>
 
       ${renderPresetStripHtml(state)}
 
       <section class="card inn-card">
         <div class="card-head">
-          <span>🛏️ 광장 여관</span>
+          <span>${icon('inn')} 광장 여관</span>
           <span class="muted">${pendingCfg ? `다음 출정: ${pendingCfg.name}` : '축복은 하나만 예약'}</span>
         </div>
         <button type="button" class="btn btn-primary" id="btn-rest-town" data-action="rest-town" ${canRest ? '' : 'disabled'}>
@@ -133,33 +134,33 @@ export function renderTownView(container, state, data, opts = {}) {
 
       <div class="facility-grid" data-scroll-key="facilities">
         <button type="button" class="facility-card" id="fac-shop" data-action="town-facility" data-facility="shop">
-          <span class="facility-name">🛒 원정 보급상점</span>
+          <span class="facility-name">${icon('shop')} 원정 보급상점</span>
           <span class="facility-desc">포션 · 부적 · 강화 재료</span>
         </button>
 
         <button type="button" class="facility-card" id="fac-library" data-action="town-facility" data-facility="library">
-          <span class="facility-name">📚 마법 도서관</span>
+          <span class="facility-name">${icon('library')} 마법 도서관</span>
           <span class="facility-desc">스킬 편성 · 해독 (${state.unlockedSkills.length}/${data.skills.length})</span>
         </button>
 
         <button type="button" class="facility-card" id="fac-workshop" data-action="town-facility" data-facility="workshop">
-          <span class="facility-name">⚗️ 연금 공방</span>
+          <span class="facility-name">${icon('workshop')} 연금 공방</span>
           <span class="facility-desc">강화 · 각인 · 변이 · 저격 연성</span>
         </button>
 
         <button type="button" class="facility-card" id="fac-appraiser" data-action="town-facility" data-facility="appraiser">
-          <span class="facility-name">🔍 감정소 · 분해소</span>
+          <span class="facility-name">${icon('appraiser')} 감정소 · 분해소</span>
           ${
             relicCount + junkCount > 0
-              ? `<span class="facility-alerts">${alert('❓ 유물', relicCount, '감정 대기 유물')}${junkCount > 0 ? `<span class="badge">♻️ 잡템 ${junkCount}</span>` : ''}</span>`
+              ? `<span class="facility-alerts">${alert(`${icon('relic')} 유물`, relicCount, '감정 대기 유물')}${junkCount > 0 ? `<span class="badge">${icon('dismantle')} 잡템 ${junkCount}</span>` : ''}</span>`
               : '<span class="facility-desc">유물 감정 · 여분 장비 분해</span>'
           }
         </button>
 
         <button type="button" class="facility-card facility-wide" id="fac-codex" data-action="town-facility" data-facility="codex">
           <span class="row-between">
-            <span class="facility-name">📖 미궁 도감 · 토벌 보상</span>
-            ${claimableCodex > 0 ? alert('🎁 보상', claimableCodex, '받을 수 있는 도감 보상') : `<span class="badge b-overclock mono">탐사 ${avgExp}%</span>`}
+            <span class="facility-name">${icon('codex')} 미궁 도감 · 토벌 보상</span>
+            ${claimableCodex > 0 ? alert(`${icon('gift')} 보상`, claimableCodex, '받을 수 있는 도감 보상') : `<span class="badge b-overclock mono">탐사 ${avgExp}%</span>`}
           </span>
           <span class="facility-desc">탐사 ${avgExp}% · 몬스터 ${seenMobs}/${totalMobs} · 변이 ${(state.codex?.discoveredMutations || []).length}/${(data.mutationRecipes || []).length}</span>
         </button>
@@ -247,28 +248,28 @@ function renderShopScreen(container, state, data) {
 
   container.innerHTML = `
     ${renderFacilityHeadHtml(
-      '🛒 원정 보급상점',
+      `${icon('shop')} 원정 보급상점`,
       [
-        { sub: 'potions', label: `🧪 회복·마력 포션 (${potions.length})` },
-        { sub: 'tools', label: `🛡️ 부적·강화 재료 (${tools.length})` },
+        { sub: 'potions', label: `${icon('potion')} 회복·마력 포션 (${potions.length})` },
+        { sub: 'tools', label: `${icon('shield')} 부적·강화 재료 (${tools.length})` },
       ],
       sub
     )}
 
     <section class="card">
       <div class="card-head">
-        <span>${sub === 'tools' ? '🛡️ 전투 부적·강화 재료' : '🧪 회복·마력 포션'}</span>
+        <span>${sub === 'tools' ? `${icon('shield')} 전투 부적·강화 재료` : `${icon('potion')} 회복·마력 포션`}</span>
         <span class="muted">${sub === 'tools' ? '전투 예열 & 공방용' : '가방·전투에서 사용'}</span>
       </div>
       ${items.map((it) => renderShopRow(it, state)).join('')}
     </section>
 
     <section class="card" id="shop-farming-notice">
-      <div class="card-head"><span>⚔️ 장비·각인은 던전 파밍 전용!</span></div>
+      <div class="card-head"><span>${icon('sword')} 장비·각인은 던전 파밍 전용!</span></div>
       <div class="muted">상점에선 안 팔아! 몬스터, 한 칸 탐색, 보라 상자, 도감 처치 보상으로 직접 구해 봐♡</div>
       <div class="row-gap" style="margin-top: 8px;">
-        <button type="button" class="btn btn-sm btn-primary" style="flex: 1;" data-action="town-facility" data-facility="appraiser">🔍 감정소로</button>
-        <button type="button" class="btn btn-sm btn-gold" style="flex: 1;" data-action="town-facility" data-facility="codex">📖 도감 보상</button>
+        <button type="button" class="btn btn-sm btn-primary" style="flex: 1;" data-action="town-facility" data-facility="appraiser">${icon('appraiser')} 감정소로</button>
+        <button type="button" class="btn btn-sm btn-gold" style="flex: 1;" data-action="town-facility" data-facility="codex">${icon('codex')} 도감 보상</button>
       </div>
     </section>
   `;
@@ -277,8 +278,8 @@ function renderShopScreen(container, state, data) {
 /* ---------- Library: one screen, only what the current step needs ---------- */
 
 const LIBRARY_TABS = Object.freeze([
-  { sub: 'loadout', label: () => '⚡ 전투 편성' },
-  { sub: 'decode', label: (snap) => `📖 서적 해독 (${snap.visibleDecode.length})` },
+  { sub: 'loadout', label: () => `${icon('spark')} 전투 편성` },
+  { sub: 'decode', label: (snap) => `${icon('library')} 서적 해독 (${snap.visibleDecode.length})` },
 ]);
 
 function renderLibraryScreen(container, state, data) {
@@ -478,8 +479,8 @@ function renderDecodeSection(snap, state, stats, data) {
     }
     ${detailHtml}
     <div class="library-notes">
-      ${snap.nextUnlockLv === null ? '' : `<div class="library-note is-locked">🔒 Lv.${snap.nextUnlockLv} 달성 시 새로운 고대 술식 해방!</div>`}
-      <div class="library-note">📘 희귀 스킬북은 가방에서 직접 사용해 습득할 수 있어!</div>
+      ${snap.nextUnlockLv === null ? '' : `<div class="library-note is-locked">${icon('lock')} Lv.${snap.nextUnlockLv} 달성 시 새로운 고대 술식 해방!</div>`}
+      <div class="library-note">${icon('skillbook')} 희귀 스킬북은 가방에서 직접 사용해 습득할 수 있어!</div>
     </div>
   `;
 }

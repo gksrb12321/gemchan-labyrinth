@@ -7,6 +7,7 @@ import { createSaveManager } from '../src/engine/save.js';
 import { createInitialState } from '../src/engine/state.js';
 import { describeSkillStatScaling, getEffectiveStats } from '../src/engine/stats.js';
 import { socketEngraving } from '../src/engine/workshop.js';
+import { icon } from '../src/ui/icons.js';
 import { renderInventoryView } from '../src/ui/renderInventory.js';
 import { renderTownView } from '../src/ui/renderTown.js';
 
@@ -92,9 +93,9 @@ test('Decode lists only skills of the current level, with one teaser and one ski
     for (const sk of data.skills.filter((k) => !k.unlockedByDefault)) {
       assert.equal(html.includes(`data-skill-id="${sk.id}"`), !sk.requiresSkillBook && sk.reqLv <= lv, `${lv} ${sk.id}`);
     }
-    assert.equal(countOf(html, /🔒/g), next ? 1 : 0);
-    if (next) assert.ok(html.includes(`🔒 Lv.${next} 달성 시 새로운 고대 술식 해방!`));
-    assert.equal(countOf(html, /📘/g), 1);
+    assert.equal(countOf(html, /ico-lock/g), next ? 1 : 0);
+    if (next) assert.ok(html.includes(`${icon('lock')} Lv.${next} 달성 시 새로운 고대 술식 해방!`));
+    assert.equal(countOf(html, /ico-skillbook/g), 1);
   }
 });
 

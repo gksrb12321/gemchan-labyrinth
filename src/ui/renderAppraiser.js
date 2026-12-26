@@ -21,6 +21,7 @@ import {
   renderKeepingScroll,
   renderRelicMainHtml,
 } from './gearSlots.js';
+import { icon } from './icons.js';
 
 const KIND_LABELS = { gear: '장비 유물', engraving: '각인 결정', relic_box: '유물 보따리' };
 
@@ -62,7 +63,7 @@ function renderRelicRow(relic, state, data) {
     <div class="item-row row-between ${rarityCls}">
       ${renderRelicMainHtml(relic, `${relic.floorId} · ${KIND_LABELS[relic.kind] || '알 수 없음'}`)}
       <button type="button" class="btn btn-sm btn-gold" data-action="appraise-relic" data-relic-uid="${relic.uid}" ${canAppraise ? '' : 'disabled'}>
-        ${canOpen ? `🔍 감정 (${cost}G)` : '손상/감정불가'}
+        ${canOpen ? `${icon('appraiser')} 감정 (${cost}G)` : '손상/감정불가'}
       </button>
     </div>
   `;
@@ -76,7 +77,7 @@ function renderAppraiseSection(relics, state, data) {
       ? '<div class="muted">감정할 미감정 유물이 없어. 던전 유물 진열장, 보라 상자, B1F~EX 몬스터를 털어 와~</div>'
       : relics.map((r) => renderRelicRow(r, state, data)).join('');
   return `
-    <button type="button" class="btn btn-gold batch-btn" data-action="appraise-batch" ${batch.count > 0 ? '' : 'disabled'}>🔍 일괄 감정 (가능 ${batch.count || 0}개 · 총 ${batch.totalGoldSpent || 0}G)</button>
+    <button type="button" class="btn btn-gold batch-btn" data-action="appraise-batch" ${batch.count > 0 ? '' : 'disabled'}>${icon('appraiser')} 일괄 감정 (가능 ${batch.count || 0}개 · 총 ${batch.totalGoldSpent || 0}G)</button>
     <div class="section-line">
       <span>${short > 0 ? `골드가 모자라 ${short}개는 남아` : batch.count > 0 ? '한 번에 전부 감정해 줄게~' : ''}</span>
       <span class="badge b-overclock">감정 숙련 Lv.${getProficiencyLevel(state, 'appraisal')} · ${getDiscountText(state, 'appraisal')}</span>
@@ -97,7 +98,7 @@ function renderDismantleRow(gear, data) {
         <div class="muted">분해 시 골드 +${reward.gold}, 파편 +${reward.shards}${engCount > 0 ? ` (장착 각인 ${engCount}개 안전 회수)` : ''}</div>
       </div>
       <button type="button" class="btn btn-sm btn-danger" data-action="dismantle-gear" data-gear-uid="${gear.uid}" ${gear.locked === true ? 'disabled' : ''}>
-        ${gear.locked === true ? '🔒 잠김' : '♻️ 분해'}
+        ${gear.locked === true ? `${icon('lock')} 잠김` : `${icon('dismantle')} 분해`}
       </button>
     </div>
   `;
@@ -107,7 +108,7 @@ function renderBatchDismantleBtn(state, data, maxRarity, label) {
   const { count = 0, totalGold = 0, totalShards = 0 } = previewDismantle(state, data, maxRarity);
   return `
     <button type="button" class="btn btn-danger batch-btn" data-action="dismantle-batch" data-max-rarity="${maxRarity}" ${count > 0 ? '' : 'disabled'}>
-      <span>♻️ ${label} (${count})</span>
+      <span>${icon('dismantle')} ${label} (${count})</span>
       <small>${count > 0 ? `+${totalGold}G · ◆+${totalShards}` : '대상 없음'}</small>
     </button>
   `;
@@ -133,7 +134,7 @@ function renderDismantleSection(spareGear, state, data) {
       ${renderBatchDismantleBtn(state, data, '일반', '일반 일괄 분해')}
       ${renderBatchDismantleBtn(state, data, '고급', '일반+고급 일괄 분해')}
     </div>
-    <div class="batch-note">🛡️ 장착·잠금·강화 장비는 자동 보호</div>
+    <div class="batch-note">${icon('shield')} 장착·잠금·강화 장비는 자동 보호</div>
     <div class="inv-scroll" data-scroll-key="dismantle">
       ${groupsHtml || '<div class="muted">분해할 여분 장비가 없어. (장착 중인 장비는 보호돼!)</div>'}
     </div>
@@ -152,8 +153,8 @@ export function renderAppraiserView(container, state, data) {
     <div class="one-screen appraiser-screen" data-tab="${isDismantle ? 'dismantle' : 'appraise'}">
       <div class="picker-head">
         <button type="button" class="btn btn-sm" data-action="town-facility" data-facility="hub" aria-label="도시 광장으로">←</button>
-        <button type="button" class="sub-tab-btn ${isDismantle ? '' : 'active'}" data-action="facility-sub" data-sub="appraise">🔍 유물 감정 (${relics.length})</button>
-        <button type="button" class="sub-tab-btn ${isDismantle ? 'active' : ''}" data-action="facility-sub" data-sub="dismantle">♻️ 장비 분해 (${spareGear.length})</button>
+        <button type="button" class="sub-tab-btn ${isDismantle ? '' : 'active'}" data-action="facility-sub" data-sub="appraise">${icon('appraiser')} 유물 감정 (${relics.length})</button>
+        <button type="button" class="sub-tab-btn ${isDismantle ? 'active' : ''}" data-action="facility-sub" data-sub="dismantle">${icon('dismantle')} 장비 분해 (${spareGear.length})</button>
       </div>
       ${isDismantle ? renderDismantleSection(spareGear, state, data) : renderAppraiseSection(relics, state, data)}
     </div>

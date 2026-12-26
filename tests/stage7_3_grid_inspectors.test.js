@@ -5,6 +5,7 @@ import { loadGameData } from '../src/engine/dataLoader.js';
 import { createSaveManager } from '../src/engine/save.js';
 import { createInitialState } from '../src/engine/state.js';
 import { getEffectiveStats, getStatInspectionData } from '../src/engine/stats.js';
+import { icon } from '../src/ui/icons.js';
 import { getRarityBadgeClass } from '../src/ui/gearSlots.js';
 import { renderInventoryView } from '../src/ui/renderInventory.js';
 import { renderStatsView } from '../src/ui/renderStats.js';
@@ -41,10 +42,10 @@ test('Every bag tab is a 4-column grid whose cells carry the right marks and col
   s.inventoryTab = 'engravings';
   s.engravingsBag = [
     ['a', 'mut_perpetual', 'active', '★'],
-    ['b', 'glass_cannon', 'overcome', '🌟'],
-    ['c', 'iron_price', 'purified', '💧'],
-    ['d', 'wraith_step', 'active', '💜'],
-    ['e', 'c_atk_2', 'active', '✨'],
+    ['b', 'glass_cannon', 'overcome', icon('overcome')],
+    ['c', 'iron_price', 'purified', icon('mana')],
+    ['d', 'wraith_step', 'active', icon('engrave')],
+    ['e', 'c_atk_2', 'active', icon('sparkle')],
   ].map(([uid, id, state, icon]) => ({ uid, id, state, progress: 0, icon }));
   const engravings = render(renderInventoryView, s);
   for (const { uid, icon } of s.engravingsBag) {
@@ -72,7 +73,7 @@ test('Consumable grid hides zero stock and shows counts and skill books in the s
   assert.equal(countOf(html, /data-item-key=/g), 3);
   assert.match(cellOf(html, 'item:potion'), /cell-count">×4</);
   assert.match(cellOf(html, 'item:spore_core'), /cell-count">×2</);
-  assert.match(cellOf(html, 'book:flare_nova'), /📘/);
+  assert.match(cellOf(html, 'book:flare_nova'), /ico-skillbook/);
   assert.equal(cellOf(html, 'item:antidote'), undefined);
 
   s.selectedInvItem = 'item:antidote'; // Used up: a stale selection opens nothing

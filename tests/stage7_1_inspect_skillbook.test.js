@@ -10,6 +10,7 @@ import {
   equipSkillToSlot, getLibrarySnapshot, getSkillLearnEligibility,
   getVisibleDecodeSkills, learnSkill, useSkillBook,
 } from '../src/engine/library.js';
+import { icon } from '../src/ui/icons.js';
 import { renderInventoryView } from '../src/ui/renderInventory.js';
 import { renderTownView } from '../src/ui/renderTown.js';
 
@@ -348,8 +349,8 @@ test('Decode tab hides books and future names, inventory enables reading only in
   });
   const box = {};
   renderTownView(box, s, data);
-  assert.match(box.innerHTML, /🔒 Lv\.2 달성 시/);
-  assert.match(box.innerHTML, /📘 희귀 스킬북은 가방에서/);
+  assert.ok(box.innerHTML.includes(`${icon('lock')} Lv.2 달성 시`));
+  assert.ok(box.innerHTML.includes(`${icon('skillbook')} 희귀 스킬북은 가방에서`));
   assert.doesNotMatch(box.innerHTML, /learn-skill|스파크 탭|플레어 노바|해독 완료/);
   s.lv = 2;
   s.selectedLibrarySkillId = 'spark_tap';
@@ -359,7 +360,7 @@ test('Decode tab hides books and future names, inventory enables reading only in
   s.unlockedSkills = data.skills.filter((sk) => !sk.requiresSkillBook).map((sk) => sk.id);
   renderTownView(box, s, data);
   assert.match(box.innerHTML, /일반 스킬 해독 완료/);
-  assert.doesNotMatch(box.innerHTML, /🔒|플레어 노바/);
+  assert.doesNotMatch(box.innerHTML, /ico-lock|플레어 노바/);
   s.selectedInvItem = 'book:flare_nova';
   renderInventoryView(box, s, data);
   assert.match(box.innerHTML, /data-action="use-skill-book" data-skill-id="flare_nova"\s*>/);
