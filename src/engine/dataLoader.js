@@ -1,9 +1,15 @@
 /** Shared catalogue for the browser, portable build and Node tests. */
+import { configureTown } from './town.js';
+import { installChasers } from './chasers.js';
+import { installEngravings } from './engravingEffects.js';
+import { baseSkillMastery } from './skillMastery.js';
+import { validateBookCatalog } from './books.js';
 import { installEventPacks } from './eventPack.js';
 import { integrateTactics } from './tactics.js';
 import { validateAppraiserPools } from './appraiser.js';
 
 const DATA_FILES = {
+  stage9Pack: 'stage9-expansion-pack.json',
   expansion: 'gemchan-new-140.json',
   dialoguePack: 'dialogues.addon.json',
   roomPack: 'events.room.json',
@@ -13,6 +19,7 @@ const DATA_FILES = {
   tacticalRules: 'tactical_rules.json',
   statsConfig: 'stats_config.json',
   skills: 'skills.json',
+  glossary: 'glossary.json',
   gears: 'gears.json',
   engravings: 'engravings.json',
   shop: 'shop.json',
@@ -85,19 +92,9 @@ export async function loadGameData(baseUrl) {
       throw Error('장비 수식어 불일치 · ' + gear.id);
     }
   }
-  for (const sk of skills) {
-    sk.desc = sk.desc.replace('집중 방어와', '집중 보호와').replace('집중 방어막', '집중 보호 효과가 있는 방어막');
-    if (sk.guardFocus && !sk.desc.includes('집중 보호')) sk.desc += ' · 집중 보호';
-  }
-  const grades = { 일반: ['bolt','shield','blade','burst','focus_pulse'],
-    고급: ['spark_tap','venom_needle','cryo_reserve','purge_veil'], 영웅: ['phase_drain','flare_nova'] };
-  const elements = {
-    비전: ['bolt', 'burst', 'spark_tap', 'phase_drain', 'disrupt_ray'],
-    맹독: ['venom_needle', 'blight_burst'], 화염: ['flare_nova'],
-  };
-  for (const sk of raw.skills.skills) {
-    sk.rarity ??= Object.keys(grades).find(k => grades[k].includes(sk.id)) || '희귀';
-    sk.elementName ??= Object.keys(elements).find(k => elements[k].includes(sk.id)) || '무속성';
+  for (const sk of raw.skills.skills) sk.mastery ??= baseSkillMastery(sk);
+  for (const term of ['집중 보호', '집중 끊김', '집중 유지', '자세', '보류']) {
+    if (!raw.glossary[term]?.trim()) throw Error('전투 용어 누락 · ' + term);
   }
   raw.gears.gears.push(...gears);
   raw.skills.skills.push(...skills);
@@ -140,7 +137,9 @@ export async function loadGameData(baseUrl) {
   allMonsters.push(...ambushMonsters);
 
   const data = {
+    stage9Pack: raw.stage9Pack,
     statsConfig: raw.statsConfig,
+    glossary: raw.glossary,
     skills: raw.skills.skills,
     skillsById: indexById(raw.skills.skills),
     defaultEquippedSkills: raw.skills.defaultEquipped,
@@ -162,8 +161,12 @@ export async function loadGameData(baseUrl) {
     floors,
     floorOrder: ['B1F', 'B2F', 'B3F', 'B4F', 'B5F', 'B6F', 'B7F', 'B8F', 'B9F', 'B10F', 'EX'],
   };
+  configureTown(data.stage9Pack);
+  installChasers(data);
   installEventPacks(data, raw.roomPack, raw.tilePack);
   integrateTactics(data, raw.monsters35, raw.patternAdditions, raw.tacticalRules);
+  installEngravings(data);
+  validateBookCatalog(data);
   validateAppraiserPools(data);
   return data;
 }

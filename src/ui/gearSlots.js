@@ -1,3 +1,4 @@
+import { describeEngraving } from '../engine/engravingEffects.js';
 /**
  * Shared Equipment Slot Separation UI helpers:
  * - 6-tier rarity colours (same values as --rarity-* in styles/tokens.css)
@@ -10,7 +11,7 @@
 
 import { isActiveCurse, isCommonEngraving, isCursePenaltyActive } from '../engine/state.js';
 import { CRIT_CAP, DODGE_CAP, getEffectiveStats, getEnhanceBonus } from '../engine/stats.js';
-import { getEnhanceLevel, getGearInfo, getGearTraitBonuses } from '../engine/gear.js';
+import { activeAffixes, affixLabel, affixEffect, canWear, bestAffixes, getEnhanceLevel, getGearInfo, getGearTraitBonuses } from '../engine/gear.js';
 import { icon } from './icons.js';
 
 export const GEAR_SLOTS = Object.freeze([
@@ -45,6 +46,7 @@ export const RARITY_BADGE_CLASS = Object.freeze({
 
 /** Core material of each floor from B2F. Elites and guardians drop one each. */
 export const FLOOR_MATERIALS = Object.freeze([
+  { floorId: 'B1F', key: 'outer_rivet', icon: icon('shield'), name: 'B1F 외곽 회랑의 황동 리벳', short: '황동 리벳', tone: 'tone-emerald' },
   { floorId: 'B2F', key: 'spore_core', icon: icon('antidote'), name: 'B2F 부식 포자핵', short: '부식 포자핵', tone: 'tone-emerald' },
   { floorId: 'B3F', key: 'power_coil', icon: icon('spark'), name: 'B3F 폭주 동력 코일', short: '동력 코일', tone: 'tone-gold' },
   { floorId: 'B4F', key: 'frost_prism', icon: icon('chill'), name: 'B4F 영구동토 프리즘', short: '동토 프리즘', tone: 'tone-teal' },
@@ -64,11 +66,11 @@ export function getRarityBadgeClass(rarity) {
 /** For templates whose own `icon` parameter hides the icon() function. */
 const LOCK_ICON = icon('lock');
 
-export function formatGearTitleHtml(db, gear) {
+export function formatGearTitleHtml(db, gear, data) {
   const enh = getEnhanceLevel(gear);
   const enhBadge = enh > 0 ? ` <span class="badge b-overclock mono">+${enh}</span>` : '';
   const fracBadge = gear?.fractured ? ` <span class="badge b-danger">${icon('fracture')} 균열</span>` : '';
-  return `<strong class="rarity-name ${getRarityBadgeClass(db?.rarity)}">${db?.name || gear?.id || ''}</strong>${enhBadge}${fracBadge} <small class="muted">${getGearInfo(gear)}</small>`;
+  return `<strong class="rarity-name ${getRarityBadgeClass(db?.rarity)}">${db?.name || gear?.id || ''}</strong>${enhBadge}${fracBadge} <small class="muted">${getGearInfo(gear,data)}</small>`;
 }
 
 export function renderSocketDotsHtml(used, max) {
@@ -94,6 +96,7 @@ export function getShortName(name = '', max = 12) {
 
 /** Icon, colour and status word for an engraving cell. Shared by the bag and the workshop storage. */
 export function getEngravingLook(eng, db) {
+  if (db.forbidden) return { icon:'◆',tone:'rarity-mythic is-glyph',status:'금기 · 저주 2',count:'금기' };
   if (db.mutated) return { icon: '★', tone: 'rarity-legendary is-glyph', status: '변이 완성' };
   if (isCommonEngraving(db)) return { icon: icon('sparkle'), tone: 'rarity-uncommon', status: '기초' };
   if (eng.state === 'overcome') return { icon: icon('overcome'), tone: 'tone-gold', status: '극복' };
@@ -182,6 +185,7 @@ export function getEquippedSlotLabel(state, gearUid) {
 
 /** Status badge for an engraving: mutated / common / overcome / purified / sealed / active curse. */
 export function renderEngravingStateBadgeHtml(eng, db, { sealed = false } = {}) {
+  if (db.forbidden) return '<span class="badge b-curse">금기 · 저주 2</span>';
   if (db.mutated) return '<span class="badge b-overclock">★변이완성</span>';
   if (isCommonEngraving(db)) return `<span class="badge b-good">${icon('sparkle')}기초</span>`;
   if (eng.state === 'overcome') return `<span class="badge b-overclock">${icon('overcome')}극복(100%)</span>`;
@@ -192,7 +196,7 @@ export function renderEngravingStateBadgeHtml(eng, db, { sealed = false } = {}) 
 
 /** Left-edge colour of an engraving card. Basic engravings are stored as "active" but are not curses. */
 export function getEngravingStateClass(eng, data) {
-  const db = data.engravingsById[eng.id];
+  const db = describeEngraving(data,eng);
   if (db.mutated || eng.state === 'overcome') return 'state-overcome';
   if (eng.state === 'purified') return 'state-purified';
   return isActiveCurse(eng, data) ? 'state-active' : '';
@@ -324,12 +328,13 @@ function renderRateChangesHtml(rates) {
 function getGearContribution(state, data, eqKey, gear, db) {
   const now = statsWithSlot(state, data, eqKey, gear.uid);
   const without = statsWithSlot(state, data, eqKey, null);
-  const enhance = getEnhanceBonus(db.slot, gear);
-  const traits = getGearTraitBonuses(db.slot, gear, data);
+  const enhance = getEnhanceBonus(db, gear);
+  const loadout = Object.values({...state.equipped, [eqKey]:gear.uid}).map(id => state.inventoryGear.find(g=>g.uid===id)).filter(Boolean);
+  const traits = getGearTraitBonuses(db.slot, gear, data, bestAffixes(loadout,data));
 
   const stats = INSPECT_STATS.map(([key, label]) => {
     const total = now[key] - without[key];
-    const base = db.stats?.[key] || 0;
+    const base = (db.baseStats || db.stats)?.[key] || 0;
     const enh = enhance[key] || 0;
     const fracture = gear.fractured && key === 'def' ? -3 : 0;
     const level = traits.level[key] || 0;
@@ -385,8 +390,8 @@ function renderGearSummaryHtml(state, data, gear, db, slot, isEquipped) {
         ? renderChangeChipsHtml(getGearContribution(state, data, slot.eqKey, gear, db), signed)
         : renderChangeChipsHtml(getSwapDiff(state, data, slot.eqKey, gear), arrow)
     }
-    ${(db.affixIds || []).map(id => data.affixesById[id]).filter(a => a && a.type !== 'unique')
-      .map(a => `<div class="inspect-passive">${a.name} · ${a.desc} (기본 수치에 포함)</div>`).join('')}
+    ${activeAffixes(gear,data).map(a=>`<div class="inspect-passive">${affixLabel(a,data)} · ${affixEffect(a,data)}</div>`).join('')}
+    ${gear.affixes ? '<div class="inspect-passive">같은 수식어는 전신에서 최고 단계만 적용돼. 예비는 공방에서 교체해.</div>' : ''}
     ${db.passive ? `<div class="inspect-passive">✦ ${db.passive}</div>` : ''}
   `;
 }
@@ -415,7 +420,7 @@ function renderGearEngravingsHtml(state, data, gear, maxSlots) {
   return `
     ${known
       .map((eng, i) => {
-        const edb = data.engravingsById[eng.id];
+        const edb = describeEngraving(data,eng);
         const look = getEngravingLook(eng, edb);
         return `
           <details class="socket-more" name="gear-engraving" ${i === 0 ? 'open' : ''}>
@@ -438,18 +443,18 @@ export function getInspectTab(state) {
 
 /** Engraving name, state, bonus, and (for a live curse) its penalty and overcome progress. */
 export function renderEngravingDetailHtml(state, data, eng) {
-  const edb = data.engravingsById[eng.id];
+  const edb = describeEngraving(data,eng);
   if (!edb) return '';
   const isCurse = isActiveCurse(eng, data);
   const sealed = isCurse && !isCursePenaltyActive(state, data, eng);
   return `
     <div class="eng-slot-card ${getEngravingStateClass(eng, data)}">
       <div class="row-between"><strong>${edb.name}</strong>${renderEngravingStateBadgeHtml(eng, edb, { sealed })}</div>
-      <div class="muted">강화: ${edb.optDesc}</div>
+      <div class="muted">강화: ${edb.optDesc}${eng.state === 'purified' ? ' (정화 · 수치 효과 50%)' : ''}</div>
       ${
         isCurse
           ? `<div class="muted">저주: ${sealed ? `<s>${edb.curseDesc}</s> (인장 반지로 봉인)` : edb.curseDesc}</div>
-             <div class="muted">극복: ${edb.overcomeDesc} (${eng.progress || 0}/${edb.target})</div>`
+             <div class="muted">${edb.forbidden ? '정화·극복·승급·봉인 불가 · 동시 2개까지' : `극복: ${edb.overcomeDesc} (${eng.progress || 0}/${edb.target})`}</div>`
           : `<div class="muted">${edb.mutated && edb.curseDesc ? edb.curseDesc : '저주 페널티 없음'}</div>`
       }
     </div>
@@ -487,7 +492,7 @@ function renderGearInspectHtml(state, data, gear, db, slot, isEquipped) {
 
   const equipBtn = isEquipped
     ? `<button type="button" class="btn btn-sm" data-action="unequip-gear" data-eq-slot="${slot.eqKey}">장착 해제</button>`
-    : `<button type="button" class="btn btn-sm btn-primary" data-action="equip-gear" data-gear-uid="${gear.uid}">${db.slot === 'acc' ? `${slot.label}에 장착` : '장착'}</button>`;
+    : `<button type="button" class="btn btn-sm btn-primary" data-action="equip-gear" ${canWear(state,gear) ? '' : 'disabled'} data-gear-uid="${gear.uid}">${db.slot === 'acc' ? `${slot.label}에 장착` : '장착'}</button>`;
   const lockBtn = `<button type="button" class="btn btn-sm lock-btn ${gear.locked ? 'is-locked' : ''}" data-action="toggle-gear-lock" data-gear-uid="${gear.uid}" aria-label="${gear.locked ? '분해 잠금 해제' : '분해되지 않게 잠금'}">${gear.locked ? `${icon('unlock')} 해제` : `${icon('lock')} 잠금`}</button>`;
   const workshopBtn = (sub, label, cls = '') =>
     `<button type="button" class="btn btn-sm ${cls}" data-action="open-facility" data-facility="workshop" data-sub="${sub}" data-slot="${slot.filterKey}" data-gear-uid="${gear.uid}">${label}</button>`;

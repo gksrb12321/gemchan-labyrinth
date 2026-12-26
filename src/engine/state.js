@@ -5,11 +5,13 @@
  */
 
 import { generateFloorLayout } from './mapGenerator.js';
+import { initialTown } from './town.js';
 import { createGear } from './gear.js';
 
 export const CURRENT_SAVE_VERSION = 9;
 
 export const FLOOR_MATERIAL_KEYS = Object.freeze({
+  B1F: 'outer_rivet',
   B2F: 'spore_core', B3F: 'power_coil', B4F: 'frost_prism', B5F: 'gravity_lens',
   B6F: 'memory_drop', B7F: 'ash_ember', B8F: 'silent_chime', B9F: 'golden_scale',
   B10F: 'debug_fragment', EX: 'eternal_shard',
@@ -51,7 +53,7 @@ export function validateContracts(state, floorId, contracts) {
   if (!Array.isArray(contracts)) return 'invalid_contracts';
   if (contracts.length > 2) return 'too_many_contracts';
   for (const id of contracts) {
-    if (!['fortified', 'famine', 'fury'].includes(id)) return 'invalid_contract';
+    if (!['fortified', 'famine', 'fury', 'fatigue'].includes(id)) return 'invalid_contract';
   }
   if (new Set(contracts).size !== contracts.length) return 'duplicate_contract';
   if (contracts.length && floorId !== 'EX' && state[`${floorId.toLowerCase()}Cleared`] !== true) {
@@ -277,11 +279,15 @@ export function createInitialState(data, seeds) {
     carryCalcGauge: 0,
     carryShield: 0,
     carryEnemyShield: 0,
-    tacticalMode: false,
+    ...initialTown(),
+    rulesRevision: 'R1', stones: 0, metal: 0,
     trackedBook: null,
     bookWins: {},
     stepFeed: [],
+    expedition: null,
+    materialPity: {},
     materials: {
+      outer_rivet: 0,
       spore_core: 0,
       power_coil: 0,
       frost_prism: 0,
@@ -401,7 +407,8 @@ export function isActiveCurse(eng, data) {
 }
 
 export function getActiveCurseCount(state, data) {
-  return getAllEquippedEngravings(state).filter((e) => isActiveCurse(e, data)).length;
+  return getAllEquippedEngravings(state).reduce((n,e) =>
+    n + (isActiveCurse(e,data) ? data.engravingsById[e.id].activeCurseCount ?? 1 : 0), 0);
 }
 
 export function getSealedCurseTarget(state, data) {
@@ -414,7 +421,7 @@ export function getSealedCurseTarget(state, data) {
     const engs = gear.engravings || [];
     for (let engIndex = 0; engIndex < engs.length; engIndex += 1) {
       const eng = engs[engIndex];
-      if (isActiveCurse(eng, data)) {
+      if (isActiveCurse(eng, data) && !data.engravingsById[eng.id].forbidden) {
         return {
           uid: eng.uid ?? null,
           eng,

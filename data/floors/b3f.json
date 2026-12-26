@@ -11,7 +11,7 @@
     "intervalTurns": 3,
     "mpDrain": 10,
     "overvoltDmg": 10,
-    "desc": "3턴마다 MP 10 증발 + 과전류 피해 10 (지속 피해, 집중 끊김 없음)"
+    "desc": "3턴마다 MP 10 증발 + 과전류 피해 10 (지속 피해, 집중 유지)"
   },
   "monsters": [
     {

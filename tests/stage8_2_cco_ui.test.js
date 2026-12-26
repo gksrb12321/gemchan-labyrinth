@@ -86,19 +86,20 @@ test('Town shows three presets, marks the worn one and escapes imported names', 
 test('Workshop lobby shows the proficiency levels, and crafting quotes the real price', () => {
   const s = fresh({ townFacility: 'workshop' });
   s.proficiencies = { alchemy: 60, appraisal: 0, explore: 300 };
-  assert.match(render(renderTownView, s), /연금 <b>Lv\.2[\s\S]*−6%[\s\S]*감정 <b>Lv\.0[\s\S]*탐사 <b>Lv\.5[\s\S]*\+15%p/);
+  assert.match(render(renderTownView, s), /연금 <b>Lv\.2[\s\S]*조율[\s\S]*감정 <b>Lv\.0[\s\S]*탐사 <b>Lv\.5[\s\S]*\+15%p/);
 
   s.workshopSubView = 'craft';
-  assert.doesNotMatch(render(renderTownView, s), /craft-targeted-relic/); // Only B1F is open
+  assert.match(buttonOf(render(renderTownView,s),'craft-targeted-relic'),/ disabled/);
   Object.assign(s, { b1fCleared: true, b2fCleared: true, gold: 40, shards: 15, craftSlot: 'acc' });
-  s.materials.spore_core = 1;
+  s.metal=1;
+  s.craftFloorId='B2F';
   const html = render(renderTownView, s);
-  assert.equal((html.match(/select-craft-floor/g) || []).length, 2);
-  const button = buttonOf(html, 'craft-targeted-relic'); // The deepest floor with stock is offered first
+  assert.equal((html.match(/select-craft-floor/g) || []).length, 3);
+  const button = buttonOf(html, 'craft-targeted-relic'); // Honor the selected unlocked floor
   assert.match(button, /data-slot="acc" data-floor="B2F"/);
   assert.doesNotMatch(button, / disabled/);
   const res = craftTargetedRelic(s, data, 'acc', 'B2F');
-  assert.deepEqual({ shards: res.cost.shards, gold: res.cost.gold }, { ...CRAFT_COST });
+  assert.deepEqual(res.cost, CRAFT_COST);
   assert.match(buttonOf(render(renderTownView, s), 'craft-targeted-relic'), / disabled/);
   assert.deepEqual(Object.fromEntries(FLOOR_MATERIALS.map((m) => [m.floorId, m.key])), { ...FLOOR_MATERIAL_KEYS });
 });
@@ -111,10 +112,9 @@ test('Picking a floor opens a briefing; contracts need a cleared floor and stop 
 
   s.sortieFloorId = 'B2F';
   const open = render(renderDungeonView, s);
-  const tactical = render(renderDungeonView, {...s, tacticalMode:true});
+  assert.doesNotMatch(open, /set-tactics|전술 전투/);
   for (const mob of data.floors.B2F.monsters) {
-    assert.equal(open.includes(mob.name), !mob.baseId, mob.name);
-    assert.ok(tactical.includes(mob.name), mob.name);
+    assert.ok(open.includes(mob.name), mob.name);
   }
   assert.match(buttonOf(open, 'confirm-sortie'), /data-floor="B2F"/);
   assert.doesNotMatch(open, /toggle-risk-contract/);
@@ -123,6 +123,9 @@ test('Picking a floor opens a briefing; contracts need a cleared floor and stop 
   const risky = render(renderDungeonView, s);
   assert.match(buttonOf(risky, 'data-contract="fortified"'), / disabled/);
   assert.match(risky, /드롭률 \+30%/);
+  assert.match(buttonOf(risky, 'data-contract="fatigue"'), /식지 않는 손/);
+  s.sortieContracts = ['fatigue', 'fury'];
+  assert.match(render(renderDungeonView, s), /골드·파편 \+33% · 유물 드롭률 \+15%/);
   s.sortieFloorId = 'B9F'; // Locked: a stale pick opens nothing
   assert.doesNotMatch(render(renderDungeonView, s), /sortie-brief/);
   for (const c of CONTRACTS) assert.equal(validateContracts(s, 'EX', [c.id]), null);

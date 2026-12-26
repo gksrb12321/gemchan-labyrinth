@@ -1,3 +1,5 @@
+import { describeEngraving } from '../engine/engravingEffects.js';
+import { recoveryRate } from '../engine/engravingEffects.js';
 /**
  * Dedicated Inventory Screen (가방): one screen, no page scroll. Every tab is a 4-column grid of square cells,
  * and tapping a cell (or an equipped slot) opens the single inspect panel below the grid.
@@ -11,10 +13,10 @@
  * and state.selectedEquippedSlot. A key that belongs to another tab or no longer exists is ignored.
  */
 
-import { getAppraisalCost, isValidRarity } from '../engine/appraiser.js';
+import { getAppraisalCost, identifyRelic, isValidRarity } from '../engine/appraiser.js';
 import { getEnhanceLevel, getGearInfo, normalizeGearTraits } from '../engine/gear.js';
 import { normalizeInventoryLists } from '../engine/inventory.js';
-import { healingMultiplier, hasActiveCursePenalty } from '../engine/state.js';
+import { healingMultiplier } from '../engine/state.js';
 import { ENHANCE_TABLE } from '../engine/workshop.js';
 import {
   FLOOR_MATERIALS,
@@ -113,7 +115,7 @@ function getEngravingTab(state, data, openKey, settings) {
   const bag = applyListControls(all, 'engravings', settings, data);
   const inspected = bag.find((e) => `eng:${e.uid}` === openKey);
   const cells = bag.map((eng) => {
-    const db = data.engravingsById[eng.id];
+    const db = describeEngraving(data,eng);
     const look = getEngravingLook(eng, db);
     return renderGridCellHtml({
       key: `eng:${eng.uid}`,
@@ -123,12 +125,14 @@ function getEngravingTab(state, data, openKey, settings) {
       tone: look.tone,
       count: look.count,
       open: eng === inspected,
+      locked: eng.locked,
+      badge: db.label,
     });
   });
 
   let panel = '';
   if (inspected) {
-    const db = data.engravingsById[inspected.id];
+    const db = describeEngraving(data,inspected);
     panel = renderInspectPanelHtml({
       tone: `tone-card ${getEngravingLook(inspected, db).tone}`,
       title: '<strong>각인 상세</strong>',
@@ -147,10 +151,12 @@ const RELIC_KIND = Object.freeze({
 });
 const RELIC_BUNDLE = Object.freeze({ icon: icon('gift'), label: '유물 보따리' });
 
-function getRelicTab(state, openKey, settings) {
+function getRelicTab(state, openKey, settings, data) {
   const all = (state.unidentifiedRelics || []).filter(Boolean);
   const relics = applyListControls(all, 'relics', settings);
   const inspected = relics.find((r) => `relic:${r.uid}` === openKey);
+  const status = r => r.risky && state.inDungeon
+    ? ([state.expedition?.protectedUid,state.expedition?.protectedUid2].includes(r.uid) ? '보호' : '위험') : '';
   const cells = relics.map((relic) => {
     const kind = RELIC_KIND[relic.kind] || RELIC_BUNDLE;
     const rarity = isValidRarity(relic.rolledRarity) ? relic.rolledRarity : '손상';
@@ -158,25 +164,29 @@ function getRelicTab(state, openKey, settings) {
       key: `relic:${relic.uid}`,
       icon: kind.icon,
       name: `${rarity} ${kind.label}`,
-      label: `${relic.label} ${rarity} ${relic.floorId}`,
+      label: `${status(relic)} ${relic.label} ${rarity} ${relic.floorId}`.trim(),
       tone: getRarityBadgeClass(relic.rolledRarity),
-      badge: relic.floorId,
+      badge: status(relic) || relic.floorId,
+      locked: status(relic) === '보호',
       open: relic === inspected,
-      extraClass: 'is-relic',
+      extraClass: 'is-relic' + ({ 보호: ' is-guarded', 위험: ' is-risky' }[status(relic)] || ''),
     });
   });
 
   let panel = '';
   if (inspected) {
+    const slot=({weapon:'무기',armor:'방어구',acc:'장신구'})[identifyRelic(state,data,inspected)?.slot];
     const cost = getAppraisalCost(inspected, state);
     const costText =
       cost === null ? '손상되어 감정할 수 없어' : `감정료 ${cost}G (보유 ${state.gold || 0}G)`;
     const kind = RELIC_KIND[inspected.kind] || RELIC_BUNDLE;
     panel = renderInspectPanelHtml({
       tone: `rarity-card ${getRarityBadgeClass(inspected.rolledRarity)}`,
-      title: '<strong>미감정 유물</strong>',
-      body: renderRelicMainHtml(inspected, `${inspected.floorId} 출토 · ${kind.label} · ${costText}`),
-      actions: facilityBtn(`${icon('appraiser')} 감정소 →`, 'appraiser', 'appraise'),
+      title: '<strong>미감정 유물' + '</strong>' + (status(inspected) ? ` <span class="badge ${status(inspected) === '보호' ? 'b-shield' : 'b-danger'}">${status(inspected)}</span>` : ''),
+      body: renderRelicMainHtml(inspected, `${inspected.floorId} 출토 · ${slot || kind.label} · ${costText}`),
+      actions: status(inspected)
+        ? `<button type="button" class="btn btn-primary" data-action="protect-relic">${icon('shield')} ${status(inspected) === '보호' ? '보호 해제' : state.expedition.protectedUid && (state.expedition.protectedUid2 || state.townUpgrades?.appraiser < 3) ? '보호 대상 교체' : '유물 1개 보호'}</button>`
+        : facilityBtn(`${icon('appraiser')} 감정소 →`, 'appraiser', 'appraise'),
     });
   }
   return {
@@ -192,14 +202,13 @@ function getRelicTab(state, openKey, settings) {
 
 function describeMaterial(key) {
   const level = Object.keys(ENHANCE_TABLE).find((lv) => ENHANCE_TABLE[lv].materials.includes(key));
-  return level ? `층별 핵심 소재 · 장비 +${level}${level === '10' ? ' 이상' : ''} 강화에 1개 사용` : '층별 핵심 소재';
+  return level ? `층별 핵심 소재 · 장비 +${level} 돌파 성공 시 1개 사용` : '층별 핵심 소재';
 }
 
 /** Everything in stock, in display order. `key` is what state.selectedInvItem stores. */
 function getOwnedItems(state, data) {
   let healMult = healingMultiplier(state);
-  if (hasActiveCursePenalty(state, data, 'pain_circuit')) healMult *= 0.5;
-  if (hasActiveCursePenalty(state, data, 'deaths_edge')) healMult *= 0.5;
+  healMult *= recoveryRate(state,data);
   const combatMult = state.inDungeon && state.currentFloor === 'B7F' ? healMult * 0.6 : healMult;
   const stock = [
     { id: 'potion', count: state.potions, icon: icon('potion'), name: '회복 포션', tone: 'tone-emerald', desc: `HP +${Math.round(35 * healMult)} 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)`, action: USE_POTION },
@@ -208,9 +217,18 @@ function getOwnedItems(state, data) {
     { id: 'ether_ampoule', count: state.etherAmpoules, icon: icon('ether'), name: '고농축 에테르 앰플', short: '에테르 앰플', tone: 'tone-teal', desc: '즉시 MP +38 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)', action: useManaBtn('ether_ampoule') },
     { id: 'unstable_mana_drink', count: state.unstableManaDrinks, icon: icon('spark'), name: '불안정 마력 드링크', tone: 'tone-curse', desc: '즉시 MP +30, 연산 게이지 +20, HP -6 (AP 0)', action: BATTLE_ONLY },
     { id: 'chant_elixir', count: state.chantElixirs, icon: icon('sparkle'), name: '영창 가속 엘릭서', tone: 'tone-gold', desc: '3턴간 매 턴 시작 시 MP 자연 회복 +6 추가 (전투 중 AP 1)', action: BATTLE_ONLY },
-    { id: 'stabilizer', count: state.stabilizers, icon: icon('stabilizer'), name: '강화 안정제', tone: 'tone-teal', desc: '+7 이상 술식 조율 시 하락 방지 (결과 무관 1개 소모)', action: TO_ENHANCE },
+    { id: 'stones', count: state.stones, icon: icon('enhance'), name: '강화석', tone: 'tone-teal', desc: '+6~+9 조율 재료 · 승리와 장비 분해로 획득', action: TO_ENHANCE },
+    { id: 'metal', count: state.metal, icon: icon('workshop'), name: '분해금속', tone: 'tone-teal', desc: '장비 2개와 금속 4개로 승급 · 유물 연성에 금속 1개 · 장비 분해로 획득', action: facilityBtn('공방 →','workshop') },
+    { id: 'stabilizer', count: state.stabilizers, icon: icon('stabilizer'), name: '강화 안정제', tone: 'tone-teal', desc: '+6부터 균열 1회 방지 · 방지할 때만 소모', action: TO_ENHANCE },
     { id: 'suppressant', count: state.suppressants, icon: icon('suppressant'), name: '과부하 억제제', tone: 'tone-curse', desc: '균열 장비 1개에 사용해 즉시 수리 (DEF -3 해제)', action: TO_ENHANCE },
-    { id: 'catalyst', count: state.catalysts, icon: icon('catalyst'), name: '심연의 촉매', tone: 'tone-teal is-glyph', desc: '장비 각인 슬롯 +1 확장 · +6 이상 조율 재료', action: facilityBtn(`${icon('catalyst')} 슬롯 확장 공방 →`, 'workshop', 'expand') },
+    { id: 'catalyst', count: state.catalysts, icon: icon('catalyst'), name: '심연의 촉매', tone: 'tone-teal is-glyph', desc: '장비 각인 슬롯 +1 확장', action: facilityBtn(`${icon('catalyst')} 슬롯 확장 공방 →`, 'workshop', 'expand') },
+    ...[
+      ['affixDust','수식어 가루','결정도 가루로 환산돼. 공방 장비 가공에서 품질 세공에 사용해.'],
+      ['bookmarks','책갈피','도서관 스킬북 추적에서 제본 진도를 1승 채워.'],
+      ['slotVouchers','상자 부위 지정권','던전의 등급 상자에서 장비 부위를 선택해.'],
+      ['poisonVouchers','맹독 스킬북 지정권','던전의 등급 상자에서 맹독 스킬북을 지정해.'],
+      ['upgradeVouchers','상자 승급권','던전의 등급 상자를 한 단계 올려.'],
+    ].map(([id,name,desc])=>({id,name,desc,icon:icon('gift'),count:state[id],tone:'tone-teal',action:''})),
     ...FLOOR_MATERIALS.map((m) => ({
       ...m,
       id: m.key,
@@ -230,17 +248,18 @@ function getOwnedItems(state, data) {
       const desc = known
         ? '이미 익힌 술식이야.'
         : state.inDungeon
-          ? '도시로 귀환하면 바로 익힐 수 있어.'
-          : '레벨·파편 제한 없이 바로 해금돼.';
+          ? '도시로 귀환하면 무료로 익힐 수 있어.'
+          : '레벨·파편 제한 없이 무료로 익힐 수 있어.';
       return {
         key: `book:${sk.id}`,
         count: 1,
         icon: icon('skillbook'),
         name: `[${sk.name}] 스킬북`,
         short: sk.name,
-        tone: 'rarity-rare',
-        desc: [sk.desc, desc].filter(Boolean).join('<br>'),
-        action: `<button type="button" class="btn btn-sm btn-primary" data-action="use-skill-book" data-skill-id="${sk.id}" ${state.inDungeon || known ? 'disabled' : ''}>${known ? '습득 완료' : `${icon('skillbook')} 스킬북 익히기`}</button>`,
+        tone: getRarityBadgeClass(sk.rarity),
+        rarity: sk.rarity,
+        desc: [`${sk.rarity} · AP${sk.ap} · MP${sk.mp}`, sk.desc, desc].filter(Boolean).join('<br>'),
+        action: `<button type="button" class="btn btn-sm btn-primary" data-action="use-skill-book" data-skill-id="${sk.id}" ${state.inDungeon || known ? 'disabled' : ''}>${known ? '습득 완료' : `${icon('skillbook')} 스킬북 익히기 · 무료`}</button>`,
       };
     });
 
@@ -300,7 +319,7 @@ export function renderInventoryView(container, state, data) {
       : tab === 'engravings'
         ? getEngravingTab(state, data, openKey, settings)
         : tab === 'relics'
-          ? getRelicTab(state, openKey, settings)
+          ? getRelicTab(state, openKey, settings, data)
           : getConsumableTab(state, data, openKey, settings);
 
   const tabsHtml = TABS.map(

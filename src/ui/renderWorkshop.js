@@ -1,3 +1,5 @@
+import { usableEngravings, promotionStep } from '../engine/engravingCraft.js';
+import { describeEngraving } from '../engine/engravingEffects.js';
 /**
  * Workshop facility inside Town (연금 공방).
  * Lobby menu (with the three proficiency levels) -> five sub-views, chosen by state.workshopSubView:
@@ -13,7 +15,8 @@
 import { BUCKET_TO_RARITY, getTargetedGearWeights } from '../engine/appraiser.js';
 import { getProficiencyLevel, isActiveCurse, isFloorUnlocked } from '../engine/state.js';
 import { getEnhanceLevel, getGearInfo } from '../engine/gear.js';
-import { getEnhanceQuote } from '../engine/workshop.js';
+import { CRAFT_COST, getEnhanceQuote } from '../engine/workshop.js';
+import { workshopPrice } from '../engine/town.js';
 import { icon } from './icons.js';
 import { getDiscountText } from './renderAppraiser.js';
 import {
@@ -34,6 +37,7 @@ import {
 } from './gearSlots.js';
 
 const MAT_LABELS = Object.freeze({
+  outer_rivet: '황동 리벳',
   spore_core: '포자핵',
   power_coil: '동력 코일',
   frost_prism: '동토 프리즘',
@@ -78,7 +82,7 @@ function renderRepairButton(gear, state) {
 function renderProficiencyRow(state) {
   const exploreLv = getProficiencyLevel(state, 'explore');
   return [
-    ['alchemy', `${icon('workshop')} 연금`, `강화비 ${getDiscountText(state, 'alchemy')}`],
+    ['alchemy', `${icon('workshop')} 연금`, '조율 · 각인 합성'],
     ['appraisal', `${icon('appraiser')} 감정`, `감정료 ${getDiscountText(state, 'appraisal')}`],
     ['explore', `${icon('explore')} 탐사`, exploreLv > 0 ? `함정 회피 +${exploreLv * 3}%p` : '보너스 없음'],
   ]
@@ -91,7 +95,7 @@ function renderProficiencyRow(state) {
 
 function renderMenu(state, data) {
   const fractured = state.inventoryGear.filter((g) => g.fractured && data.gearsById[g.id]);
-  const bagIds = new Set(state.engravingsBag.map((e) => e.id));
+  const bagIds = new Set(usableEngravings(state).map((e) => e.id));
   const readyMutations = data.mutationRecipes.filter((r) => bagIds.has(r.a) && bagIds.has(r.b)).length;
 
   const repairHtml =
@@ -103,7 +107,7 @@ function renderMenu(state, data) {
         .map(
           (g) => `
         <div class="row-between">
-          <span>${formatGearTitleHtml(data.gearsById[g.id], g)}</span>
+          <span>${formatGearTitleHtml(data.gearsById[g.id], g,data)}</span>
           ${renderRepairButton(g, state)}
         </div>
       `
@@ -113,7 +117,7 @@ function renderMenu(state, data) {
   `;
 
   const menu = [
-    { sub: 'fusion', icon: icon('workshop'), name: '장비 가공', desc: '본체 합성 · 재단조 · 수식어 이식 · 강화 계승' },
+    { sub: 'fusion', icon: icon('workshop'), name: '장비 가공 · 유물 연성', desc: '승급 · 재단조 · 세공 · 수식어 추출·이식 · 강화 계승' },
     { sub: 'enhance', icon: icon('enhance'), name: '장비 강화', desc: '무제한 술식 조율 · 균열 수리' },
     {
       sub: 'engrave',
@@ -124,18 +128,18 @@ function renderMenu(state, data) {
     {
       sub: 'mutate',
       icon: icon('gene'),
-      name: '변이 연금술',
-      desc: `각인 2개로 변이 합성 (${data.mutationRecipes.length}종)`,
+      name: '각인 연금술',
+      desc: `승급 I~III · 변이 ${data.mutationRecipes.length}종 · 금기 융합 10종`,
       badge: readyMutations > 0 ? `<span class="badge b-overclock">합성 가능 ${readyMutations}</span>` : '',
     },
     { sub: 'expand', icon: icon('catalyst'), name: '슬롯 확장', desc: '촉매 1개로 ❖ 각인 슬롯 +1' },
-    { sub: 'craft', icon: icon('crit'), name: '부위 저격 유물 연성', desc: '층 소재로 원하는 부위의 유물 만들기' },
   ];
 
   return `
     <div class="prof-row" role="group" aria-label="숙련도">${renderProficiencyRow(state)}</div>
     <div class="stock-row">
       <span class="badge b-shield">❖ 촉매 ${state.catalysts || 0}</span>
+      <span class="badge">강화석 ${state.stones} · 분해금속 ${state.metal}</span>
       <span class="badge">안정제 ${state.stabilizers || 0}</span>
       <span class="badge">억제제 ${state.suppressants || 0}</span>
     </div>
@@ -213,11 +217,11 @@ function renderGearWorkbench(state, data, renderWork) {
     </div>
     <div class="inspect-card work-card rarity-card ${getRarityBadgeClass(db.rarity)}">
       <div class="work-head">
-        ${formatGearTitleHtml(db, gear)}
+        ${formatGearTitleHtml(db, gear, data)}
         ${
           equipped
             ? '<span class="badge">장착중</span>'
-            : `<button type="button" class="btn btn-sm" data-action="equip-gear" data-gear-uid="${gear.uid}">장착</button>`
+            : `<button type="button" class="btn btn-sm" data-action="equip-gear" ${state.lv < gear.reqLv ? 'disabled' : ''} data-gear-uid="${gear.uid}">장착</button>`
         }
       </div>
       ${renderWork(gear, db)}
@@ -243,21 +247,22 @@ function renderEnhanceWork(gear, state, data, wantStab) {
   const { cost, rates } = quote;
   // Each cost is marked when it is short, so the reason for a disabled button is visible
   const costs = [
-    [`${cost.gold}G`, (state.gold || 0) >= cost.gold],
-    [`◆${cost.shards}`, (state.shards || 0) >= cost.shards],
+    cost.stones && [`강화석 ${cost.stones} / 보유 ${state.stones}`, state.stones >= cost.stones],
+    cost.gold && [`${cost.gold}G`, (state.gold || 0) >= cost.gold],
+    cost.shards && [`◆${cost.shards}`, (state.shards || 0) >= cost.shards],
     cost.catalysts > 0 && [`❖${cost.catalysts}`, (state.catalysts || 0) >= cost.catalysts],
     ...cost.materials.map((m) => [MAT_LABELS[m] || m, (state.materials?.[m] || 0) >= 1]),
   ].filter(Boolean);
   // A certain success has no risks to explain
   const risks = [
-    rates.protected > 0 && `하락 보호 ${rates.protected}%`,
-    rates.downgrade > 0 && `하락 ${rates.downgrade}%`,
+    quote.stability > 0 && `안정도 +${quote.stability}%p 반영`,
+    rates.protected > 0 && `균열 방지 ${rates.protected}%`,
     rates.fracture > 0 && `균열 ${rates.fracture}%`,
   ].filter(Boolean);
   const stabHtml = quote.canUseStabilizer
     ? `<label class="stab-toggle" for="stab-${gear.uid}">
         <input type="checkbox" id="stab-${gear.uid}" data-action="toggle-stabilizer" data-gear-uid="${gear.uid}" ${wantStab ? 'checked' : ''} />
-        안정제로 하락 막기 (보유 ${state.stabilizers || 0})
+        안정제로 균열 1회 방지 · 막을 때만 소모 (보유 ${state.stabilizers || 0})
       </label>`
     : '';
 
@@ -268,6 +273,8 @@ function renderEnhanceWork(gear, state, data, wantStab) {
     </div>
     <div class="work-odds"><b>성공 ${rates.success}%</b>${risks.length > 0 ? `<span>${risks.join(' · ')}</span>` : ''}</div>
     <div class="work-costs">${costs.map(([text, ok]) => `<span class="${ok ? '' : 'is-short'}">${text}${ok ? '' : ' 부족'}</span>`).join('')}</div>
+    ${quote.targetLevel >= 6 ? `<div class="muted">실패 시 단계 유지 · 안정도 +${quote.failGain}%p · 실패 중 ${quote.crackPct}% 균열. 성공 시 안정도 초기화.</div>` : ''}
+    ${cost.materials.length ? '<div class="muted">층 소재는 돌파 성공 시에만 각 1개 소모해.</div>' : ''}
     ${stabHtml}
     <div class="inspect-actions">
       <button type="button" class="btn btn-gold" data-action="enhance-gear" data-gear-uid="${gear.uid}" data-expected-level="${quote.currentLevel}" ${quote.canEnhance ? '' : 'disabled'}>조율 +${quote.targetLevel}</button>
@@ -285,7 +292,7 @@ function renderEnhance(state, data, stabilizerChoices) {
 
 /** One line per socketed engraving. Its curse and buttons open on tap. */
 function renderSocketRow(eng, gear, state, data, open) {
-  const edb = data.engravingsById[eng.id];
+  const edb = describeEngraving(data,eng);
   if (!edb) return '';
   const look = getEngravingLook(eng, edb);
   const rowHtml = `
@@ -297,8 +304,9 @@ function renderSocketRow(eng, gear, state, data, open) {
     </button>
   `;
   if (!open) return rowHtml;
-  const canPurify = isActiveCurse(eng, data);
-  const canPay = (state.gold || 0) >= 20 && (state.shards || 0) >= 10;
+  const canPurify = !edb.forbidden && isActiveCurse(eng, data);
+  const price = workshopPrice(state,20,10,'purify');
+  const canPay = (state.gold || 0) >= price.gold && (state.shards || 0) >= price.shards;
   return `
     ${rowHtml}
     <div class="socket-detail">
@@ -307,7 +315,7 @@ function renderSocketRow(eng, gear, state, data, open) {
         <button type="button" class="btn btn-sm" data-action="unsocket-eng" data-gear-uid="${gear.uid}" data-eng-uid="${eng.uid}">해제</button>
         ${
           canPurify
-            ? `<button type="button" class="btn btn-sm btn-danger" data-action="purify-eng" data-eng-uid="${eng.uid}" ${canPay ? '' : 'disabled'}>강제정화 (20G+◆10)</button>`
+            ? `<button type="button" class="btn btn-sm btn-danger" data-action="purify-eng" data-eng-uid="${eng.uid}" ${canPay ? '' : 'disabled'}>강제정화 (${price.gold}G+◆${price.shards})</button>`
             : ''
         }
       </div>
@@ -333,14 +341,14 @@ function renderSocketPanel(gear, state, data, { opened, picked }) {
     `;
   return `
     <div class="socket-panel rarity-card ${getRarityBadgeClass(db.rarity)}">
-      <div class="work-head">${formatGearTitleHtml(db, gear)}<span class="muted">${spaceText}</span>${expandBtn}</div>
+      <div class="work-head">${formatGearTitleHtml(db, gear, data)}<span class="muted">${spaceText}</span>${expandBtn}</div>
       ${rowsHtml}
     </div>
   `;
 }
 
 function renderStorageCell(eng, data, picked) {
-  const edb = data.engravingsById[eng.id];
+  const edb = describeEngraving(data,eng);
   const look = getEngravingLook(eng, edb);
   return renderGridCellHtml({
     target: `data-action="select-workshop-eng" data-eng-uid="${eng.uid}"`,
@@ -349,11 +357,13 @@ function renderStorageCell(eng, data, picked) {
     label: `${edb.name} ${look.status}`,
     tone: look.tone,
     open: eng === picked,
+    locked: eng.locked,
+    badge: edb.label,
   });
 }
 
 function renderTransferPreview(eng, gear, state, data) {
-  const edb = data.engravingsById[eng.id];
+  const edb = describeEngraving(data,eng);
   let button = '<button type="button" class="btn btn-gold" disabled>전승할 장비가 없어</button>';
   if (gear) {
     const db = data.gearsById[gear.id];
@@ -366,7 +376,11 @@ function renderTransferPreview(eng, gear, state, data) {
     <div class="inspect-card tone-card ${getEngravingLook(eng, edb).tone}" id="engrave-preview">
       <button type="button" class="inspect-close" data-action="select-workshop-eng" data-eng-uid="" aria-label="상세 닫기">✕</button>
       <div class="inspect-body">${renderEngravingDetailHtml(state, data, eng)}</div>
-      <div class="inspect-actions">${button}</div>
+      <div class="inspect-actions">
+        ${button}
+        ${edb.forbidden ? '' : `<button type="button" class="btn btn-sm" data-action="lock-eng" data-eng-uid="${eng.uid}">${eng.locked ? '잠금 해제' : '재료 잠금'}</button>`}
+        ${!eng.locked && promotionStep(data,eng) ? `<button type="button" class="btn btn-sm" data-action="promote-eng" data-eng-uid="${eng.uid}">승급</button>` : ''}
+      </div>
     </div>
   `;
 }
@@ -406,7 +420,7 @@ function renderEngrave(state, data) {
 /* ---------- 3) Mutation ---------- */
 
 function renderMutate(state, data) {
-  const bagIds = new Set(state.engravingsBag.map((e) => e.id));
+  const bagIds = new Set(usableEngravings(state).map((e) => e.id));
   const recipes = data.mutationRecipes.map((rec, idx) => {
     const owned = [rec.a, rec.b].filter((id) => bagIds.has(id)).length;
     return { rec, idx, owned, ready: owned === 2, db: data.engravingsById[rec.result] };
@@ -430,6 +444,10 @@ function renderMutate(state, data) {
     `<span class="${bagIds.has(id) ? 'is-owned' : 'is-short'}">${bagIds.has(id) ? '✓' : '✗'} ${data.engravingsById[id].name}</span>`;
 
   return `
+    <div class="inspect-actions">
+      <button type="button" class="btn btn-sm btn-primary" data-action="promote-eng">각인 승급 I → III</button>
+      <button type="button" class="btn btn-sm btn-danger" data-action="fuse-forbidden">금기 융합 10종</button>
+    </div>
     <div class="inv-scroll" data-scroll-key="recipes">
       <div class="inv-grid" role="group" aria-label="변이 레시피">${cellsHtml}</div>
     </div>
@@ -462,19 +480,17 @@ function renderExpand(state, data) {
 
 /* ---------- 5) Targeted relic crafting ---------- */
 
-/** Same price as craftTargetedRelic in src/engine/workshop.js, which also takes one floor material. */
-export const CRAFT_COST = Object.freeze({ shards: 15, gold: 40 });
+/** Same price as craftTargetedRelic in src/engine/workshop.js, which also takes one dismantled metal. */
+export { CRAFT_COST };
 
 function renderCraft(state, data) {
+  const price=workshopPrice(state,CRAFT_COST.gold,CRAFT_COST.shards,'craft');
   const floors = FLOOR_MATERIALS.filter((m) => isFloorUnlocked(state, m.floorId));
   if (floors.length === 0) {
     return '<div class="pick-hint">B1F 수문장을 잡고 B2F를 열면 연성할 수 있어~</div>';
   }
   const slot = SLOT_META_BY_KEY[state.craftSlot] || GEAR_SLOTS[0];
-  const stockOf = (m) => state.materials?.[m.key] || 0;
-  // Nothing picked yet: start with the deepest floor whose material is in stock
-  const picked =
-    floors.find((m) => m.floorId === state.craftFloorId) || floors.findLast((m) => stockOf(m) > 0) || floors.at(-1);
+  const picked = floors.find(m => m.floorId === state.craftFloorId) || floors.at(-1);
 
   const slotsHtml = GEAR_SLOTS.map(
     (s) =>
@@ -485,10 +501,10 @@ function renderCraft(state, data) {
       renderGridCellHtml({
         target: `data-action="select-craft-floor" data-floor="${m.floorId}"`,
         icon: m.icon,
-        name: m.short,
-        label: `${m.name} ${stockOf(m)}개`,
-        tone: `${m.tone} ${stockOf(m) > 0 ? '' : 'is-dim'}`,
-        foot: `${m.floorId} · ×${stockOf(m)}`,
+        name: m.floorId,
+        label: m.floorId + ' ' + data.floors[m.floorId].name,
+        tone: m.tone,
+        foot: '유물',
         open: m === picked,
       })
     )
@@ -503,18 +519,18 @@ function renderCraft(state, data) {
     })
     .join('');
   const costs = [
-    [`${picked.icon} ${picked.short} 1`, stockOf(picked) >= 1],
+    [`분해금속 ${CRAFT_COST.metal} / 보유 ${state.metal}`,state.metal >= CRAFT_COST.metal],
     [`◆${CRAFT_COST.shards}`, (state.shards || 0) >= CRAFT_COST.shards],
-    [`${CRAFT_COST.gold}G`, (state.gold || 0) >= CRAFT_COST.gold],
+    [`${price.gold}G`, (state.gold || 0) >= price.gold],
   ];
   const canCraft = Boolean(weights) && costs.every(([, ok]) => ok);
   const relicCount = (state.unidentifiedRelics || []).length;
 
   return `
     <div class="sub-tabs" style="--tabs: 3;" role="group" aria-label="연성할 부위">${slotsHtml}</div>
-    <div class="section-line"><strong>사용할 층 소재</strong><span>깊은 층일수록 좋은 장비가 섞여~</span></div>
+    <div class="section-line"><strong>유물 출처</strong><span>깊은 층일수록 좋은 장비가 섞여~</span></div>
     <div class="inv-scroll" data-scroll-key="craft-floors">
-      <div class="inv-grid" role="group" aria-label="층 소재 선택">${cellsHtml}</div>
+      <div class="inv-grid" role="group" aria-label="유물의 층 선택">${cellsHtml}</div>
     </div>
     <div class="inspect-card work-card tone-card ${picked.tone}">
       <div class="work-head"><strong>${picked.floorId} ${slot.label} 유물</strong><span class="muted">감정료는 따로 들어</span></div>
@@ -531,7 +547,7 @@ function renderCraft(state, data) {
 const SUB_VIEWS = {
   enhance: { title: `${icon('enhance')} 장비 강화`, render: renderEnhance },
   engrave: { title: `${icon('engrave')} 각인 전승·정화`, render: renderEngrave },
-  mutate: { title: `${icon('gene')} 변이 연금술`, render: renderMutate },
+  mutate: { title: `${icon('gene')} 각인 연금술`, render: renderMutate },
   expand: { title: `${icon('catalyst')} 슬롯 확장`, render: renderExpand },
   craft: { title: `${icon('crit')} 부위 저격 유물 연성`, render: renderCraft },
 };

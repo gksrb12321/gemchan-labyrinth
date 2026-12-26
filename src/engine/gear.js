@@ -17,64 +17,143 @@ export function getEnhanceLevel(gearOrLevel) {
 }
 
 export function normalizeGearTraits(gear) {
-  const id = gear?.affixId;
+  const itemLv = Math.max(1, nonNegativeInt(gear?.itemLv ?? gear?.level));
+  const quality = Number.isFinite(gear?.quality) ? Math.trunc(gear.quality) : 100;
   return {
-    level: Math.max(1, nonNegativeInt(gear?.level)),
-    quality: Math.min(100, nonNegativeInt(gear?.quality)),
-    affixId: typeof id === 'string' && Object.hasOwn(AFFIXES, id) ? id : null,
+    itemLv, level: itemLv, reqLv: Math.max(1, itemLv - 2),
+    quality: Math.max(85, Math.min(120, quality)),
+    affixId: typeof gear?.affixId === 'string' && Object.hasOwn(AFFIXES, gear.affixId) ? gear.affixId : null,
+    stability: Math.min(100, nonNegativeInt(gear?.stability)),
   };
 }
 
 export function createGear(uid, id, traits) {
   return {
     uid, id, ...normalizeGearTraits(traits),
-    extraSlots: 0, enhance: 0, fractured: false, locked: false, engravings: [],
+    freeReforge:false, extraSlots: 0, enhance: 0, fractured: false, locked: false, engravings: [],
   };
 }
 
-// Within the chosen item's weight interval the remaining fraction is uniform.
-// Split it into 101 quality values and equally sized affix buckets (half unmodified).
-// This preserves the original item odds and the exact RNG stream for boxes and batches.
-export function rollGearTraits(level, fraction) {
+export function canWear(state, gear) {
+  return state.lv >= normalizeGearTraits(gear).reqLv;
+}
+
+// Use the residual probability in the item's interval, keeping the loot RNG stream intact.
+export const DROP_LEVELS = [2,6,9,12,15,18,22,26,30,34,36];
+export function rollGearTraits(floor, fraction, playerLv = 1, depth = 1) {
   const buckets = AFFIX_IDS.length * 2;
   const n = Number.isFinite(fraction) ? Math.max(0, Math.min(1, fraction)) : 0;
-  const index = Math.min(101 * buckets - 1, Math.floor(n * 101 * buckets));
+  const index = Math.min(36 * buckets * 5 - 1, Math.floor(n * 36 * buckets * 5));
   const affixBucket = index % buckets;
-  return {
-    level: Math.max(1, nonNegativeInt(level)),
-    quality: Math.floor(index / buckets),
+  const center = floor === 11 ? 36 + 2 * Math.max(0, nonNegativeInt(depth) - 1) : DROP_LEVELS[floor-1] || 1;
+  return normalizeGearTraits({
+    itemLv: Math.min(Math.max(1, nonNegativeInt(playerLv)) + 3, Math.max(1, center + Math.floor(index / buckets) % 5 - 2)),
+    quality: 85 + Math.floor(index / (5 * buckets)),
     affixId: affixBucket < AFFIX_IDS.length ? null : AFFIX_IDS[affixBucket - AFFIX_IDS.length],
-  };
+  });
 }
 
+export function modifier(data, id) {
+  if (typeof id !== 'string') return null;
+  if (Object.hasOwn(AFFIXES, id)) {
+    const a = AFFIXES[id];
+    return { id, name:a.name, type:'prefix', slots:['weapon','armor','acc'], stats:{[a.key]:a.value}, desc:a.label+' +'+a.value };
+  }
+  return data?.affixesById?.[id]?.id === id ? data.affixesById[id] : null;
+}
 export function canInscribe(data, gear, id) {
   const db = data?.gearsById?.[gear.id];
-  const mod = data?.affixesById?.[id];
-  return typeof id === 'string' && !!db && mod?.id === id && ['prefix','suffix'].includes(mod.type) &&
-    mod.slots.includes(db.slot) && !db.affixIds?.includes(id);
+  const mod = modifier(data,id);
+  return !!db && ['prefix','suffix'].includes(mod?.type) && mod.slots.includes(db.slot);
+}
+export function hasReserve(db) {
+  return ['전설','신화'].includes(db?.rarity);
 }
 
-export function getGearInfo(gear, data) {
-  if (canInscribe(data, gear, gear.inscription)) {
-    const mod = data.affixesById[gear.inscription];
-    return `Lv.${gear.level} · 품질 ${gear.quality} · ${mod.name} (${mod.desc})`;
+// Explicit slots supersede the catalogue after an inscription. A reserve is never active.
+export function affixSlots(gear,data) {
+  const db = data?.gearsById?.[gear.id];
+  const slots = {};
+  function put(id,tier,slot) {
+    if (!canInscribe(data, gear, id)) return;
+    const type = modifier(data,id).type;
+    if (slot && slot !== type && !(slot === 'reserve' && hasReserve(db))) return;
+    if (slot === 'reserve' && slots[type]?.id === id) return;
+    slots[slot || type] = {id, tier: Math.max(1,Math.min(3, nonNegativeInt(tier)))};
   }
-  const { level, quality, affixId } = normalizeGearTraits(gear);
-  const affix = AFFIXES[affixId];
-  if (gear.inscription) return `Lv.${level} · 품질 ${quality} · 수식어 이식`;
-  const suffix = affix ? ` · ${affix.name} (${affix.label} +${affix.value})` : '';
-  return `Lv.${level} · 품질 ${quality}${suffix}`;
+  if (gear.affixes && typeof gear.affixes === 'object') {
+    for (const key of ['prefix','suffix','reserve']) put(gear.affixes[key]?.id, gear.affixes[key]?.tier, key);
+  } else {
+    put(gear.affixId);
+    for (const id of db?.affixIds || []) put(id);
+    put(gear.inscription);
+  }
+  return slots;
+}
+export function activeAffixes(gear,data) {
+  const {prefix,suffix} = affixSlots(gear,data);
+  return [prefix,suffix].filter(Boolean);
+}
+export function affixLabel(entry,data) {
+  const mod = modifier(data,entry.id);
+  return mod.name + ' ' + ['','I','II','III'][entry.tier];
+}
+function tierScale(tier) {
+  return 1 + (tier-1)*0.25;
+}
+export function affixEffect(entry,data) {
+  const labels = {atk:'출력',calc:'연산',agi:'민첩',def:'내구',maxHp:'HP',maxMp:'MP'};
+  const mod = modifier(data,entry.id);
+  return Object.entries(mod.stats).filter(([,v])=>v).map(([k,v])=>{
+    const value = Math.round(v*tierScale(entry.tier));
+    return labels[k] + (value>=0?' +':' ') + value;
+  }).join(' · ');
+}
+export function getGearInfo(gear, data) {
+  const {itemLv,reqLv,quality} = normalizeGearTraits(gear);
+  const info = ['Lv.'+itemLv, '요구 Lv.'+reqLv, '품질 '+quality];
+  for (const [key,entry] of Object.entries(affixSlots(gear,data))) {
+    info.push(({prefix:'접두 ',suffix:'접미 ',reserve:'예비 '})[key]+affixLabel(entry,data));
+  }
+  if (!data && gear.inscription) info.push('수식어 이식');
+  if (gear.freeReforge) info.push('무상 재단조 1회');
+  return info.join(' · ');
 }
 
-// Keep each source separate for the stats view and the bag's comparison panel.
-export function getGearTraitBonuses(slot, gear, data) {
-  const { level, quality, affixId } = normalizeGearTraits(gear);
-  const affix = AFFIXES[affixId];
-  const key = { weapon: 'atk', armor: 'maxHp', acc: 'maxMp' }[slot];
-  const unit = slot === 'armor' ? 3 : 1;
-  return {
-    level: { [key]: Math.floor((level - 1) / 2) * unit },
-    quality: { [key]: Math.floor(quality / 25) * unit },
-    affix: canInscribe(data, gear, gear.inscription) ? data.affixesById[gear.inscription].stats : affix ? { [affix.key]: affix.value } : {},
+export function enhancePct(gear) {
+  const n = getEnhanceLevel(gear);
+  return (7*Math.min(10,n)+5*Math.max(0,n-10))/100;
+}
+export function scaledStat(base, gear, pct = enhancePct(gear)) {
+  const {itemLv, quality} = normalizeGearTraits(gear);
+  return Math.round(base * (1 + 0.04 * (itemLv - 1)) * (quality / 100 + pct));
+}
+
+// Differences of cumulative rounded totals make the breakdown sum to the single-round result.
+export function getGearTraitBonuses(slot, gear, data, winners) {
+  const db = data.gearsById[gear.id];
+  const level = {}, quality = {}, affix = {};
+  for (const [k,v] of Object.entries(db.baseStats || db.stats)) {
+    level[k] = scaledStat(v,{...gear,quality:100},0) - v;
+    quality[k] = scaledStat(v,gear,0) - v - level[k];
+  }
+  const add = (mod,scale) => {
+    for (const [k,v] of Object.entries(mod.stats || {})) affix[k] = (affix[k] || 0) + Math.round(v*scale);
   };
+  for (const id of db.affixIds || []) {
+    const mod = modifier(data,id);
+    if (mod?.type === 'unique') add(mod,1);
+  }
+  for (const {id,tier} of activeAffixes(gear,data)) {
+    if (!winners || winners.get(id)?.gear === gear) add(modifier(data,id),tierScale(tier));
+  }
+  return {level,quality,affix};
+}
+
+export function bestAffixes(equipped,data) {
+  const winners = new Map();
+  for (const gear of equipped) for (const entry of activeAffixes(gear,data)) {
+    if ((winners.get(entry.id)?.tier || 0) < entry.tier) winners.set(entry.id,{gear,...entry});
+  }
+  return winners;
 }

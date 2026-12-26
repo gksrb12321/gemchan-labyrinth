@@ -1,3 +1,4 @@
+import { getFloorSurvey } from '../engine/exploration.js';
 /**
  * Sortie screen: pick a floor (state.sortieFloorId), read its briefing, add up to two risk contracts
  * (state.sortieContracts) and confirm. Nothing is entered before the confirm button.
@@ -29,11 +30,12 @@ import {
   getLinkState,
   getRoomOrb,
   getTileChar,
-  isRoomEntered,
+  isRoomEntered, pursuitTile,
   isZoneTile,
 } from '../engine/dungeon.js';
+import { backpack, materialHint, pursuer, protectionLimit } from '../engine/expeditionRisk.js';
 import { chestRarity } from '../engine/gradedChest.js';
-import { INN_BLESSINGS } from '../engine/workshop.js';
+import { innMenu } from '../engine/workshop.js';
 import { FLOOR_MATERIALS, getRarityBadgeClass, renderKeepingScroll } from './gearSlots.js';
 import { icon } from './icons.js';
 
@@ -71,6 +73,7 @@ export const CONTRACTS = Object.freeze([
   { id: 'fortified', icon: icon('shield'), name: '철벽', effect: '적 HP +25%' },
   { id: 'famine', icon: icon('famine'), name: '기근', effect: '회복 −25%' },
   { id: 'fury', icon: icon('burn'), name: '격노', effect: '적 피해 +15%' },
+  { id: 'fatigue', icon: icon('spark'), name: '식지 않는 손', effect: '연속 동일 공격 위력 60% · 골드·파편 +18%' },
 ]);
 const MAX_CONTRACTS = 2;
 const CONTRACT_BONUS = 15;
@@ -108,7 +111,10 @@ function renderContractPicker(state, floorId, picked) {
   if (validateContracts(state, floorId, [CONTRACTS[0].id])) {
     return `<div class="brief-locked">${icon('contract')} 이 층을 클리어하면 리스크 계약을 걸 수 있어~</div>`;
   }
-  const bonus = picked.length * CONTRACT_BONUS;
+  const dropBonus = picked.filter(id => id !== 'fatigue').length * CONTRACT_BONUS;
+  const bonus = picked.includes('fatigue')
+    ? `골드·파편 +${dropBonus + 18}%${dropBonus ? ' · 유물 드롭률 +' + dropBonus + '%' : ''}`
+    : `골드·파편·유물 드롭률 +${dropBonus || CONTRACT_BONUS}%`;
   const chips = CONTRACTS.map((c) => {
     const on = picked.includes(c.id);
     return `
@@ -118,7 +124,7 @@ function renderContractPicker(state, floorId, picked) {
     `;
   }).join('');
   return `
-    <div class="section-line"><strong>${icon('contract')} 리스크 계약 ${picked.length}/${MAX_CONTRACTS}</strong><span>${bonus > 0 ? `<b>골드·파편·유물 드롭률 +${bonus}%</b>` : `1개당 골드·파편·유물 드롭률 +${CONTRACT_BONUS}%`}</span></div>
+    <div class="section-line"><strong>${icon('contract')} 리스크 계약 ${picked.length}/${MAX_CONTRACTS}</strong><span>${picked.length ? `<b>${bonus}</b>` : `기본 계약 · ${bonus}`}</span></div>
     <div class="contract-row">${chips}</div>
   `;
 }
@@ -137,20 +143,18 @@ function renderBriefing(state, data, floor) {
       </div>
       <div class="inspect-body" data-scroll-key="brief-${floor.id}">
         <dl class="brief-list">
-          <dt>몬스터</dt><dd>${renderMonsterNames(meta.monsters.filter(m => state.tacticalMode || !m.baseId))}</dd>
+          <dt>몬스터</dt><dd>${renderMonsterNames(meta.monsters)}</dd>
           <dt>기믹</dt><dd>${GIMMICK_LINES[floor.id]}</dd>
           <dt>드랍</dt>
           <dd>
-            ${material ? `${material.icon} ${material.short} <small>(정예·수문장)</small>` : '핵심 소재 없음'}
+            ${material ? `${material.icon} ${material.short} <small>(획득 즉시 보호)</small>` : '핵심 소재 없음'}
             <span class="brief-top">최고 <span class="badge ${getRarityBadgeClass(rarity)}">${rarity}</span>${floor.id === 'EX' ? ' <small>심도 3+</small>' : ''}</span>
           </dd>
+          <dt>소재</dt><dd>${materialHint(state, floor.id, false)}<br>${materialHint(state, floor.id, true)}</dd>
+          <dt>패배</dt><dd>${state.b1fCleared ? '배낭 잔액 30%와 최근 위험 유물 1개 손실. 가방에서 유물 ' + protectionLimit(state) + '개 보호 가능' : 'B1F 첫 격파 전까지 손실 면제'}</dd>
+          <dt>소음</dt><dd>욕심 선택·도주 시 +1. ${floor.id === 'EX' ? '3이면 추격전' : '3이 되면 다음 미방문 일반 칸에서 추격전. 승리하면 욕심 선택 봉쇄'}</dd>
         </dl>
       </div>
-      ${floor.id === 'EX' ? '' : `<div class="battle-modes" role="group" aria-label="전투 방식">
-        <button class="btn btn-sm" data-action="set-tactics" data-mode="normal" aria-pressed="${!state.tacticalMode}">기본 전투</button>
-        <button class="btn btn-sm" data-action="set-tactics" data-mode="tactical" aria-pressed="${!!state.tacticalMode}">전술 전투</button>
-        <small>${state.tacticalMode ? '변종 35종 · 예고에 맞춰 공격을 바꾸면 적의 자세가 무너져요. 반복 공격은 약해집니다.' : '첫 출정 추천 · 적이 마법을 반사하면 마력 칼날을 써 보세요. 레버는 지름길을 엽니다.'}</small>
-      </div>`}
       ${state.trackedBook && data.skillsById[state.trackedBook] ? `<small class="track-note">추적 중 · ${data.skillsById[state.trackedBook].name}</small>` : ''}
       ${renderContractPicker(state, floor.id, contracts)}
       <div class="inspect-actions">
@@ -161,7 +165,8 @@ function renderBriefing(state, data, floor) {
 }
 
 function renderFloorSelectionView(container, state, data) {
-  const pendingCfg = state.pendingBlessing ? INN_BLESSINGS[state.pendingBlessing] : null;
+  const menu = innMenu(state);
+  const pendingCfg = state.pendingBlessing ? menu[state.pendingBlessing] : null;
   const picked = FLOOR_TABS.find((ft) => ft.id === state.sortieFloorId && isFloorUnlocked(state, ft.id)) || null;
   const nextLocked = FLOOR_TABS.find((ft) => !isFloorUnlocked(state, ft.id));
 
@@ -188,7 +193,7 @@ function renderFloorSelectionView(container, state, data) {
         <strong>${icon('map')} 출정 층 선택</strong>
         <button type="button" class="btn btn-sm" data-action="guide">길잡이</button>
       </div>
-      ${pendingCfg ? `<div class="gimmick-banner theme-tribunal" id="pending-blessing-banner">${icon('sparkle')} 출정 축복: <strong>${pendingCfg.name}</strong> (${pendingCfg.desc})</div>` : ''}
+      ${pendingCfg ? `<div class="gimmick-banner theme-tribunal" id="pending-blessing-banner">${icon('sparkle')} 출정 축복: <strong>${pendingCfg.name}</strong> (${pendingCfg.desc}) ${menu[state.extraBooking]?.desc || ''}</div>` : ''}
       <div class="inv-scroll" data-scroll-key="floors">
         <div class="floor-select-grid" role="group" aria-label="출정 가능 층 목록">${cardsHtml}</div>
       </div>
@@ -214,6 +219,7 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
   const fState = ensureNodeFloor(state, floorId);
   const layout = fState.layout;
   const theme = floorMeta.theme || 'ruins';
+  const survey = getFloorSurvey(state,floorId);
   const expStats = getFloorExplorationStats(state, floorId);
   const exDepth = state.exDepth || 1;
   const floorIdx = FLOOR_IDS.indexOf(floorId);
@@ -322,6 +328,7 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
       const dense = fState.flags.ventilation?.dense?.includes(`${x},${y}`);
       const isFar = !isRoomEntered(state, layout, x, y) && !nearEntered(x, y);
       const canGo = !isPlayer && findPathAStar(state, layout, px, py, x, y) !== null;
+      const hunt = !isFar && canGo && pursuitTile(state, x, y);
       const cls = [
         'map-node',
         `orb-${orb}`,
@@ -335,8 +342,8 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
       ]
         .filter(Boolean)
         .join(' ');
-      const orbIcon = isPlayer ? '🧙‍♀️' : isFar ? '' : grade ? '▣' : iconMap[ch] || '';
-      const label = `${isPlayer ? '현재 위치, ' : ''}${grade ? grade + ' 등급 상자' : orbNames[orb]}${dense ? ', 짙은 독안개' : ''} (${x},${y})${canGo ? ', 이동 가능' : ''}`;
+      const orbIcon = isPlayer ? '🧙‍♀️' : isFar ? '' : hunt ? '⚠️' : grade ? '▣' : iconMap[ch] || '';
+      const label = `${isPlayer ? '현재 위치, ' : ''}${hunt ? '추격 예정 일반 칸' : grade ? grade + ' 등급 상자' : orbNames[orb]}${dense ? ', 짙은 독안개' : ''} (${x},${y})${canGo ? ', 이동 가능' : ''}`;
       gridHtml += `<button type="button" class="${cls}" style="grid-column:${x * 2 + 1};grid-row:${y * 2 + 1};" data-action="tap-tile" data-x="${x}" data-y="${y}" aria-label="${label}"><span class="node-orb">${orbIcon}</span></button>`;
     }
   }
@@ -366,6 +373,7 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
       </div>`
     : '';
 
+  const INN_BLESSINGS=innMenu(state);
   const runBlessingCfg =
     state.runBlessing && state.runBlessing.remaining > 0 ? INN_BLESSINGS[state.runBlessing.id] : null;
   const runBlessingBadge = runBlessingCfg
@@ -377,6 +385,23 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
     activeContracts.length > 0
       ? `<span class="badge b-danger" id="ui-run-contracts" aria-label="리스크 계약 ${activeContracts.map((c) => c.name).join(', ')}">${icon('contract')} ${activeContracts.map((c) => c.icon).join('')}</span>`
       : '';
+
+  const bag = backpack(state);
+  const hunter = pursuer(state);
+  const trip = state.expedition;
+  const expeditionHtml = trip ? `
+    <div class="section-line" style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:6px; font-size:12px">
+      <button type="button" class="btn btn-sm" style="padding-inline:6px" data-action="expedition-pack" aria-label="배낭 유물 보호">
+        배낭 ${bag.gold}G · ◆${bag.shards} · <b class="${bag.risky.length ? 'pack-risk' : ''}">위험 ${bag.risky.length}</b> · <b class="${bag.protectedRelics.length ? 'pack-safe' : ''}">보호 ${bag.protectedRelics.length}</b>
+      </button>
+      <span class="badge ${trip.noise >= 2 && !trip.pursuerDefeated ? 'b-danger' : 'b-good'}">${trip.pursuerDefeated ? '추격자 격파' : '소음 ' + trip.noise + '/3'}</span>
+      <span class="muted" style="flex-basis:100%">${bag.exempt ? '첫 수문장 격파 전 패배 손실 면제' :
+        '패배 시 −' + bag.lost.gold + 'G · 파편 −' + bag.lost.shards + (bag.lost.relic ? ' · 최근 위험 유물 −1' : '')}
+        ${trip.noise && !trip.pursuerDefeated ? ' · ' + hunter.name + (trip.noise === 3 ? ' 추격 중' : ' 접근 중') : ''}
+        ${hunter.weaknesses && trip.noise >= 2 && !trip.pursuerDefeated ?
+          '<br>⚠️ 소음 3에 첫 미방문 일반 칸에서 조우 · 약점 ' + hunter.weaknesses.join('·') + ' · ' + hunter.pattern[0].label : ''}
+      </span>
+    </div>` : '';
 
   const floorSpecificLegend = {
     B1F: '<span>👺고블린</span><span>🟢거울슬라임</span><span>👹파수병(정예)</span><span>👑파수꾼(보스)</span>',
@@ -443,18 +468,20 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
 
   container.innerHTML = `
     <section class="card">
-      <div class="card-head">
-        <span>${floorId}: ${floorMeta.name}</span>
+      <div class="card-head survey-head">
+        <span>${floorId} · ${floorMeta.name}</span>
         <div class="row-gap" style="flex-wrap: wrap; justify-content: flex-end;">
           ${runBlessingBadge}
+          ${state.extraBlessing ? `<span class="badge b-good">${INN_BLESSINGS[state.extraBlessing.id]?.name} (${state.extraBlessing.remaining}전투)</span>` : ''}
           ${contractBadge}
           ${state.carryEnemyShield ? `<span class="badge b-danger">다음 적 보호막 +${state.carryEnemyShield}</span>` : ''}
           ${state.carryShield ? `<span class="badge b-good">내 보호막 +${state.carryShield}</span>` : ''}
           ${state.carryCalcGauge ? `<span class="badge b-good">시작 연산 +${state.carryCalcGauge}</span>` : ''}
-          <span class="badge b-overclock mono" id="ui-floor-exp">탐사 ${expStats.pct}%</span>
+          <span class="badge b-overclock mono" id="ui-floor-exp">현재 지도 ${expStats.pct}% · 역대 최고 ${survey.bestPct}% · 조사 ${survey.surveyPct}%</span>
           <span class="badge mono">${layout.layoutLabel}</span>
         </div>
       </div>
+      ${expeditionHtml}
       ${gimmickHtml}
       ${fState.flags.ventilation ? '<div class="gimmick-banner theme-greenhouse">환풍 중 · 초록 점선 방은 매 턴 독 3중첩 · 보스방은 변화 없음</div>' : ''}
       ${bossClearHtml}

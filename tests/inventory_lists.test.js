@@ -10,7 +10,7 @@ import { renderInventoryView } from '../src/ui/renderInventory.js';
 
 const data = await loadGameData();
 const fresh = () => createInitialState(data, { seedB1F: 17 });
-const gear = (uid, id, patch) => ({ ...createGear(uid, id), ...patch });
+const gear = (uid, id, patch) => Object.assign(createGear(uid, id, patch), patch);
 const render = (s) => {
   const box = {};
   renderInventoryView(box, s, data);
@@ -22,7 +22,7 @@ test('Worn copies are excluded by UID before counting, filtering or comparing sp
   const s = fresh();
   s.inventoryGear.push(
     gear('left', 'ring_silver_atk', { locked: true }), gear('right', 'ring_silver_atk'),
-    gear('copy', 'ring_silver_atk', { locked: true, level: 3, quality: 81, affixId: 'sharp', enhance: 28 }),
+    gear('copy', 'ring_silver_atk', { locked: true, level: 3, quality: 118, affixId: 'sharp', enhance: 28 }),
     gear('oak', 'staff_oak')
   );
   Object.assign(s.equipped, { acc1: 'left', acc2: 'right' });
@@ -37,7 +37,7 @@ test('Worn copies are excluded by UID before counting, filtering or comparing sp
   assert.match(html, /전체 \(2\)/);
   assert.match(html, /장신구 \(1\)/);
   assert.match(html, /장신구 2에 장착/);
-  assert.match(html, /aria-label="[^"]*\+28 Lv\.3 · 품질 81 · 날카로운/);
+  assert.match(html, /aria-label="[^"]*\+28 Lv\.3 · 요구 Lv\.1 · 품질 118 · 접두 날카로운 I/);
   s.gearSlotFilter = 'weapon';
   assert.deepEqual(keys(render(s)), ['gear:oak']);
   assert.doesNotMatch(render(s), /data-gear-uid="copy"/);
@@ -52,7 +52,7 @@ test('Worn copies are excluded by UID before counting, filtering or comparing sp
 test('Gear sorting is stable across slot types, handles +10 and beyond, and leaves the source intact', () => {
   const items = [
     gear('one', 'ring_silver_atk', { quality: 86, level: 2, enhance: 10, fractured: true }),
-    gear('two', 'staff_zero_point', { quality: 33, level: 4, enhance: 15, affixId: 'lucid' }),
+    gear('two', 'staff_zero_point', { quality: 85, level: 4, enhance: 15, affixId: 'lucid' }),
     gear('three', 'robe_academy', { quality: 86, level: 3, locked: true }),
   ];
   const before = structuredClone(items);

@@ -1,4 +1,5 @@
 /** Shared sorting and filtering for the four bag grids. Never reorder the underlying game arrays. */
+import { TOWN_RESOURCES } from '../engine/town.js';
 import { RARITY_ORDER } from '../engine/appraiser.js';
 import { INVENTORY_LISTS, normalizeInventoryLists } from '../engine/inventory.js';
 import { FLOOR_IDS, isCommonEngraving } from '../engine/state.js';
@@ -25,7 +26,7 @@ function matches(item, tab, filter, data) {
     if (filter === 'unlocked') return !item.locked;
     if (filter === 'fractured') return item.fractured;
     if (filter === 'enhanced') return item.enhance > 0;
-    if (filter === 'affix') return Boolean(item.affixId || item.inscription || data.gearsById[item.id]?.affixIds?.length);
+    if (filter === 'affix') return Boolean(item.affixes || item.affixId || item.inscription || data.gearsById[item.id]?.affixIds?.length);
     return data.gearsById[item.id].rarity === filter;
   }
   if (tab === 'engravings') {
@@ -36,7 +37,7 @@ function matches(item, tab, filter, data) {
   }
   if (tab === 'relics') return item.kind === filter || item.rolledRarity === filter;
   if (item.key.startsWith('book:')) return filter === 'book';
-  return item.floorId || item.id === 'catalyst' ? filter === 'material' : filter === 'usable';
+  return item.floorId || ['catalyst','metal','stones',...TOWN_RESOURCES].includes(item.id) ? filter === 'material' : filter === 'usable';
 }
 
 /** Rows are appended on acquisition. Sort ties keep that order, even for two copies of the same item. */

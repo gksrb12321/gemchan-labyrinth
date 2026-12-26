@@ -97,7 +97,7 @@ test('One panel opens at a time and compares unequipped gear with the slot it wo
   const next = getEffectiveStats({ ...s, equipped: { ...s.equipped, acc1: 'pin' } }, data);
   assert.ok(html.includes(`출력 ▼${now.atk - next.atk}<`));
   assert.ok(html.includes(`연산 ▲${next.calc - now.calc}<`));
-  assert.match(html, /data-action="equip-gear" data-gear-uid="pin">장신구 1에 장착/);
+  assert.match(html, /data-action="equip-gear"\s+data-gear-uid="pin">장신구 1에 장착/);
 
   s.selectedInvItem = null; // The equipped ring opens from its slot only.
   assert.match(render(renderInventoryView, s), /data-action="unequip-gear" data-eq-slot="acc1"/);

@@ -15,9 +15,11 @@ import { getCodexExplorationSummary, canClaimSurvey } from '../engine/exploratio
 import { getClaimableCodexRewards } from '../engine/codex.js';
 import { getLibrarySnapshot } from '../engine/library.js';
 import { getSkillMastery, getSkillTrainingQuote, resolveSkill } from '../engine/skillMastery.js';
-import { INN_BLESSINGS, getRestCost } from '../engine/workshop.js';
+import { presetCount, townEffects } from '../engine/town.js';
+import { innMenu, getRestCost } from '../engine/workshop.js';
 import { renderKeepingScroll, getRarityBadgeClass } from './gearSlots.js';
 import { filterSkills } from './skillFilters.js';
+import { ELEMENT_NAMES, skillElement, skillCombo } from '../engine/elements.js';
 import { renderBookTracking } from './bookTracking.js';
 import { icon } from './icons.js';
 import { renderWorkshopView } from './renderWorkshop.js';
@@ -41,7 +43,7 @@ function isPresetWorn(state, preset) {
 
 /** One row: tap a preset to wear it, 저장 stores the current gear and skills. */
 function renderPresetStripHtml(state) {
-  const cells = [0, 1, 2].map((i) => {
+  const cells = Array.from({length:presetCount(state)}, (_,i) => {
     const preset = state.presets?.[i] || null;
     const worn = Boolean(preset) && isPresetWorn(state, preset);
     return `
@@ -54,7 +56,7 @@ function renderPresetStripHtml(state) {
       </div>
     `;
   });
-  return `<div class="preset-strip" role="group" aria-label="장비·스킬 프리셋">${cells.join('')}</div>`;
+  return `<div class="preset-strip${cells.length>3?' extended':''}" style="--slots:${cells.length}" role="group" aria-label="장비·스킬 프리셋">${cells.join('')}</div>`;
 }
 
 export function renderTownView(container, state, data, opts = {}) {
@@ -90,24 +92,25 @@ export function renderTownView(container, state, data, opts = {}) {
   const claimableCodex = getClaimableCodexRewards(state, data).length;
   const seenMobs = Object.values(state.codex?.seenMobs || {}).filter((m) => m.encounters > 0).length;
   const totalMobs = (data.allMonsters || []).length;
-  const { avgPct: avgExp, floors } = getCodexExplorationSummary(state);
+  const { avgPct: avgExp, floors, mainTasks, exTasks } = getCodexExplorationSummary(state);
   const surveyRewards = floors.filter(f => canClaimSurvey(state, f.fId)).length;
   const st = getEffectiveStats(state, data);
   const restCost = getRestCost(state);
   const isFullVitals = state.hp >= st.maxHp && state.mp >= st.maxMp;
   const canRest = !isFullVitals && (state.gold || 0) >= restCost;
   const restLabel = restCost === 0 ? '무료' : `${restCost}G`;
-  const pendingCfg = state.pendingBlessing ? INN_BLESSINGS[state.pendingBlessing] : null;
+  const booked=[state.pendingBlessing,state.extraBooking].filter(Boolean);
+  const cap=townEffects(state,'inn').maxBookedBlessings || 1;
 
-  const blessingBtnsHtml = Object.values(INN_BLESSINGS)
+  const blessingBtnsHtml = Object.values(innMenu(state))
     .map((b) => {
-      const isBooked = state.pendingBlessing === b.id;
-      const disabled = Boolean(state.pendingBlessing) || (state.gold || 0) < b.cost;
-      const effect = b.shield > 0 ? `시작 보호막 +${b.shield}` : `시작 연산 +${b.calc}`;
+      const isBooked = booked.includes(b.id);
+      const disabled = isBooked || booked.length>=cap || (state.gold || 0) < b.cost;
+      const effect = b.focusProtect ? '집중 보호 1회' : b.shield > 0 ? `시작 보호막 +${b.shield}` : `시작 연산 +${b.calc}`;
       return `
         <button type="button" class="btn btn-sm ${isBooked ? 'btn-gold' : ''}" id="btn-blessing-${b.id}" data-action="buy-blessing" data-blessing-id="${b.id}" ${disabled ? 'disabled' : ''}>
-          <span>${isBooked ? `✓ ${b.name} 예약됨` : `${icon(b.id === 'meal' ? 'meal' : 'burn')} ${b.name} (${b.cost}G)`}</span>
-          <small>${effect} · ${b.uses}전투</small>
+          <span>${isBooked ? `✓ ${b.name}` : `${icon(b.id === 'meal' ? 'meal' : 'burn')} ${b.name} (${b.cost}G)`}</span>
+          <small>${effect} <span class="blessing-length">· ${b.uses}전투</span></small>
         </button>
       `;
     })
@@ -127,7 +130,8 @@ export function renderTownView(container, state, data, opts = {}) {
       <section class="card inn-card">
         <div class="card-head">
           <span>${icon('inn')} 광장 여관</span>
-          <span class="muted">${pendingCfg ? `다음 출정: ${pendingCfg.name}` : '축복은 하나만 예약'}</span>
+          <small>축복 ${booked.length}/${cap}</small>
+          <button type="button" class="btn btn-sm town-invest" data-action="town-invest">도시 투자 ↗</button>
         </div>
         <button type="button" class="btn btn-primary" id="btn-rest-town" data-action="rest-town" ${canRest ? '' : 'disabled'}>
           ${isFullVitals ? 'HP·MP가 이미 가득 찼어' : `휴식 (${restLabel}) · HP·MP 전부 회복 <small>연승 초기화</small>`}
@@ -143,7 +147,7 @@ export function renderTownView(container, state, data, opts = {}) {
 
         <button type="button" class="facility-card" id="fac-library" data-action="town-facility" data-facility="library">
           <span class="facility-name">${icon('library')} 마법 도서관</span>
-          <span class="facility-desc">스킬 편성 · 해독 (${state.unlockedSkills.length}/${data.skills.length})</span>
+          <span class="facility-desc">스킬 편성 · 스킬북 (${state.unlockedSkills.length}/${data.skills.length})</span>
         </button>
 
         <button type="button" class="facility-card" id="fac-workshop" data-action="town-facility" data-facility="workshop">
@@ -165,7 +169,7 @@ export function renderTownView(container, state, data, opts = {}) {
             <span class="facility-name">${icon('codex')} 미궁 도감 · 토벌 보상</span>
             ${surveyRewards > 0 ? alert(`${icon('gift')} 탐사`, surveyRewards, '완전 탐사 보상') : claimableCodex > 0 ? alert(`${icon('gift')} 보상`, claimableCodex, '받을 수 있는 도감 보상') : `<span class="badge b-overclock mono">탐사 ${avgExp}%</span>`}
           </span>
-          <span class="facility-desc">탐사 ${avgExp}% · 몬스터 ${seenMobs}/${totalMobs} · 변이 ${(state.codex?.discoveredMutations || []).length}/${(data.mutationRecipes || []).length}</span>
+          <span class="facility-desc">조사 ${mainTasks}/100 · EX ${exTasks}/10 · 몬스터 ${seenMobs}/${totalMobs} · 변이 ${(state.codex?.discoveredMutations || []).length}/${(data.mutationRecipes || []).length}</span>
         </button>
       </div>
     </div>
@@ -282,7 +286,7 @@ function renderShopScreen(container, state, data) {
 
 const LIBRARY_TABS = Object.freeze([
   { sub: 'loadout', label: () => `${icon('spark')} 전투 편성` },
-  { sub: 'decode', label: (snap) => `${icon('library')} 서적 해독 (${snap.visibleDecode.length})` },
+  { sub: 'decode', label: (snap) => `${icon('library')} 스킬북 · 해독 (${snap.visibleDecode.length})` },
 ]);
 
 function renderLibraryScreen(container, state, data) {
@@ -363,17 +367,26 @@ function renderMasteryHtml(skill, state, data, expanded) {
       Lv.${quote.nextLevel}까지 ${quote.nextXp - xp} XP 채우기 · ◆${quote.cost}
     </button>` : '';
   const partners = data.skills.filter((sk) =>
-    sk.comboTags?.includes(skill.combo.requiresTag) && (state.unlockedSkills.includes(sk.id) || sk.reqLv <= state.lv)
+    sk.comboTags?.includes(skill.combo?.requiresTag)
   );
   const example = partners.find((sk) => state.equippedSkills.includes(sk.id))
     || partners.find((sk) => state.unlockedSkills.includes(sk.id)) || partners[0];
   const partnerHint = example ? `<div>추천 순서 · ${example.name} → ${skill.name}</div>` : '';
+  const available = data.skills.filter(sk => sk.id !== skill.id && state.unlockedSkills.includes(sk.id));
+  const links = new Map();
+  for (const other of [...available.filter(sk => state.equippedSkills.includes(sk.id)), ...available]) {
+    for (const [from, to] of [[other, skill], [skill, other]]) {
+      const combo = skillCombo(from, to);
+      if (!combo || links.has(combo.id)) continue;
+      links.set(combo.id, `<div><b>${combo.name}</b> · ${from.name} → ${to.name}${expanded ? ' · ' + combo.desc : ''}</div>`);
+    }
+  }
   const choiceHint = canChoose ? branch?.name || '분기 선택 가능' : `Lv.${spec.branchLevel} 분기 개방`;
   const choices = spec.branches.map((option) => {
     const picked = option.id === branch?.id;
     return `<button type="button" aria-pressed="${picked}" data-action="skill-branch"
         data-skill="${skill.id}" data-branch="${option.id}" ${!canChoose || picked ? 'disabled' : ''}>
-        <strong>${picked ? '✓ ' : ''}${option.name}</strong>
+        <strong>${option.id} · ${picked ? '✓ ' : ''}${option.name}</strong>
         ${canChoose && next ? `<span>현재 · ${describeBranchBonus(current.branches[option.id])}</span>` : ''}
         <span>${next ? '최대 · ' : ''}${option.desc}</span>
       </button>`;
@@ -381,15 +394,17 @@ function renderMasteryHtml(skill, state, data, expanded) {
   return `<div class="mastery-panel">
     <div class="mastery-heading">
       <strong>숙련 Lv.${current.level}</strong>
-      <span>${next ? `${xp}/${next.xp} XP` : '최고 단계'}</span>
+      <span>${next ? `${(xp * 100 + mastery.credit) / 100}/${next.xp} XP` : '최고 단계'}</span>
       <b>${choiceHint}</b>
     </div>
     ${expanded ? `
-      <div>시전당 ${spec.xpPerCast} XP · 분기는 도시에서 자유롭게 변경</div>
+      <div>출정 중 시전당 ${spec.xpPerCast} XP · 분기는 도시에서 자유롭게 변경</div>
+      ${quote?.skillMasteryXpBonusPct ? `<div>도서관 · 전투 종료 시 숙련 XP +${quote.skillMasteryXpBonusPct}% · 훈련 파편 −${quote.skillMasteryShardDiscountPct}%</div>` : ''}
       ${training}
       <div class="mastery-choices">${choices}</div>`
-      : `<div>연계 · ${skill.combo.desc}</div>`}
-    ${partnerHint}
+      : ''}
+    ${skill.combo ? `<div>태그 연계 · ${skill.combo.desc}</div>${partnerHint}` : ''}
+    ${[...links.values()].slice(0, expanded ? links.size : 1).join('')}
   </div>`;
 }
 
@@ -407,7 +422,7 @@ function renderSkillDetailHtml(skill, state, stats, data, actionHtml) {
       <div class="inspect-body">
         <div class="skill-keywords">
           <b class="rarity-name ${getRarityBadgeClass(skill.rarity)}">${skill.rarity}</b>
-          ${skill.elementName || '무속성'} ${expanded ? '' : skill.comboTags?.map((tag) => '#' + tag).join(' ') || ''}
+          ${ELEMENT_NAMES[skillElement(skill)]} ${expanded ? '' : skill.comboTags?.map((tag) => '#' + tag).join(' ') || ''}
         </div>
         <div class="inspect-text">${skill.masteryLevel > 1 ? '기본 효과 · ' : ''}${skill.desc}</div>
         ${scaling ? `<div class="skill-ratio">${power ? `<b>${power}</b>` : ''}<span>${scaling.shortLabel}</span></div>` : ''}
@@ -531,8 +546,9 @@ function renderDecodeSection(snap, state, stats, data) {
     );
   }
 
-  const emptyText =
-    snap.nextUnlockLv === null ? '일반 스킬 해독 완료! 역시 천재라니까♡' : '지금 레벨에서 읽을 수 있는 서적은 다 해독했어~';
+  const emptyText = state.unlockedSkills.length === data.skills.length
+    ? '모든 술식을 익혔어! 전투 편성에서 숙련도를 올려 봐.'
+    : snap.nextUnlockLv === null ? '남은 스킬은 스킬북으로 익혀 봐!' : '스킬북은 레벨 제한 없이 무료로 익힐 수 있어!';
 
   return `
     ${
@@ -540,14 +556,14 @@ function renderDecodeSection(snap, state, stats, data) {
         ? `<div class="pick-hint">${emptyText}</div>`
         : picked && state.librarySkillDetail
           ? ''
-          : `${picked ? '' : controls || `<div class="section-line"><strong>해독 가능 ${skills.length}종</strong><span>서적을 누르면 효과가 나와~</span></div>`}
+          : `${picked ? '' : controls || `<div class="section-line"><strong>해독 가능 ${skills.length}종</strong><span>일반 4종만 유료 해독</span></div>`}
              <div class="inv-scroll is-fit" data-scroll-key="decode-skills">
                ${skills.length ? `<div class="skill-tiles" role="group" aria-label="해독 가능한 서적">${tilesHtml}</div>` : NO_MATCH}
              </div>`
     }
     ${detailHtml}
     <div class="library-notes">
-      ${snap.nextUnlockLv === null ? '' : `<div class="library-note is-locked">${icon('lock')} Lv.${snap.nextUnlockLv} 달성 시 새로운 고대 술식 해방!</div>`}
+      ${snap.nextUnlockLv === null ? '' : `<div class="library-note is-locked">${icon('lock')} Lv.${snap.nextUnlockLv} 달성 시 일반 4종 해독 가능</div>`}
       ${renderBookTracking(state, data)}
     </div>
   `;

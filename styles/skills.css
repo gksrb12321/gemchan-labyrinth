@@ -115,3 +115,22 @@
   margin-top: 5px;
   color: var(--gold);
 }
+.library-notes .book-tools {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px;
+}
+.book-tools .track-button {
+  margin: 0;
+  white-space: normal;
+  word-break: keep-all;
+  line-height: 1.55;
+}
+.library-notes .book-tools:has([data-action="practice-arena"]) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.book-tools [data-action="practice-arena"] {
+  color: var(--gold);
+  padding-inline: 7px;
+}

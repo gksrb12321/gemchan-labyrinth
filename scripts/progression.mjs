@@ -1,6 +1,7 @@
-// node scripts/progression.mjs [seed] [--tactical] [--plain] [--verbose]
+// node scripts/progression.mjs [seed] [--variant] [--plain] [--verbose] [--economy]
 // Seeded, engine-only fresh campaign check. No direct assignment to player stats, drops or unlocks.
 // The route planner can see the map. Combat chooses skills using the same previews as the UI.
+import {measureEconomy} from './economy.mjs';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
 import { createInitialState, isFloorUnlocked } from '../src/engine/state.js';
@@ -22,14 +23,19 @@ import { useSkillBook } from '../src/engine/library.js';
 import { claimAllCodexRewards } from '../src/engine/codex.js';
 
 const data = await loadGameData();
-const seed = Number(process.argv.slice(2).find(arg => !arg.startsWith('--')) ?? 9711);
+const requested = process.argv.slice(2).find(arg=>!arg.startsWith('--'));
+const seeds = requested ? [Number(requested)] : [9711,9712,9713,9714,9715];
+for (const seed of seeds) runCampaign(seed);
+console.log('Completed',seeds.length,'seed(s) · ending + EX depth 2');
+
+function runCampaign(seed) {
 assert.ok(Number.isSafeInteger(seed) && seed > 0, 'Provide a positive integer seed.');
 const rng = createSeededRng(seed);
-let state = createInitialState(data, { seedB1F: 14 });
+const maps = Object.fromEntries(data.floorOrder.map((id,i)=>['seed'+id,seed+i*997]));
+let state = createInitialState(data,maps);
 assert.equal(state.lv, 1);
-assert.equal(state.tacticalMode, false);
-const tactical = process.argv.includes('--tactical');
-state.tacticalMode = tactical;
+assert.equal('tacticalMode' in state,false);
+const variants = process.argv.includes('--variant');
 const stats = () => getEffectiveStats(state, data);
 const count = { sorties: 0, wins: 0, defeats: 0, escapes: 0, appraisals: 0, upgrades: 0, rests: 0 };
 const verbose = process.argv.includes('--verbose');
@@ -52,7 +58,7 @@ function fight(event) {
     if (best?.p.enemyHpAfter > 0 && hit.hpDamage >= Math.min(18, state.hp / 2) &&
         !hit.pierceShield && state.mp >= 12 && combat.skillsCastThisTurn === 0 &&
         combat.calcGauge < 100 && !combat.frozenSkillId) id = 'shield';
-    if (tactical && combat.tactics && best?.p.enemyHpAfter !== 0) {
+    if (combat.tactics && best?.p.enemyHpAfter !== 0) {
       const guard = previewPlayerSkillEffect(state,combat,'shield',data);
       const response = options.find(o => o.p.tactic?.responds);
       if (guard.ok && guard.tactic?.responds) id = 'shield';
@@ -89,7 +95,7 @@ function walkTo(target) {
     let event = result.isMajorEvent ? resolveFloorTileEvent(args) : resolveTileStepIncident(args).combat;
     for (let n = 0; n < 5 && event?.type === 'modal'; n++) {
       const choices = event.choices.filter(choice => !choice.disabled);
-      const variant = result.tile === 'B' && tactical && state.currentFloor !== 'EX';
+      const variant = result.tile === 'B' && variants && state.currentFloor !== 'EX';
       const choice = ['B', 'E', 'H'].includes(result.tile) ? choices[variant ? 1 : 0]
         : choices.find(c => c.cls === 'pack-skip') || choices.at(-1);
       assert.ok(choice, 'must have a legal choice · ' + event.title);
@@ -113,11 +119,11 @@ function prepare() {
   if (restInTown(state, data).ok) count.rests++;
   for (const relic of [...state.unidentifiedRelics].reverse()) {
     if (state.gold < 60) break;
-    if (appraiseRelic(state, data, relic.uid, rng).ok) count.appraisals++;
+    if (appraiseRelic(state, data, relic.uid, rng, 0).ok) count.appraisals++;
   }
   for (const slot of ['weapon', 'armor', 'acc1', 'acc2']) {
     const type = slot.startsWith('acc') ? 'acc' : slot;
-    const choices = state.inventoryGear.filter(item => data.gearsById[item.id].slot === type &&
+    const choices = state.inventoryGear.filter(item => state.lv >= item.reqLv && data.gearsById[item.id].slot === type &&
       (type !== 'acc' || item.uid !== state.equipped[slot === 'acc1' ? 'acc2' : 'acc1']));
     const item = choices.sort((a, b) => score(b)-score(a))[0];
     if (!item) continue;
@@ -151,7 +157,7 @@ function sortie(floorId, farm) {
   return walkTo(pos('B')) && f.flags.bossDead;
 }
 
-console.log(tactical ? 'Fresh tactical campaign · seed' : 'Fresh classic campaign · seed', seed);
+console.log(variants ? 'Final variant bosses · seed' : 'Final original bosses · seed', seed);
 for (const [index, floorId] of data.floorOrder.entries()) {
   const start = count.sorties;
   if (floorId !== 'EX') assert.equal(isFloorUnlocked(state, data.floorOrder[index + 1]), false);
@@ -177,9 +183,14 @@ for (const [index, floorId] of data.floorOrder.entries()) {
   });
   if (floorId === 'B10F') {
     assert.ok(state.endingCleared);
-    assert.ok(state.codex.seenMobs[tactical ? 'boss_null_crown' : 'boss_omega_bug'].kills > 0);
+    assert.ok(state.codex.seenMobs[variants ? 'boss_null_crown' : 'boss_omega_bug'].kills > 0);
     console.log('Reached the ending', { ...count });
   }
 }
 assert.ok(state.endingCleared && state.exMaxDepth === 2);
 console.log('Ending & EX depth 2', count);
+if(process.argv.includes('--economy')) {
+  returnToTown(state);
+  measureEconomy({state,data,seed,rng,sortie,count});
+}
+}

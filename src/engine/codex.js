@@ -4,7 +4,19 @@
  * - Claimable milestones grant 40% gold/shards (+1 catalyst and 1 pre-rolled codex gear relic on high-tier 3rd milestone).
  */
 
+import { townEffects } from './town.js';
+import { responseForMove } from './tactics.js';
 import { grantUnidentifiedRelic } from './appraiser.js';
+
+// The second milestone normally reveals the base response sequence. Library
+// research can reveal it earlier without advancing reward or damage tiers.
+export function codexWeakness(state, mob) {
+  const reduction = townEffects(state, 'library').codexWeaknessRevealKillsReduce || 0;
+  const required = Math.max(1, getMobMilestones(mob)[1].killsReq - reduction);
+  const kills = state.codex?.seenMobs?.[mob.id]?.kills || 0;
+  const answers = kills >= required ? mob.pattern.map(move => responseForMove(move)) : [];
+  return { required, kills, answers };
+}
 
 export function getMobMilestones(mob) {
   if (!mob) return [];
@@ -211,4 +223,14 @@ export function claimAllCodexRewards(state, data, rng = Math.random) {
       text: `도감 마일스톤 보상 ${count}건 싹 다 일괄 수령 완료!! 파밍 효율 미쳤지♡`,
     },
   };
+}
+
+// A floor's ten survey tasks accumulate across expeditions, never across floors.
+export const SURVEY_TASKS = Object.freeze([
+  ['entered','입구 외 첫 방'], ['half','한 판 50%'], ['deep','한 판 80%'],
+  ['lever','레버 작동'], ['spring','샘 발견'], ['events','서로 다른 사건 2개 해결'],
+  ['finds','일반 칸 발견 3종'], ['elite','정예방 승리'], ['chest','본 상자 열기'], ['boss','수문장 격파'],
+]);
+export function floorTasks(survey) {
+  return SURVEY_TASKS.map(([id,label]) => ({id,label,complete:survey?.tasks?.[id] === true}));
 }

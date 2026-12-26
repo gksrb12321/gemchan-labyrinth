@@ -17,11 +17,16 @@ import {
   previewEnemyIncomingDamage,
   previewPlayerSkillEffect,
 } from '../engine/combat.js';
+import { waveStatus, SWARM } from '../engine/waves.js';
+import { chaserDefense } from '../engine/chasers.js';
+import { RESPONSE_NAMES } from '../engine/tactics.js';
+import { bloodChantQuote } from '../engine/bloodChant.js';
 import { getCodexMasteryBonus } from '../engine/codex.js';
 import { findEquippedEngraving, getActiveCurseCount, hasGear } from '../engine/state.js';
 import { describeSkillStatScaling, getEffectiveStats } from '../engine/stats.js';
 import { hydrateMobArt, renderMobArtHtml } from './assets.js';
 import { icon } from './icons.js';
+import { ELEMENT_NAMES, skillElement } from '../engine/elements.js';
 import { resolveSkill } from '../engine/skillMastery.js';
 
 const KIND_LABELS = { magic: '마법', physical: '물리', defense: '방어', utility: '보조' };
@@ -44,6 +49,10 @@ const clampPct = (val) => Math.max(0, Math.min(100, Number.isFinite(val) ? val :
 function formatSkillPreview(p) {
   if (!p) return '';
   if (!p.ok) {
+    if (p.reason === 'chant_skill') {
+      return '<p class="ck-note">혈액 영창은 기본 MP를 쓰는 공격 전용이야. 영창 예약을 취소하면 이 스킬을 쓸 수 있어.</p>';
+    }
+    if (p.reason === 'chant_hp') return '<p class="ck-note">영창 비용을 지불한 뒤 HP가 1 이상 남아야 해.</p>';
     const reasonText =
       p.reason === 'frozen'
         ? `${icon('chill')} 동결 봉인`
@@ -350,8 +359,22 @@ function collectEnemyStatuses({ state, data, combat }) {
   const list = [];
   const add = (cls, ico, mini, full) => list.push({ cls, ico: icon(ico), mini, full });
 
+  const wave = waveStatus(combat);
+  if (wave.chip) add('b-overclock', 'system', wave.chip, wave.chip + ' · ' + combat.wave.config.name);
+  const chase = combat.chaser;
+  if (chase) {
+    if (chase.resist) add('b-shield', 'shield', (chase.resist === 'magic' ? '마법' : '물리') + ' −35%', '직전 주력 공격 감쇠');
+    if (chase.mitigation) add('b-shield', 'shield', '감쇠 20%', '보류 시 피해 감쇠 해제');
+    if (chase.quiet) add('b-shield', 'shield', '강타 −30%', '기척 숨기기 · 강타 피해 감소');
+    if (chase.streak >= 2) add('b-danger', 'crit', '강타 +25%', '공격 2턴 연속 · 강타 강화');
+    if (chase.counter.enemyDodgeReducePct && !oddTurn) add('b-reflect', 'reflect', '회피 ' + (chase.debuffTurn === combat.turn ? 5 : 30) + '%', '중력 닻으로 회피 감소 가능');
+    const weak = chase.weaknesses.join('·');
+    add('b-overclock', 'crit', weak, '약점 ' + weak + ' 피해 +20%');
+  }
   if (e.reflect) add('b-reflect', 'reflect', '반사', '마법 반사 활성');
   if (e.shield > 0) add('b-shield', 'shield', `${e.shield}`, `적 보호막 ${e.shield}`);
+  if (e.chill > 0) add('b-shield', 'chill', `냉기 ${e.chill}`, `냉기 ${e.chill}중첩 · 파쇄 시 전부 소모`);
+  if (combat.quench) add('b-shield', 'chill', '급랭', `다음 피해 −${combat.quench * 100}%`);
   if (e.iceShell > 0) add('b-shield', 'chill', `갑각 ${e.iceShell}`, `빙결 갑각 ${e.iceShell}타`);
   if (e.mirageClones > 0) add('b-curse', 'clone', `분신 ${e.mirageClones}`, `환영 분신 ${e.mirageClones}체 (-50%)`);
   if (e.armorShatteredTurns > 0) {
@@ -430,6 +453,7 @@ function collectPlayerStatuses({ combat }, ocReady) {
   if (combat.playerChill > 0) add('b-shield', 'chill', `${combat.playerChill}/3`, `냉기 ${combat.playerChill}/3`);
   if (combat.disruptedTurns > 0) add('b-danger', 'spark', '집중 끊김', '집중 끊김 (연산 획득량 절반)');
   if (combat.playerTempCurse) add('b-curse', 'gene', '피격 +20%', '임시저주 (피격+20%)');
+  if (combat.comboDodge) add('b-good', 'sparkle', `회피 +${combat.comboDodge * 100}%p`, '물러서며 막기 · 이번 턴 회피 증가');
   if (combat.guardFocus) add('b-shield', 'sparkle', '집중 보호', '집중 보호 (이번 턴 1회)');
   if (combat.nextCritBonus > 0) {
     const pct = Math.round(combat.nextCritBonus * 100);
@@ -466,7 +490,7 @@ function formatHitSummary(dmgPrev, dotPrev) {
   if (!hit.hasAttack) return { tone: 'is-safe', html: `<b>${icon('shield')} 직접 공격 없음</b>` };
 
   const absorbed = hit.pierceShield
-    ? ' <small>(관통)</small>'
+    ? hit.halfPierce ? ' <small>(관통 50%)</small>' : ' <small>(관통)</small>'
     : hit.shieldAbsorbed > 0
       ? ` <small>(${icon('shield')}${hit.shieldAbsorbed}흡수)</small>`
       : '';
@@ -492,6 +516,8 @@ const chip = (cls, text) => `<span class="sp-chip ${cls}">${text}</span>`;
 /** The one number that matters for a skill, then only the extras that change the decision. */
 function formatSkillBadges(p) {
   if (!p.ok) {
+    if (p.reason === 'chant_skill') return chip('sp-muted', '영창 대상 아님');
+    if (p.reason === 'chant_hp') return chip('sp-danger', 'HP 부족');
     if (p.reason === 'frozen') return chip('sp-muted', `${icon('chill')} 동결`);
     if (p.reason === 'silenced') return chip('sp-muted', `${icon('silence')} 침묵`);
     if (p.lackAp && p.lackMp) return chip('sp-muted', 'AP·MP 부족');
@@ -520,7 +546,8 @@ function formatSkillBadges(p) {
 
   if (p.enemyHpAfter <= 0) chips.push(chip('sp-kill', `${icon('victory')}처치`));
   // Self damage other than reflection, such as a counter attack.
-  if (p.selfDamage > 0) chips.push(chip('sp-danger', `${icon('warn')}내 HP -${p.selfDamage}`));
+  if (p.cost?.chant) chips.push(chip('sp-danger', 'HP→' + p.playerHpAfter));
+  else if (p.selfDamage > 0) chips.push(chip('sp-danger', `${icon('warn')}내 HP -${p.selfDamage}`));
   if (p.extraDamage > 0) chips.push(chip('sp-crit', `추가 +${p.extraDamage}`));
   if (p.critCase && p.critCase.totalDamage > p.totalDamage && p.enemyHpAfter > 0) chips.push(chip('sp-crit', `치명 ${p.critCase.totalDamage}`));
   if (p.shieldAbsorbed > 0) chips.push(chip('sp-shield', `막힘 ${p.shieldAbsorbed}`));
@@ -544,7 +571,6 @@ function shortenScaling(label) {
     .replace('마법 +', '마법+');
 }
 
-const RESPONSE_NAMES = { magic: '1 AP 마법', physical: '물리', defense: '방어', burst: '2 AP 마법' };
 
 function formatTactics(combat, data) {
   const t = combat.tactics;
@@ -553,33 +579,56 @@ function formatTactics(combat, data) {
   const broken = posture >= threshold;
   const role = RESPONSE_NAMES[t.answer];
   const guide = broken ? '자세 붕괴' : t.answered ? '대응 성공' : `대응 · ${role}`;
-  const tag = t.exposed ? `위력 ×${rules.breakPower}` : t.reason ? '반응' : '';
+  const tag = t.exposed ? `위력 ×${combat.chaser?.counter.deferCoreCycleThisTurn ? 1.35 : rules.breakPower}` : t.reason ? '반응' : '';
   const header = `
     <div class="ck-tactics${broken || t.answered ? ' is-answered' : ''}" data-ck-toggle="battle">
       <strong>${guide}</strong>${tag ? `<span>${tag}</span>` : ''}
       <span class="ck-posture" aria-hidden="true"><i style="width:${clampPct(100 * posture / threshold)}%"></i></span>
-      <span>자세 ${posture}/${threshold}</span>
+      <span class="ck-posture-val">자세 <b>${posture}/${threshold}</b></span>
     </div>`;
-  const target = data.monstersById[combat.mobId];
+  const target = data.monstersById[combat.mobId] || data.chasersById[combat.mobId];
   const answerPower = Math.round(100 * rules.counterDamageTaken);
   const detail = `
     <h3 class="ck-label">전술 · ${guide} · 자세 ${posture}/${threshold}</h3>
     ${target.tactic ? `<p class="ck-text">${target.tactic}</p>` : ''}
     ${t.reason ? `<p class="ck-note">반응 조건 · ${data.tacticalConditions[t.reason]}</p>` : ''}
     <ul class="ck-lines">
-      <li>턴당 한 번, ${role} 시전${t.answer === 'defense' ? '' : ' 후 적중'} 시 자세 +${rules.correctBonus}. 적 예고의 기본 위력은 ${answerPower}%로 감소합니다.</li>
-      <li>공격은 기본 AP당 자세 +${rules.perAttackAP}. 적의 자세를 무너뜨리면 턴 종료 시 예고가 취소되고 MP ${rules.breakMP} 회복, 다음 턴 공격 위력 ×${rules.breakPower}. 필드 효과와 강제 공격은 유지됩니다.</li>
-      <li>같은 공격을 반복하면 위력과 자세 기여가 최소 ${100 * (combat.floorId === 'B1F' ? rules.tutorialRepeatFloor : rules.repeatPower.at(-1))}%까지 줄어듭니다. 다른 공격을 쓰면 회복됩니다.</li>
-      ${t.basePower !== 1 ? `<li>첫 층 수문장 · 기본 공격 위력 ×${t.basePower}</li>` : ''}
+      <li>턴당 한 번, ${role} 시전${t.answer === 'defense' ? '' : ' 후 적중'} 시 자세 +${rules.correctBonus}. 예고 피해는 ${answerPower}%로 감소합니다.</li>
+      <li>공격은 기본 AP당 자세 +${rules.perAttackAP}. 적의 자세를 무너뜨리면 턴 종료 시 예고가 취소되고 MP ${rules.breakMP} 회복, 다음 턴 공격 위력 ×${combat.chaser?.counter.deferCoreCycleThisTurn ? 1.35 : rules.breakPower}. 필드 효과와 강제 공격은 유지됩니다.</li>
+      ${combat.contracts.includes('fatigue') ? `<li>식지 않는 손 · 같은 공격을 연달아 쓰면 두 번째부터 위력이 ${100 * rules.repeatPower.at(-1)}%로 줄어듭니다.</li>` : ''}
+      <li>직전 스킬과 속성이 맞으면 연계가 발동합니다. 턴이 바뀌어도 이어지며 같은 연계가 연속 발동하면 효과가 절반으로 줄어듭니다.</li>
       ${t.counterPower !== 1 ? `<li>대응 성공부터 이번 턴 공격 위력 ×${t.counterPower}</li>` : ''}
     </ul>`;
   return { header, detail };
 }
 
+function chantChip(q) {
+  if (!q) return '';
+  const label = q.used ? '사용 완료' : q.reason === 'chant_hp' ? 'HP 부족' :
+    q.active ? '예약 · HP→' + q.remaining : 'HP−' + q.hp;
+  const tone = q.critical ? ' is-critical' : q.danger ? ' is-danger' : '';
+  return `<button type="button" class="ck-chant${tone}" data-action="toggle-blood-chant"
+    aria-pressed="${q.active}" ${q.used ? 'disabled' : ''} title="전투당 1회 · MP 대신 HP 지불 · 다시 누르면 예약 취소">혈액 영창 <b>${label}</b></button>`;
+}
+
+function chantDetails(q, rules) {
+  if (!q) return '';
+  const amp = rules.amplification;
+  return `<h3 class="ck-label">혈액 영창 · ${q.used ? '사용 완료' : '전투당 1회'}</h3>
+    <p class="ck-text">기본 MP가 1 이상인 공격에만 적용돼. AP는 그대로 쓰고 MP 대신 HP ${q.hp}를 소모해.
+    최대 HP의 ${q.pct}%를 올림해 최소 ${rules.cost.minFlatHpCost}를 지불해. 보호막을 무시하고 집중은 유지돼.</p>
+    <p class="ck-note">위력 ×${amp.damageMultiplier} · 자세 ×${amp.poiseDamageMultiplier} · 속성 연계 ×${amp.elementalComboMultiplier} · 연산 +${amp.extraCalcGain} · 오버클럭과 합산 최대 ×${amp.overclockCombinedCapMultiplier} · AP 환급 불가</p>
+    <p class="ck-note">직전 스킬과 연계되지 않으면 영창이 연결해 줘. 비용 지불 후 HP가 15% 이하면 같은 스킬을 두 번 눌러 확정해. 턴을 끝내면 예약은 자동 취소돼.</p>`;
+}
+
 function skillHint(skill, preview, kindTag, scaling) {
+  if (preview.ok && preview.cost?.chant?.needsConfirmation) {
+    return preview.cost.chant.confirmed ? '<b class="chant-confirm">다시 눌러 확정</b>' : '<b class="chant-confirm">위험 · 2회 탭</b>';
+  }
   const t = preview.tactic;
   const labels = [];
-  if (skill.comboActive) labels.push('연계');
+  if (preview.combo) labels.push(preview.combo.name + (preview.combo.half ? ' ½' : ''));
+  else if (skill.comboActive) labels.push('연계');
   if (t?.responds) labels.push('대응');
   if (t?.points) labels.push(t.breaks ? '붕괴' : `자세+${t.points}`);
   if (t?.fatigue < 1) labels.push(`피로 ${Math.round(t.fatigue * 100)}%`);
@@ -624,6 +673,7 @@ export function renderCombatView(container, combatCtx, uiState = {}) {
   const { state, data, combat } = combatCtx;
   const e = combat.enemy;
   const tactics = formatTactics(combat, data);
+  const wave = waveStatus(combat);
   const intent = getEnemyIntent(combat);
   const intentTitle = combat.tactics && combat.tactics.posture >= combat.tactics.threshold
     ? '자세 붕괴 · 예고 취소'
@@ -633,11 +683,15 @@ export function renderCombatView(container, combatCtx, uiState = {}) {
   const field = fieldAction(combat);
   const dotPrev = previewEndTurnDots(state, combat, data, {hold: !!field});
   const plain = field && previewEndTurnDots(state, combat, data);
+  const forecast = dotPrev.incomingAfterDots || dmgPrev;
+  const waveBanner = combat.wave?.id === SWARM && forecast.hits.length
+    ? forecast.hits[0] + '×' + forecast.hits.length + '타' : wave.banner;
   const { playerPillHtml, enemyPillHtml } = formatEndTurnDotPills(dotPrev);
   const ocAt = data.statsConfig.combatConstants.calcOverclockAt;
   const ocReady = combat.calcGauge >= ocAt;
   const maxApDisplay = Math.max(data.statsConfig.baseStatsLv1.ap, combat.ap);
   const hasPhysConvert = Boolean(findEquippedEngraving(state, 'phys_convert'));
+  const chant = bloodChantQuote(state, combat, data);
   const enemyStatuses = collectEnemyStatuses(combatCtx);
   const playerStatuses = collectPlayerStatuses(combatCtx, ocReady);
   const hitSummary = formatHitSummary(dmgPrev, dotPrev);
@@ -650,15 +704,15 @@ export function renderCombatView(container, combatCtx, uiState = {}) {
     .map((sk) => {
       const preview = previewPlayerSkillEffect(state, combat, sk, data);
       const isFrozen = combat.frozenSkillId === sk.id;
-      const isSilenced = combat.playerSilenced && sk.kind === 'magic' && !hasPhysConvert;
-      const cost = getEffectiveSkillCost(state, combat, sk, data);
+      const isSilenced = preview.reason === 'silenced';
+      const cost = preview.cost || getEffectiveSkillCost(state, combat, sk, data);
       return {
         sk,
         preview,
         cost,
         scaling: describeSkillStatScaling(sk, stats, data),
         kindTag: sk.kind === 'magic' && hasPhysConvert ? '물리변환' : KIND_LABELS[sk.kind] || sk.kind,
-        disabled: isFrozen || isSilenced || combat.ap < cost.ap || state.mp < cost.mp,
+        disabled: !preview.ok,
         stateCls: isFrozen
           ? 'frozen-slot'
           : isSilenced
@@ -687,7 +741,7 @@ export function renderCombatView(container, combatCtx, uiState = {}) {
     .map(
       ({ sk, preview, cost, scaling, kindTag, disabled, stateCls }) => `
         <div class="skill-cell">
-          <button type="button" class="skill-btn ${stateCls}${preview.tactic?.responds ? ' is-response' : ''}" data-action="use-skill" data-skill-id="${sk.id}" ${disabled ? 'disabled' : ''}>
+          <button type="button" class="skill-btn ${stateCls}${preview.tactic?.responds ? ' is-response' : ''}${preview.combo ? ' is-combo' : ''}${cost.chant?.confirmed ? ' chant-ready' : ''}" data-action="use-skill" data-skill-id="${sk.id}" ${disabled ? 'disabled' : ''}>
             <span class="skill-top">
               <span class="skill-name">${sk.name}</span>
               <span class="skill-cost">AP${cost.ap}·MP${cost.mp}</span>
@@ -707,9 +761,10 @@ export function renderCombatView(container, combatCtx, uiState = {}) {
         `skill-${sk.id}`,
         `${sk.name} · AP${cost.ap} MP${cost.mp}`,
         `
-          <p class="ck-text">[${kindTag}] ${sk.combo ? '기본 효과 · ' : ''}${sk.desc}</p>
-          ${sk.combo ? `<p class="ck-note">숙련 Lv.${sk.masteryLevel} · ${sk.mastery.branches.find(b => b.id === sk.masteryBranch)?.name || '분기 미선택'}</p>` : ''}
+          <p class="ck-text">[${kindTag}${['magic', 'physical'].includes(sk.kind) ? ' · ' + ELEMENT_NAMES[skillElement(sk)] : ''}] ${sk.mastery ? '기본 효과 · ' : ''}${sk.desc}</p>
+          ${sk.mastery ? `<p class="ck-note">숙련 Lv.${sk.masteryLevel} · ${sk.mastery.branches.find(b => b.id === sk.masteryBranch)?.name || '분기 미선택'}</p>` : ''}
           <h3 class="ck-label">지금 쓰면</h3>
+          ${preview.ok && cost.chant ? `<p class="ck-note">혈액 영창 · HP ${state.hp} → ${preview.playerHpAfter}${cost.chant.needsConfirmation ? ' · 같은 스킬을 두 번 눌러 확정' : ''}</p>` : ''}
           ${formatSkillPreview(preview)}
           ${
             scaling
@@ -724,7 +779,12 @@ export function renderCombatView(container, combatCtx, uiState = {}) {
     .join('');
 
   /* Enemy */
-  const showBossCalc =
+  const waveBar = wave.bar && `<div class="ck-gauge ck-wave">
+    <span>${wave.bar.label}</span>
+    <div class="bar-track"><div class="bar-fill fill-wave" style="width:${clampPct(100 * wave.bar.value / wave.bar.max)}%"></div></div>
+    <span class="bar-val">${wave.bar.value}/${wave.bar.max}</span>
+  </div>`;
+  const showBossCalc = combat.chaser?.counter.deferCoreCycleThisTurn ||
     e.passive === 'boss_overclock_mirror' || (e.passive === 'omega_3phase' && getOmegaPhase(e) >= 2);
   const bossCalcHtml = showBossCalc
     ? `<div class="ck-gauge" title="보스 연산 게이지 (100 시 오버클럭 포격!)">
@@ -738,13 +798,16 @@ export function renderCombatView(container, combatCtx, uiState = {}) {
     'battle',
     `${e.name} · 전투 상세`,
     `
+      ${wave.detail ? `<h3 class="ck-label">${combat.wave.config.name}</h3><p class="ck-text">${wave.detail}</p>` : ''}
       ${e.passiveDesc ? `<h3 class="ck-label">고유 기믹</h3><p class="ck-text">${e.passiveDesc}</p>` : ''}
       ${field ? `<h3 class="ck-label">남은 AP로 보류 · ${field.name}</h3>
         <p class="ck-text">${field.effect}. 남은 AP 수와 관계없이 한 번만 적용돼. 아래 예상값은 보류 기준이야.</p>
-        <button type="button" class="btn btn-sm" data-action="end-turn">보류 없이 턴 종료 · 내 지속 피해 ${plain.player.total}</button>` : ''}
+        <button type="button" class="btn btn-sm" data-action="end-turn">보류 없이 턴 종료 · 지속 피해 ${plain.player.total}${plain.incomingAfterDots?.hasAttack ? ` · 피격 시 HP −${plain.incomingAfterDots.hpDamage}` : ''}</button>` : ''}
       <h3 class="ck-label">다음 행동 예고</h3>
       <p class="ck-text">${icon('crit')} ${intent.label}</p>
       ${formatIncomingDetail(dmgPrev, dotPrev)}
+      <button type="button" class="btn btn-sm" data-action="glossary">전투 용어</button>
+      ${chantDetails(chant, data.stage9Pack?.bloodChant)}
       ${tactics.detail}
       ${formatLastHit(combat.lastPlayerHit)}
       ${playerPillHtml || enemyPillHtml ? `<div class="status-row">${playerPillHtml}${enemyPillHtml}</div>` : ''}
@@ -814,28 +877,28 @@ export function renderCombatView(container, combatCtx, uiState = {}) {
           ${renderMobArtHtml(e.id, e.name)}
           <div class="enemy-info">
             <div class="ck-enemy-name">
-              <strong>${e.name}</strong>
-              <span class="badge">${e.tier}</span>
+              <strong>${combat.chaser ? e.name.split("'")[1] || e.name : e.name}</strong>
+              <span class="badge">${wave.badge || e.tier}</span>
             </div>
             <div class="ck-gauge">
               <span>HP</span>
               <div class="bar-track"><div class="bar-fill fill-ehp" style="width: ${enemyHpPct}%"></div></div>
               <span class="bar-val">${e.hp}/${e.maxHp}</span>
             </div>
-            ${bossCalcHtml}
+            ${waveBar || bossCalcHtml}
           </div>
           <button type="button" class="info-btn" data-ck-toggle="battle" aria-expanded="${openPanel === 'battle'}" aria-label="전투 상세">ⓘ</button>
         </div>
         <div class="ck-status" data-ck-toggle="battle">
-          <span class="ck-enemy-meta">DEF ${e.def} · ${combat.turn}턴</span>
+          <span class="ck-enemy-meta">DEF ${chaserDefense(combat)} · ${combat.turn}턴</span>
           <div class="chip-row">${renderMiniChips(enemyStatuses)}</div>
         </div>
         ${tactics.header}
         <div class="ck-banner ${hitSummary.tone}" id="ui-incoming-preview" data-ck-toggle="battle">
-          <span class="ck-intent">${icon('crit')} ${intentTitle}</span>
+          <span class="ck-intent">${icon('crit')} ${waveBanner ? waveBanner + ' · ' + forecast.intent.label.split(' (')[0] : intentTitle}</span>
           <span class="ck-hit">${hitSummary.html}</span>
           ${formatDotSummary(dotPrev)}
-          ${field ? `<span class="ck-next">보류 · ${field.effect.split(' · ')[0]}</span>` : ''}
+          ${field ? `<span class="ck-next ck-hold">보류 · ${field.effect.split(' · ')[0]}</span>` : ''}
           ${warnings.map((w) => `<span class="ck-warn">${w}</span>`).join('')}
           ${dotPrev.nextEffects.map((t) => `<span class="ck-next">다음: ${t}</span>`).join('')}
         </div>
@@ -845,6 +908,7 @@ export function renderCombatView(container, combatCtx, uiState = {}) {
         <div class="ck-player-row">
           <span class="ck-ap"><strong>AP</strong> <span class="ap-diamonds">${'◆'.repeat(combat.ap)}${'◇'.repeat(Math.max(0, maxApDisplay - combat.ap))}</span> <span class="mono">(${combat.ap})</span></span>
           <div class="chip-row" data-ck-toggle="battle">${renderMiniChips(playerStatuses)}</div>
+          ${chantChip(chant)}
         </div>
         <div class="ck-gauge" title="연산 게이지 (50+: 마법+20% / 100: 오버클럭)">
           <span>연산</span>
@@ -868,8 +932,8 @@ export function renderCombatView(container, combatCtx, uiState = {}) {
               ? `<button type="button" class="btn" data-ck-toggle="items" aria-expanded="${openPanel === 'items'}">${icon('potion')} 아이템(${itemTotal})</button>`
               : ''
           }
-          <button type="button" class="btn btn-gold end-turn-btn" data-action="end-turn" data-hold="${field ? 'yes' : 'no'}">${icon('turn')} ${field ? '보류 · ' + field.name : '턴 종료'}${endTurnBadges}${endTurnDots}</button>
-          <button type="button" class="btn btn-danger" data-action="flee-combat">${icon('flee')} 도주</button>
+          <button type="button" class="btn btn-gold end-turn-btn" data-action="end-turn" data-hold="${field ? 'yes' : 'no'}"><span class="turn-label">${icon('turn')} ${field ? '보류 · ' + field.name : '턴 종료'}</span>${endTurnBadges}${endTurnDots}</button>
+          <button type="button" class="btn btn-danger" data-action="flee-combat">${icon('flee')} ${combat.practice ? '종료' : '도주'}</button>
         </div>
         <div class="ck-log">
           <div class="ck-drawer ck-log-list" data-ck-panel="log" role="log" aria-label="전투 로그" tabindex="0" ${openPanel === 'log' ? '' : 'hidden'}>${logsHtml}</div>

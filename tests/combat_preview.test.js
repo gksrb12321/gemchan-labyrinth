@@ -185,6 +185,8 @@ function verifySkillPreview({ configureFn, skillId, assertPreview, assertLive })
       p1.enemyPoisonAfter,
       'Enemy poison stacks must match preview'
     );
+    assert.deepEqual(liveRes.combo, p1.combo);
+    assert.equal(liveEnv.combat.enemy.chill, p1.enemyChillAfter);
     assert.equal(
       liveEnv.combat.enemy.burn,
       p1.enemyBurnAfter,
@@ -868,4 +870,27 @@ test('6. Edge cases: unusable skills, inactive DoT, conditional branches, dice/e
   uiEnv.combat.enemy.reflect = true;
   renderCombatView(box, uiEnv.ctx);
   assert.ok(box.innerHTML.includes(`${icon('warn')}반사 · 내 HP −`), 'Reflect warning badge must render on pure spells');
+});
+
+
+test('Repeated shatter halves both bonuses and consumes chill only during actual execution', () => {
+  verifySkillPreview({
+    skillId: 'blade',
+    configureFn: () => ({
+      afterSession: ({ combat }) => {
+        combat.enemy.chill = 4;
+        combat.enemy.def = 20;
+        combat.lastSkillId = 'sk_sleet_shard';
+        combat.lastComboId = 'ice_physical';
+      },
+    }),
+    assertPreview: (p, { combat }) => {
+      assert.equal(combat.enemy.chill, 4);
+      assert.equal(p.enemyChillAfter, 0);
+      assert.equal(p.combo.name, '파쇄');
+      assert.equal(p.combo.half, true);
+      assert.equal(p.combo.power, 1.30);
+      assert.equal(p.combo.pierce, 0.15);
+    },
+  });
 });

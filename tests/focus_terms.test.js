@@ -86,8 +86,8 @@ test('The quiz, self-curse and field descriptions agree on what cannot cause 집
   assert.match(quiz.body, /집중 끊김/);
   assert.match(quiz.choices[0].label, /자해 저주와 지속 피해.*집중 끊김.*않는다/);
   for (const floor of ['B2F', 'B3F', 'B7F']) {
-    assert.match(data.floors[floor].fieldGimmick.desc, /집중 끊김 없음/);
+    assert.match(data.floors[floor].fieldGimmick.desc, /집중 유지/);
   }
-  assert.match(data.monstersById.bug_apostle.passiveDesc, /집중 끊김 없음/);
-  assert.match(data.engravingsById.overload.curseDesc, /집중 끊김 없음/);
+  assert.match(data.monstersById.bug_apostle.passiveDesc, /집중 유지/);
+  assert.match(data.engravingsById.overload.curseDesc, /집중 유지/);
 });

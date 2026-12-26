@@ -1,3 +1,6 @@
+import { benefit, curse, convertsMagic, recoveryRate } from './engravingEffects.js';
+import { modifyEngravedHit, postureBonus, gainFromShields, goldFromEngravings, enemyDotRates,
+  forbiddenFocusDamage, activateIronVow } from './engravingCombat.js';
 /**
  * Pure turn-based combat engine (Stage 1~5, B1F~B10F + EX):
  * - Strict damage tags (external_attack | self_curse | dot | reflect)
@@ -9,7 +12,6 @@
 
 import { EventBus, MAX_TRIGGER_DEPTH } from './eventBus.js';
 import {
-  FLOOR_MATERIAL_KEYS,
   healingMultiplier,
   findEquippedEngraving,
   getAllEquippedEngravings,
@@ -18,17 +20,30 @@ import {
   nextUid,
 } from './state.js';
 import { getRelicEyeMultiplier, grantUnidentifiedRelic, rollPrimaryRelicDrop } from './appraiser.js';
+import {
+  createChaser, beginChaserTurn, chaserDefense, chaserHold, chaserIncoming, chaserIntent,
+  chaserPower, grantChaserRewards, holdOffChaser, afterChaserIntent,
+} from './chasers.js';
+import {
+  startWave, waveFor, wavePower, damageTarget, waveHold, prepareWave, waveBreak, interruptWave,
+  waveIntent, waveAttacks, finishWaveTurn, SWARM, CORE,
+} from './waves.js';
+import { makeNoise, pursuer, rollFloorMaterial, settleDefeat } from './expeditionRisk.js';
 import { returnPlayerToFloorSpawn, returnToTown } from './dungeon.js';
 import { calcMitigatedDamage, getEffectiveStats, getSkillBasePower } from './stats.js';
 import { registerCombatHooks, TELEGRAPH_INTENTS } from './engravingHooks.js';
 import { getCodexMasteryBonus } from './codex.js';
 import { getVisibleDecodeSkills, tryDropSkillBook } from './library.js';
-import { gainSkillMastery, resolveSkill } from './skillMastery.js';
+import { bloodChantQuote, chantBlocked } from './bloodChant.js';
+export { toggleBloodChant } from './bloodChant.js';
+import { skillElement, planElementCombo } from './elements.js';
+import { gainSkillMastery, resolveSkill, settleLibraryMastery } from './skillMastery.js';
 import { pickDialogue } from './dataLoader.js';
-import { INN_BLESSINGS } from './workshop.js';
+import { innMenu } from './workshop.js';
+import { townEffects } from './town.js';
 import {
   beginTacticalTurn, createTactics, finishTacticalCast, planTacticalCast,
-  resolveTacticalBreak, scaleTacticalIntent,
+  resolveTacticalBreak, scaleTacticalIntent, scaleTelegraph,
 } from './tactics.js';
 
 export const DAMAGE_SOURCE_TYPES = Object.freeze([
@@ -61,9 +76,9 @@ export function addCombatLog(combat, msg, cls = '') {
 }
 
 export function getEnemyIntent(combat) {
-  if (combat.tactics?.move) return combat.tactics.move;
   const p = combat.enemy.pattern;
-  return p[combat.enemy.turnIdx % p.length];
+  const base = combat.tactics?.reason ? combat.tactics.move : p[combat.enemy.turnIdx % p.length];
+  return chaserIntent(combat, waveIntent(combat, base));
 }
 
 export function getOmegaPhase(enemy) {
@@ -84,18 +99,15 @@ export function getAxiomPhase(enemy) {
 
 export function getCoreCycleStage(combat) {
   if (!combat?.coreFieldActive) return 0;
-  return ((combat.turn - 1) % 3) + 1; // 1: poison, 2: mp evap, 3: anti-magic
+  return ((combat.turn - 1 - (combat.chaser?.cycleDelay || 0)) % 3) + 1; // 1: poison, 2: mp evap, 3: anti-magic
 }
 
 export function getEffectiveSkillCost(state, combat, skill, data = null) {
   skill = resolveSkill(state, skill, combat, data);
-  const mcPenalty = data
-    ? hasActiveCursePenalty(state, data, 'mana_compress')
-    : (() => {
-        const mc = findEquippedEngraving(state, 'mana_compress');
-        return Boolean(mc && mc.state === 'active');
-      })();
-  let mpCost = skill.mp + (mcPenalty ? 3 : 0);
+  const compressor = findEquippedEngraving(state,'mana_compress');
+  const extra = data ? curse(state,data,'mana_compress','skillMpAdd') + curse(state,data,'ff_mana_singularity','allSkillMpAdd')
+    : compressor?.state === 'active' ? 3 : 0;
+  let mpCost = skill.mp + extra;
 
   // B9F Tempo Limit Axiom: 3rd+ skill this turn costs +3 MP
   if (combat?.b9fAxiom?.id === 'tempo_limit' && (combat.skillsCastThisTurn || 0) >= 2) {
@@ -106,14 +118,24 @@ export function getEffectiveSkillCost(state, combat, skill, data = null) {
   if (combat.turn === 1 && hasGear(state, 'grimoire_blank')) {
     mpCost = 0;
   }
-  // Death's Edge: HP <= 25% makes all skills MP 0!
-  if (data && findEquippedEngraving(state, 'deaths_edge')) {
-    const st = getEffectiveStats(state, data);
-    if (state.hp <= st.maxHp * 0.25) mpCost = 0;
+  const edge = findEquippedEngraving(state,'deaths_edge');
+  const martyr = findEquippedEngraving(state,'ff_martyr_circuit');
+  if (data && (edge || martyr) && mpCost > 0) {
+    const pct = state.hp * 100 / getEffectiveStats(state, data).maxHp;
+    if (edge && pct <= benefit(data,edge,'thresholdHpPct')) mpCost = Math.ceil(mpCost*(1-benefit(data,edge,'mpDiscountPct')/100));
+    else if (martyr && pct <= benefit(data,martyr,'thresholdHpPct'))
+      mpCost = Math.max(benefit(data,martyr,'minSkillMpAfterDiscount'),Math.ceil(mpCost*(1-benefit(data,martyr,'mpDiscountPct')/100)));
   }
 
   const usedChainFree = Boolean(combat?.chainFreeReady && skill.ap === 1);
   const apCost = usedChainFree ? 0 : skill.ap;
+  if (combat.bloodChantActive) {
+    const chant = bloodChantQuote(state, combat, data, skill);
+    if (chant) return {
+      ap: apCost, mp: chant.reason ? mpCost : data.stage9Pack.bloodChant.cost.mpCostOverride,
+      usedChainFree, chant,
+    };
+  }
   return { ap: apCost, mp: mpCost, usedChainFree };
 }
 
@@ -121,7 +143,7 @@ export function grantBonusAp(ctx, _source, logMsg = null) {
   const { combat, addLog } = ctx;
   if (!combat || combat.resolved) return 0;
   if (!combat.currentCastId || (combat.currentCastPaidAp || 0) <= 0) return 0;
-  if (combat.lastRefundedCastId === combat.currentCastId) return 0;
+  if (combat.blockChantRefund || combat.lastRefundedCastId === combat.currentCastId) return 0;
 
   const allowed = Math.max(0, Math.min(1, 2 - (combat.bonusApGranted || 0), 4 - combat.ap));
   if (allowed <= 0) return 0;
@@ -146,6 +168,7 @@ function beginPlayerTurn(ctx, isFirstTurn = false) {
   const hadApPenalty = (combat.apPenaltyNextTurn || 0) > 0;
   combat.apPenaltyNextTurn = 0;
 
+  if (combat.chaser) beginChaserTurn(combat);
   // Reset per-turn flags/counters (preserving cryoEmptyTurns & knightEmptyTurns!)
   combat.bonusApGranted = 0;
   combat.skillsCastThisTurn = 0;
@@ -167,6 +190,11 @@ function beginPlayerTurn(ctx, isFirstTurn = false) {
   combat.lastRefundedCastId = 0;
   combat.currentCastDiceRoll = null;
   combat.guardFocus = false;
+  combat.heldAction = null;
+  combat.bloodChantActive = false;
+  combat.bloodChantConfirm = null;
+  combat.comboDodge = combat.nextComboDodge || 0;
+  combat.nextComboDodge = 0;
 
   const watchAp = combat.turn === 1 && hasGear(state, 'watch_broken') ? 1 : 0;
   const hasBlitz = Boolean(findEquippedEngraving(state, 'blitz_tempo'));
@@ -178,7 +206,8 @@ function beginPlayerTurn(ctx, isFirstTurn = false) {
   );
   const cryoAp = hadCryoReserve ? 1 : 0;
 
-  const B = Math.min(2, watchAp + accelAp + cryoAp);
+  const greedAp = combat.turn === 1 ? benefit(data,findEquippedEngraving(state,'ff_greed_tempo'),'firstTurnBonusAp') : 0;
+  const B = Math.min(2, watchAp + accelAp + cryoAp + greedAp);
   const P = Math.min(1, (hadExhaust ? 1 : 0) + (hadApPenalty ? 1 : 0));
   const baseAp = data.statsConfig.baseStatsLv1.ap;
   combat.ap = Math.max(1, Math.min(4, baseAp + B - P));
@@ -195,7 +224,8 @@ function beginPlayerTurn(ctx, isFirstTurn = false) {
   if (hadApPenalty) addLog(combat, '🧊 동결 여파로 이번 턴 AP -1!', 'c-cyan');
 
   if (combat.turn >= 4 && hasActiveCursePenalty(state, data, 'blitz_tempo')) {
-    combat.blitzExtraDmgMult = Math.min(0.3, Number((0.1 * (combat.turn - 3)).toFixed(4)));
+    combat.blitzExtraDmgMult = Math.min(curse(state,data,'blitz_tempo','maxIncomingPct'),
+      curse(state,data,'blitz_tempo','turn4PlusIncomingPctPerTurn')*(combat.turn-3))/100;
     addLog(
       combat,
       `💜 [속전속결] 장기전 페널티 — 외부 피격 +${Math.round(combat.blitzExtraDmgMult * 100)}%`,
@@ -225,7 +255,6 @@ function beginPlayerTurn(ctx, isFirstTurn = false) {
  */
 export function computeEnemyIntentSnapshot(state, data, combat) {
   const st = getEffectiveStats(state, data);
-  const cc = data.statsConfig.combatConstants;
   const intent = scaleTacticalIntent(combat, getEnemyIntent(combat));
   const e = combat.enemy;
 
@@ -236,7 +265,7 @@ export function computeEnemyIntentSnapshot(state, data, combat) {
   const warnings = [];
 
   if (intent.type === 'poison_detonate') {
-    outgoingDmg += combat.playerPoison * (intent.perPoisonDmg || 6);
+    outgoingDmg += combat.playerPoison * (intent.perPoisonDmg || intent.bonusPerPoison || 6);
   } else if (intent.type === 'venoma_bloom') {
     outgoingDmg = combat.venomaMistLevel >= 3 ? intent.bloomDmg || 78 : intent.dmg || 36;
   } else if (intent.type === 'proto_beam' || intent.type === 'omega_beam') {
@@ -246,11 +275,18 @@ export function computeEnemyIntentSnapshot(state, data, combat) {
     else cantDodge = true;
   } else if (intent.type === 'axiom_judgment') {
     if (getAxiomPhase(e) === 2) pierceShield = true;
-  } else if (intent.type === 'copy_counter') {
+  } else if (!combat.chaser && intent.type === 'copy_counter') {
     outgoingDmg += (combat.lastSkillBaseAp || 1) * 10;
-  } else if (intent.type === 'sever_calc') {
+  } else if (!combat.chaser && intent.type === 'sever_calc') {
     if (combat.calcGauge >= 50) outgoingDmg += Math.round(combat.calcGauge * 0.5);
   }
+
+  if (combat.chaser) {
+    outgoingDmg = chaserIncoming(state, combat, intent, outgoingDmg);
+    if (combat.chaser.counter.stripEnemyMitigation && combat.skillsCastThisTurn === 2) warnings.push('3번째 시전 시 반격 24');
+    if (combat.chaser.counter.convertCalcToShield && combat.calcGauge >= 60 && !combat.chaser.held) extraTags.push('연산 −25');
+  }
+  outgoingDmg = scaleTelegraph(combat, outgoingDmg);
 
   // B7F Inferno Core 11-turn Time Attack Enrage!
   const isInfernoEnrage = e.passive === 'inferno_8turn_race' && combat.turn >= 11;
@@ -282,40 +318,47 @@ export function computeEnemyIntentSnapshot(state, data, combat) {
     outgoingDmg = Math.round(outgoingDmg * (1 + Math.min(4, e.infernoStacks) * 0.15));
   }
   if (e.berserk && outgoingDmg > 0) outgoingDmg = Math.round(outgoingDmg * 1.75);
-  if (combat.enemyWeakened && outgoingDmg > 0) outgoingDmg = Math.round(outgoingDmg * 0.7);
+  if (combat.enemyWeakened && outgoingDmg > 0) outgoingDmg = Math.round(outgoingDmg * (1 - (combat.weakenPct || 30)/100));
   if (outgoingDmg > 0 && combat.contracts?.includes('fury')) outgoingDmg = Math.round(outgoingDmg * 115 / 100);
 
-  const effectiveDodge = cantDodge
-    ? 0
-    : combat.gravityFieldActive && combat.turn % 2 === 0
-      ? Math.min(0.85, st.dodgeChance * 2)
-      : st.dodgeChance;
+  if (outgoingDmg > 0 && combat.quench) {
+    outgoingDmg = Math.round(outgoingDmg * (1 - combat.quench));
+    extraTags.push('급랭 −' + 100 * combat.quench + '%');
+  }
+  const dodge = st.dodgeChance + (combat.comboDodge || 0);
+  if (combat.wave?.id === CORE && combat.wave.aux && combat.wave.countdown === 1) {
+    cantDodge = true;
+    extraTags.push('코어 폭발');
+  }
+  const effectiveDodge = cantDodge ? 0
+    : Math.min(0.85, dodge * (combat.gravityFieldActive && combat.turn % 2 === 0 ? 2 : 1));
 
+  const halfPierce = pierceShield && combat.heldAction === 'deflect';
   let mitigatedDmg = 0;
   let shieldAbsorbed = 0;
   let hpDamage = 0;
-  if (outgoingDmg > 0) {
-    let effectiveMult = st.dmgTakenMult + (combat.blitzExtraDmgMult || 0);
-    if (combat.playerTempCurse) effectiveMult += 0.2;
-    if (combat.b9fAxiom?.id === 'transparent_guard' && combat.shield <= 0) effectiveMult += 0.15;
-
-    mitigatedDmg = calcMitigatedDamage(outgoingDmg, st.def, effectiveMult, cc.minEffectiveDef);
-    if (hasGear(state, 'robe_scales')) {
-      const cap = Math.max(1, Math.round(st.maxHp * 0.35));
-      if (mitigatedDmg > cap) mitigatedDmg = cap;
-    }
-    shieldAbsorbed = pierceShield ? 0 : Math.min(combat.shield || 0, mitigatedDmg);
+  const hits = waveAttacks(combat, outgoingDmg, extraTags);
+  outgoingDmg = hits.reduce((sum, hit) => sum + hit, 0);
+  for (const raw of hits) {
+    const shield = combat.shield - shieldAbsorbed;
+    const { finalDmg } = computePlayerDamageAmount(state, st, { ...combat, shield }, data, raw, 'external_attack', {
+      hasRobeScales: hasGear(state, 'robe_scales'),
+    });
+    mitigatedDmg += finalDmg;
+    const blockable = halfPierce ? Math.floor(finalDmg * 0.5) : pierceShield ? 0 : finalDmg;
+    shieldAbsorbed += Math.min(shield, blockable);
     hpDamage = Math.max(0, mitigatedDmg - shieldAbsorbed);
   }
+  if (combat.wave?.opener) hpDamage = Math.min(hpDamage, Math.max(0, state.hp - 1));
 
-  if (pierceShield && outgoingDmg > 0) extraTags.push('보호막 관통!');
+  if (pierceShield && outgoingDmg > 0) extraTags.push(halfPierce ? '보호막 50% 관통' : '보호막 관통!');
   if (cantDodge && outgoingDmg > 0) extraTags.push('회피 불가!');
   if (intent.poison) extraTags.push(`독 +${intent.poison}`);
   if (intent.burn) extraTags.push(`화상 +${intent.burn}`);
   if (intent.silencePlayer) extraTags.push('침묵!');
   if (intent.tempCurse) extraTags.push('임시 저주');
   if (intent.mpDrain) extraTags.push(`MP -${intent.mpDrain}`);
-  if (intent.freezeSlot && !st.cryoImmune) extraTags.push('스킬 동결');
+  if (intent.freezeSlot && combat.heldAction !== 'thaw' && !st.cryoImmune) extraTags.push('스킬 동결');
 
   if (combat.cryoFieldActive && !st.cryoImmune && (combat.cryoEmptyTurns || 0) >= 1) {
     warnings.push('❄️ AP 0 종료 시 냉기 +1 (연속 2턴)');
@@ -334,11 +377,13 @@ export function computeEnemyIntentSnapshot(state, data, combat) {
   return {
     intent,
     hasAttack: outgoingDmg > 0,
+    hits,
     rawDmg: outgoingDmg,
     mitigatedDmg,
     shieldAbsorbed,
     hpDamage,
     pierceShield,
+    halfPierce,
     cantDodge,
     effectiveDodge,
     dodgePct: Math.round(effectiveDodge * 100),
@@ -420,7 +465,7 @@ function summarizeSkillPreviewEvents(ctx, elig, castRes, before) {
       burnAdded += ev.stacks || 0;
     } else if (ev.type === 'enemy_calc_drained') {
       enemyCalcDrained += ev.amount || 0;
-    } else if (ev.type === 'player_damage' && ev.sourceType !== 'reflect') {
+    } else if (ev.type === 'player_damage' && (ev.sourceType !== 'reflect' || ev.effectId === 'chaser_counter')) {
       selfDamage += ev.hpLoss || 0;
       if (ev.hpLoss > 0) {
         pushNote(`${ev.label || '반격'} 내 HP −${ev.hpLoss}`);
@@ -455,6 +500,7 @@ function summarizeSkillPreviewEvents(ctx, elig, castRes, before) {
     hpRestored,
     poisonAdded,
     enemyPoisonAfter: ctx.combat.enemy.poison || 0,
+    enemyChillAfter: ctx.combat.enemy.chill || 0,
     burnAdded,
     enemyBurnAfter: ctx.combat.enemy.burn || 0,
     enemyCalcDrained,
@@ -486,7 +532,7 @@ function runSkillPreviewPass(state, combat, elig, data, before, { critMainHits }
         return Boolean(critMainHits);
       }
       if (key === 'enemy_evasion') {
-        pushCond(`사냥개 회피 ${Math.round(chance * 100)}%`);
+        pushCond(`${combat.chaser ? '추격자' : '사냥개'} 회피 ${Math.round(chance * 100)}%`);
         return false;
       }
       if (key === 'frost_shackle') {
@@ -519,7 +565,7 @@ function runSkillPreviewPass(state, combat, elig, data, before, { critMainHits }
     if (tactic.points) summary.notes.push(`자세 +${tactic.points}${tactic.breaks ? ' · 붕괴' : ''}`);
     if (tactic.fatigue < 1) summary.notes.push(`반복 피로 · 위력 ${Math.round(tactic.fatigue * 100)}%`);
   }
-  return { ...summary, conditional, tactic };
+  return { ...summary, conditional, tactic, combo: castRes.combo || null };
 }
 
 export function previewPlayerSkillEffect(state, combat, skill, data) {
@@ -532,6 +578,7 @@ export function previewPlayerSkillEffect(state, combat, skill, data) {
     enemyHp: combat?.enemy?.hp ?? 0,
     enemyShield: combat?.enemy?.shield ?? 0,
     enemyPoison: combat?.enemy?.poison ?? 0,
+    enemyChill: combat?.enemy?.chill ?? 0,
     enemyBurn: combat?.enemy?.burn ?? 0,
   };
 
@@ -562,6 +609,8 @@ export function previewPlayerSkillEffect(state, combat, skill, data) {
       hpRestored: 0,
       poisonAdded: 0,
       enemyPoisonAfter: before.enemyPoison,
+      enemyChillAfter: before.enemyChill,
+      combo: null,
       burnAdded: 0,
       enemyBurnAfter: before.enemyBurn,
       enemyCalcDrained: 0,
@@ -744,17 +793,41 @@ function buildEndTurnBranchResult(ctx, pre, initialCharmReviveUsed, probability,
   };
 }
 
-// Only the pending field effect can be cancelled. Ending AP remains visible
-// to turn-end hooks, and the operation cannot chain or trigger a skill refund.
+// Holding ends the turn without a cast or a refund. Hooks and AP-exhaustion
+// counters always see the original AP. At most one action resolves per turn.
 export function fieldAction(combat) {
   if (!combat || combat.resolved || combat.enemy.hp <= 0 || !(combat.ap >= 1)) return null;
-  if (combat.floorId === 'B2F' && combat.toxicFieldActive)
-    return { id:'vent', name:'환기', effect:'이번 독안개 중첩 차단 · 이미 걸린 독은 유지' };
-  if (combat.floorId === 'B3F' && combat.reactorFieldActive && combat.turn % 3 === 0)
-    return { id:'ground', name:'접지', effect:'과전류 피해 차단 · MP 10 증발은 유지' };
-  if (combat.floorId === 'B7F' && combat.furnaceFieldActive)
-    return { id:'exhaust', name:'배기', effect:'다음 필드 화상 차단 · 기존 화상과 적의 공격은 유지' };
-  return null;
+  const intent = scaleTacticalIntent(combat, getEnemyIntent(combat));
+  if (combat.chaser) return chaserHold(combat);
+  const wave = combat.wave && waveHold(combat);
+  if (wave) return wave;
+  const core = getCoreCycleStage(combat);
+  if (combat.toxicFieldActive || core === 1)
+    return { id: 'vent', name: '환기', effect: '이번 독안개 중첩 차단 · 이미 걸린 독은 유지' };
+  if ((combat.reactorFieldActive && combat.turn % 3 === 0) || core === 2)
+    return { id: 'ground', name: '접지', effect: `과전류 피해 차단 · MP ${core === 2 ? 8 : 10} 증발은 유지` };
+  if (combat.cryoFieldActive && intent.freezeSlot)
+    return { id: 'thaw', name: '해동', effect: '다음 턴 스킬 동결 방지 · 냉기 회복은 유지' };
+  if (combat.gravityFieldActive && (intent.pierceShield || (intent.type === 'gravity_strike' && combat.turn % 2)))
+    return { id: 'deflect', name: '교란', effect: '보호막 관통률 100% → 50%' };
+  if (combat.furnaceFieldActive)
+    return { id: 'exhaust', name: '배기', effect: '다음 필드 화상 차단 · 과열 −1 · 기존 화상은 유지' };
+  if (combat.silenceFieldActive && intent.type === 'sever_calc' && combat.calcGauge >= 20)
+    return { id: 'convert', name: '전환', effect: '연산 20을 보호막 20으로 전환 · 연산 50 이상이면 절단' };
+  return { id: 'focus', name: '집중 보호', effect: '피격 시 집중 끊김 1회 방지 · HP 피해는 유지' };
+}
+
+function applyFieldAction(ctx, action) {
+  const { combat, addLog } = ctx;
+  combat.heldAction = action.id;
+  activateIronVow(ctx);
+  if (action.id === 'focus') combat.guardFocus = true;
+  if (action.id === 'exhaust') combat.enemy.infernoStacks = Math.max(0, combat.enemy.infernoStacks - 1);
+  if (action.id === 'convert') {
+    combat.calcGauge -= 20;
+    combat.shield += 20;
+  }
+  addLog(combat, '보류 · ' + action.name + ' · ' + action.effect, 'c-cyan');
 }
 
 export function previewEndTurnDots(state, combat, data, {hold = false} = {}) {
@@ -945,14 +1018,21 @@ export function createCombatSession({
   mobId,
   floorId = state.currentFloor || 'B1F',
   inToxicMist = false,
+  pursuit = false,
+  eliteRoom = false,
+  practice = false,
   onWin = null,
   onGem = null,
   rng = Math.random,
 }) {
-  const mob = data.floors?.[floorId]?.monstersById?.[mobId] || data.monstersById?.[mobId];
+  const mob = (pursuit && data.chasersById?.[mobId]) || data.floors?.[floorId]?.monstersById?.[mobId] || data.monstersById?.[mobId];
   if (!mob) throw new Error(`몬스터를 찾을 수 없습니다: ${mobId}`);
 
-  recordCodexEncounter(state, mob.id, false);
+  const hunter = pursuit && pursuer(state);
+  if (hunter && (!hunter.ready || floorId !== hunter.floorId || mobId !== hunter.mobId)) {
+    throw new Error('현재 지도에 대기 중인 추격자가 없습니다.');
+  }
+  if (!practice) recordCodexEncounter(state, mob.id, false);
 
   const maxDepth = data.statsConfig.combatConstants.maxTriggerDepth ?? MAX_TRIGGER_DEPTH;
   const toxicFieldActive = Boolean(inToxicMist || (floorId === 'B2F' && mob.passive === 'venoma_mist'));
@@ -977,21 +1057,37 @@ export function createCombatSession({
   const exScale = eternalFieldActive ? 1 + ((state.exDepth || 1) - 1) * 0.18 : 1;
   const dropDepth = eternalFieldActive ? (state.exDepth || 1) : null;
 
-  let blessingShield = 0;
-  let blessingCalc = 0;
-  let appliedBlessingName = null;
-  if (state.runBlessing && state.runBlessing.remaining > 0) {
-    const bCfg = INN_BLESSINGS[state.runBlessing.id];
-    if (bCfg) {
-      blessingShield = bCfg.shield || 0;
-      blessingCalc = bCfg.calc || 0;
-      appliedBlessingName = bCfg.name;
+  const hospitality=townEffects(state,'inn');
+  const blessingMenu=innMenu(state);
+  let blessingShield=0, blessingCalc=0, welcomeFocus=false;
+  const applied=[];
+  for(const key of ['runBlessing','extraBlessing']) {
+    const active=state[key];
+    if (!active || active.remaining<=0) continue;
+    const b=blessingMenu[active.id];
+    if (b) {
+      blessingShield+=b.shield || 0;
+      blessingCalc+=b.calc || 0;
+      if (b.focusProtect) welcomeFocus=true;
+      applied.push(b.name);
     }
-    state.runBlessing.remaining -= 1;
-    if (state.runBlessing.remaining <= 0) {
-      state.runBlessing = null;
-    }
+    if (--active.remaining<=0) state[key]=null;
   }
+  if (state.inDungeon && state.postRestShield) {
+    state.postRestShield=false;
+    blessingShield+=hospitality.postRestFirstCombatShield || 0;
+    applied.push('숙박 보호막');
+  }
+  if (state.inDungeon && !state.bossWelcomeUsed && hospitality.bossEntryFocusProtectOncePerRun &&
+      ['수문장','최종 보스'].includes(mob.tier)) {
+    state.bossWelcomeUsed=true;
+    const max=getEffectiveStats(state,data).maxHp;
+    const amount=Math.min(max-state.hp,Math.round(max*hospitality.bossEntryHealMaxHpPctOncePerRun/100));
+    state.hp+=Math.max(0,amount);
+    welcomeFocus=true;
+    applied.push('수문장 지원 HP +'+Math.max(0,amount)+' · 집중 보호');
+  }
+  const appliedBlessingName=applied.join(' · ') || null;
 
   const carryCalc =
     (state.carryCalcGauge || 0) +
@@ -1010,8 +1106,13 @@ export function createCombatSession({
   const contracts = state.inDungeon && state.currentFloor === floorId ? [...(state.activeContracts || [])] : [];
   if (contracts.includes('fortified')) scaledHp = Math.round(scaledHp * 125 / 100);
 
+  if (hunter && !mob.holdCounter) scaledHp = Math.round(scaledHp * 1.25);
   const combat = {
+    chaser: mob.holdCounter ? createChaser(mob) : null,
+    pursuit: !!hunter,
+    eliteRoom,
     contracts,
+    practice,
     mobId,
     floorId,
     dropDepth,
@@ -1039,7 +1140,7 @@ export function createCombatSession({
     lastPlayerHit: null,
     enemy: {
       id: mob.id,
-      name: mob.name,
+      name: hunter ? '추격자 · ' + hunter.name : mob.name,
       tier: mob.tier,
       hp: scaledHp,
       maxHp: scaledHp,
@@ -1048,6 +1149,7 @@ export function createCombatSession({
       reflect: false,
       poison: 0,
       burn: 0,
+      chill: 0,
       calcGauge: mob.passive === 'boss_overclock_mirror' ? 20 : 0,
       iceShell: mob.shellHits || 0,
       mirageClones: 0,
@@ -1067,6 +1169,9 @@ export function createCombatSession({
       exp: Math.round(mob.exp * exScale),
     },
     turn: 1,
+    bloodChantUses: 0,
+    bloodChantTurn: 0,
+    blockChantRefund: false,
     ap: data.statsConfig.baseStatsLv1.ap,
     bonusApGranted: 0,
     calcGauge: Math.min(data.statsConfig.combatConstants.calcOverclockAt, carryCalc),
@@ -1124,6 +1229,8 @@ export function createCombatSession({
     lastRefundedCastId: 0,
     currentCastDiceRoll: null,
     lastSkillId: null,
+    lastComboId: null,
+    quench: 0,
     lastSkillBaseAp: 1,
     critsThisCombat: 0,
     externalHpDamageTaken: 0,
@@ -1156,14 +1263,14 @@ export function createCombatSession({
   };
 
   registerCombatHooks(bus, {
-    applyPlayerDamage,
+    addPlayerChill, applyPlayerDamage,
     dealEnemyDamage,
     grantBonusAp,
     chooseCombatBranch,
     recordPreviewEffect,
   });
 
-  addCombatLog(combat, `⚔️ ${mob.name}과(와) 조우했다!`, 'c-gold');
+  addCombatLog(combat, `⚔️ ${combat.enemy.name}과(와) 조우했다!`, 'c-gold');
   if (mob.passiveDesc) addCombatLog(combat, `📌 적 특성: ${mob.passiveDesc}`, 'c-amber');
   const mastery = getCodexMasteryBonus(state, data, mob.id);
   if (mastery > 0) {
@@ -1183,10 +1290,20 @@ export function createCombatSession({
   if (appliedBlessingName) addCombatLog(combat, `✨ [여관 축복: ${appliedBlessingName}] 적용!`, 'c-gold');
   if (combat.calcGauge > 0) addCombatLog(combat, `⚡ 전투 시작 연산 게이지 ${combat.calcGauge}/100 충전!`, 'c-gold');
   if (combat.shield > 0) addCombatLog(combat, `🛡️ 전투 시작 보호막 +${combat.shield} 전개!`, 'c-cyan');
+  const wave = !hunter && (combat.practice || state.inDungeon && state.expedition && state.currentFloor === floorId) && waveFor(data, mob);
+  if (wave) startWave(ctx, wave);
   beginPlayerTurn(ctx, true);
+  // Martyr Circuit may be lethal before the first action. Charm revives
+  // already resolved in onTakeDamage, so only settle actual defeats.
+  if (state.hp <= 0) {
+    checkCombatEnd(ctx);
+    return ctx;
+  }
+  if (welcomeFocus) combat.guardFocus=true;
   addCombatLog(combat, `적 예고: ${getEnemyIntent(combat).label}`, 'c-red');
 
-  if (mob.id === 'gemchan_doppel' || mob.passive === 'doppel_mirror_gem') {
+  if (combat.chaser) emitGem('panic', mob.gemDialogue.appear);
+  else if (mob.id === 'gemchan_doppel' || mob.passive === 'doppel_mirror_gem') {
     emitGem('overclock', pickDialogue(data, 'combat_start_doppel'));
   } else if (['수문장', '최종 보스'].includes(mob.tier)) {
     emitGem('overclock', pickDialogue(data, 'combat_start_boss'));
@@ -1267,6 +1384,9 @@ function createPreviewContext(state, combat, data, choices = {}) {
 
   const clonedCombat = {
     ...combat,
+    // Config objects are immutable. Only the damage totals are nested mutable state.
+    wave: combat.wave ? { ...combat.wave } : null,
+    chaser: combat.chaser ? { ...combat.chaser, totals: { ...combat.chaser.totals } } : null,
     tactics: combat.tactics ? { ...combat.tactics, ready: [...combat.tactics.ready] } : null,
     onWin: null,
     log: [],
@@ -1300,7 +1420,7 @@ function createPreviewContext(state, combat, data, choices = {}) {
   };
 
   registerCombatHooks(bus, {
-    applyPlayerDamage,
+    addPlayerChill, applyPlayerDamage,
     dealEnemyDamage,
     grantBonusAp,
     chooseCombatBranch,
@@ -1315,7 +1435,8 @@ function computeCalcGain(state, combat, data, baseAmount) {
   const beforeGauge = combat.calcGauge;
   let gain = baseAmount;
   if (hasGear(state, 'staff_crystal')) gain = Math.round(gain * 1.25);
-  if (hasActiveCursePenalty(state, data, 'phys_convert')) gain = Math.max(1, Math.round(gain * 0.75));
+  const loss = curse(state,data,'phys_convert','calcGainPenaltyPct') + curse(state,data,'ff_blood_phys_breach','calcGainPenaltyPct');
+  if (loss) gain = Math.max(1, Math.round(gain * (1 - loss/100)));
   if (combat.disruptedTurns > 0) gain = Math.max(1, Math.floor(gain * 0.5));
   const afterGauge = Math.min(maxGauge, beforeGauge + gain);
   const appliedGain = Math.max(0, afterGauge - beforeGauge);
@@ -1367,7 +1488,7 @@ function addPlayerChill(ctx, stacks) {
   }
 }
 
-function computePlayerDamageAmount(st, combat, data, rawAmount, sourceType, opts = {}) {
+function computePlayerDamageAmount(state, st, combat, data, rawAmount, sourceType, opts = {}) {
   const cc = data.statsConfig.combatConstants;
   let finalDmg = Math.max(1, Math.round(rawAmount));
   let enemyCritted = false;
@@ -1382,7 +1503,7 @@ function computePlayerDamageAmount(st, combat, data, rawAmount, sourceType, opts
     let effectiveMult = st.dmgTakenMult + (combat.blitzExtraDmgMult || 0);
     if (combat.playerTempCurse) effectiveMult += 0.2;
     if (combat.b9fAxiom?.id === 'transparent_guard' && combat.shield <= 0) effectiveMult += 0.15;
-    finalDmg = calcMitigatedDamage(rawWithCrit, st.def, effectiveMult, cc.minEffectiveDef);
+    finalDmg = calcMitigatedDamage(rawWithCrit, st.def, effectiveMult, cc.minEffectiveDef) + forbiddenFocusDamage(state,data,combat);
 
     // Golden Scales Robe: caps single external_attack damage at 35% maxHp!
     if (opts.hasRobeScales) {
@@ -1428,7 +1549,7 @@ export function applyPlayerDamage(ctx, rawAmount, sourceType, triggerDepth = 0, 
       effectId: opts.effectId || null,
       label: opts.label || '적 반격',
     });
-  const dmgCalc = computePlayerDamageAmount(st, combat, data, rawAmount, sourceType, {
+  const dmgCalc = computePlayerDamageAmount(state, st, combat, data, rawAmount, sourceType, {
     enemyCritted: rolledEnemyCrit,
     hasRobeScales: hasGear(state, 'robe_scales'),
   });
@@ -1441,10 +1562,10 @@ export function applyPlayerDamage(ctx, rawAmount, sourceType, triggerDepth = 0, 
   let blocked = 0;
   let hpLoss = 0;
   let playerShieldBroken = false;
-  const shieldBypassed = Boolean(opts.pierceShield);
+  const shieldBypassed = Boolean(opts.pierceShield && !opts.halfPierce);
 
   if (sourceType === 'external_attack' && combat.shield > 0 && !shieldBypassed) {
-    blocked = Math.min(combat.shield, finalDmg);
+    blocked = Math.min(combat.shield, opts.halfPierce ? Math.floor(finalDmg * 0.5) : finalDmg);
     combat.shield -= blocked;
     hpLoss = finalDmg - blocked;
     if (blocked > 0) addLog(combat, `🛡️ 보호막이 외부 피해 ${blocked} 흡수!`, 'c-cyan');
@@ -1467,6 +1588,7 @@ export function applyPlayerDamage(ctx, rawAmount, sourceType, triggerDepth = 0, 
     hpLoss = finalDmg;
   }
 
+  if (opts.nonLethal) hpLoss = Math.min(hpLoss, Math.max(0, state.hp - 1));
   if (sourceType === 'external_attack' || sourceType === 'reflect') {
     combat.lastPlayerHit = {
       raw: Math.round(rawAmount),
@@ -1510,7 +1632,7 @@ export function applyPlayerDamage(ctx, rawAmount, sourceType, triggerDepth = 0, 
         : sourceType === 'dot'
           ? '지속 피해'
           : sourceType === 'reflect'
-            ? '마법 반사'
+            ? opts.label || '마법 반사'
             : enemyCritted
               ? '치명 피격!'
               : '피격';
@@ -1527,9 +1649,8 @@ export function applyPlayerDamage(ctx, rawAmount, sourceType, triggerDepth = 0, 
         addLog(combat, '✨ 집중 보호 발동! 연산 게이지 감소와 집중 끊김을 막았다!', 'c-cyan');
       } else {
         const hasRestraint = hasGear(state, 'restraint_runaway');
-        const penalty = hasRestraint
-          ? Math.round(cc.concentrationBreakPenalty * 0.5)
-          : cc.concentrationBreakPenalty;
+        const fullLoss = curse(state,data,'ff_execution_glass','focusBreakCalcLoss') || cc.concentrationBreakPenalty;
+        const penalty = hasRestraint ? Math.round(fullLoss * 0.5) : fullLoss;
         const gaugeLost = Math.min(combat.calcGauge, penalty);
         combat.calcGauge = Math.max(0, combat.calcGauge - penalty);
         if (hasRestraint && !combat.restraintGuardUsed) {
@@ -1588,17 +1709,18 @@ export function applyPlayerDamage(ctx, rawAmount, sourceType, triggerDepth = 0, 
 }
 
 function classifyEnemyHit(state, combat, opts, rawAmount) {
-  const physConv = findEquippedEngraving(state, 'phys_convert');
+  const physConv = convertsMagic(state);
   const isSpell = opts.kind === 'magic';
   const isPureSpell = isSpell && !physConv;
   const isPhys = opts.kind === 'physical' || Boolean(isSpell && physConv);
   const intent = getEnemyIntent(combat);
   const isTelegraphed = TELEGRAPH_INTENTS.has(intent.type);
-  const reflectHit = Boolean(isPureSpell && combat.enemy.reflect);
+  const reflectHit = Boolean(isPureSpell && combat.enemy.reflect && !combat.wave?.aux);
   const reflected = reflectHit ? Math.max(1, Math.round(rawAmount * 0.65)) : 0;
   const evadeEligible = Boolean(
-    combat.enemy.passive === 'even_turn_evasion' &&
+    (combat.enemy.passive === 'even_turn_evasion' || combat.chaser?.counter.enemyDodgeReducePct) &&
       combat.turn % 2 === 0 &&
+      !opts.cannotMiss &&
       !opts.forceCrit &&
       !opts.ignoreDef
   );
@@ -1641,73 +1763,10 @@ function computeHitMultiplier(ctx, st, opts, hit) {
   }
   if (opts.overclock) {
     mult *= st.overclockMultiplier;
-    const rc = findEquippedEngraving(state, 'runaway_chant');
-    if (rc) mult += rc.state === 'purified' ? 0.2 : 0.4;
-    if (findEquippedEngraving(state, 'mut_infinite_core')) mult += 0.4;
   }
-
-  // B6F Curse Resonance (+10% player damage per active curse)
-  if (combat.reservoirFieldActive && st.activeCurses > 0) {
-    mult += st.activeCurses * 0.1;
-  }
-
-  // Engraving & Gear damage multipliers
-  const ov = findEquippedEngraving(state, 'overload');
-  if (ov && hit.isSpell) mult += ov.state === 'purified' ? 0.175 : 0.35;
-  const mpMut = findEquippedEngraving(state, 'mut_perpetual');
-  if (mpMut && hit.isSpell) mult += 0.45;
-  const greed = findEquippedEngraving(state, 'taboo_greed');
-  if (greed) mult += st.activeCurses * (greed.state === 'purified' ? 0.075 : 0.15);
-  if (hasGear(state, 'necklace_taboo')) mult += st.activeCurses * 0.12;
-  const glass = findEquippedEngraving(state, 'glass_cannon');
-  if (glass) mult += glass.state === 'purified' ? 0.15 : 0.3;
-
-  const mc = findEquippedEngraving(state, 'mana_compress');
-  if (mc && (opts.baseAp || 0) >= 2 && !opts.isFollowUp) mult += mc.state === 'purified' ? 0.225 : 0.45;
-
-  const ev = findEquippedEngraving(state, 'executioner_verdict');
-  if (ev) {
-    const eRatio = combat.enemy.hp / combat.enemy.maxHp;
-    if (eRatio <= 0.4) mult += ev.state === 'purified' ? 0.25 : 0.5;
-    else if (hasActiveCursePenalty(state, data, 'executioner_verdict') && eRatio >= 0.8) {
-      mult = Math.max(0.4, mult - 0.2);
-    }
-  }
-
-  const bt = findEquippedEngraving(state, 'blitz_tempo');
-  const ak = findEquippedEngraving(state, 'mut_akashic_accel');
-  if (combat.turn <= 2 && (bt || ak)) {
-    const btBonus = bt ? (bt.state === 'purified' ? 0.125 : 0.25) : 0;
-    const akBonus = ak ? 0.3 : 0;
-    mult += Math.max(btBonus, akBonus);
-  }
-
-  // Death's Edge (HP <= 25% -> 1.8x) & ★ Zero Point Burst (+1.5% per 1% missing HP)
-  const de = findEquippedEngraving(state, 'deaths_edge');
-  if (de && state.hp <= st.maxHp * 0.25) {
-    mult *= de.state === 'purified' ? 1.4 : 1.8;
-  }
-  if (findEquippedEngraving(state, 'mut_zero_point')) {
-    const missingPct = Math.max(0, (1 - state.hp / st.maxHp) * 100);
-    mult *= 1 + missingPct * 0.015;
-  }
-
-  const sc = findEquippedEngraving(state, 'status_converter');
-  const debuffStacks = (combat.playerPoison || 0) + (combat.playerBurn || 0) + (combat.playerChill || 0);
-  if (sc && debuffStacks > 0) mult += Math.min(0.6, debuffStacks * (sc.state === 'purified' ? 0.06 : 0.12));
-
-  if (hasActiveCursePenalty(state, data, 'toxin_inject') && !opts.isFollowUp) {
-    mult = Math.max(0.35, mult - 0.25);
-  }
-
-  const ws = findEquippedEngraving(state, 'weakness_sight');
-  let forceCritByWeakness = false;
-  if (ws) {
-    if (hit.isTelegraphed) forceCritByWeakness = true;
-    else if (hasActiveCursePenalty(state, data, 'weakness_sight') && !opts.isFollowUp) {
-      mult = Math.max(0.4, mult - 0.15);
-    }
-  }
+  const engraved = modifyEngravedHit(ctx,st,opts,hit,mult);
+  mult = engraved.mult;
+  const forceCritByWeakness = engraved.forced;
 
   if (hasGear(state, 'glasses_researcher') && hit.isTelegraphed) mult += 0.15;
 
@@ -1778,7 +1837,7 @@ function computeHitMultiplier(ctx, st, opts, hit) {
     consumeNextCritBonus = true;
   }
   const physGearCrit = hit.isPhys && hasGear(state, 'dagger_mana') ? 0.15 : 0;
-  const critRate = Math.min(0.95, st.critChance + physGearCrit + nextBonus);
+  const critRate = Math.min(0.95, st.critChance + physGearCrit + nextBonus + (opts.comboCrit || 0));
   const forcedCrit = Boolean(opts.forceCrit || forceCritByWeakness);
   const isCrit =
     forcedCrit ||
@@ -1817,9 +1876,10 @@ function computeHitMultiplier(ctx, st, opts, hit) {
 
 function computeEnemyHitDamage(state, combat, data, rawAmount, opts, hit) {
   const cc = data.statsConfig.combatConstants;
-  let enemyEffDef = opts.ignoreDef ? 0 : combat.enemy.def;
+  let enemyEffDef = opts.ignoreDef ? 0 : chaserDefense(combat);
+  if (opts.comboPierce) enemyEffDef = Math.round(enemyEffDef * (1 - opts.comboPierce));
   if (hit.physConv) {
-    enemyEffDef = Math.round(enemyEffDef * (hit.physConv.state === 'purified' ? 0.9 : 0.8));
+    enemyEffDef = Math.round(enemyEffDef * (1 - benefit(data,hit.physConv,'armorPenPct')/100));
   }
   if (combat.turn === 1 && hasGear(state, 'grimoire_blank')) {
     enemyEffDef = Math.round(enemyEffDef * 0.75);
@@ -1833,7 +1893,7 @@ function computeEnemyHitDamage(state, combat, data, rawAmount, opts, hit) {
     : calcMitigatedDamage(rawAmount * hit.mult, enemyEffDef, 1.0, cc.minEffectiveDef);
 }
 
-function computeBarrierSplit(state, enemy, opts, hit) {
+function computeBarrierSplit(state, data, enemy, opts, hit) {
   let dmg = hit.dmg;
   let absorbed = 0;
   let nextShield = enemy.shield;
@@ -1844,11 +1904,9 @@ function computeBarrierSplit(state, enemy, opts, hit) {
   if (enemy.shield > 0 || enemy.reflect) {
     if (opts.barrierMult) dmg = Math.round(dmg * opts.barrierMult);
     if (hasGear(state, 'hammer_rebel')) dmg = Math.round(dmg * 2.0);
-    const brk =
-      findEquippedEngraving(state, 'breaker_wedge') ||
-      findEquippedEngraving(state, 'mut_flash_break');
-    if (brk) {
-      const bm = brk.state === 'purified' ? 1.75 : 2.5;
+    const bm = Math.max(...['breaker_wedge','mut_flash_break','ff_blood_phys_breach']
+      .map(id => benefit(data,findEquippedEngraving(state,id),'barrierDmgMult')));
+    if (bm) {
       dmg = Math.round(dmg * bm);
       logs.push({ msg: `🔨 [결계 파쇄] 보호막·결계에 ${bm}배 증폭!`, cls: 'c-gold' });
     }
@@ -1929,10 +1987,12 @@ function resolveEnemyHit(ctx, rawAmount, opts = {}, triggerDepth = 0) {
     return { dealt: 0, isCrit: false, reflected, guardBlocked: false };
   }
 
-  // B5F Rift Hound even-turn 60% evasion!
+  const dodge = combat.chaser?.counter.enemyDodgeReducePct
+    ? (combat.enemy.pattern[1].evasion - (combat.chaser.debuffTurn === combat.turn ? combat.chaser.counter.enemyDodgeReducePct / 100 : 0))
+    : 0.6;
   if (
     cls.evadeEligible &&
-    chooseCombatBranch(ctx, 'enemy_evasion', 0.6, { label: '사냥개 회피 60%' })
+    chooseCombatBranch(ctx, 'enemy_evasion', dodge, { label: '적 회피 ' + Math.round(dodge * 100) + '%' })
   ) {
     addLog(combat, `💨 [차원 도약 사냥개] 짝수 턴 공간 도약 회피! (${opts.label || '공격'} 빗나감)`, 'c-amber');
     recordPreviewEffect(ctx, {
@@ -1953,9 +2013,7 @@ function resolveEnemyHit(ctx, rawAmount, opts = {}, triggerDepth = 0) {
 
   // Gold Slime (all damage fixed to 1) & B4F Ice Golem 3-hit Shell
   if (cls.fixed1Mode === 'gold_slime') {
-    const hpBefore = combat.enemy.hp;
-    const hpDealt = Math.min(hpBefore, 1);
-    combat.enemy.hp = Math.max(0, hpBefore - 1);
+    const hpDealt = damageTarget(ctx, 1);
     addLog(combat, `✨ [황금 슬라임] 피해 1 고정! (남은 HP ${combat.enemy.hp})`, 'c-gold');
     recordPreviewEffect(ctx, {
       type: 'enemy_hit',
@@ -1976,9 +2034,7 @@ function resolveEnemyHit(ctx, rawAmount, opts = {}, triggerDepth = 0) {
 
   if (cls.fixed1Mode === 'ice_shell') {
     combat.enemy.iceShell -= 1;
-    const hpBefore = combat.enemy.hp;
-    const hpDealt = Math.min(hpBefore, 1);
-    combat.enemy.hp = Math.max(0, hpBefore - 1);
+    const hpDealt = damageTarget(ctx, 1);
     addLog(combat, `🧊 [빙결 갑각] ${opts.label || '공격'} 피해 1 고정! (잔여 갑각 ${combat.enemy.iceShell}회)`, 'c-cyan');
     if (combat.enemy.iceShell === 0) addLog(combat, '💥 얼음 결정 골렘의 빙결 갑각이 산산조각 났다!!', 'c-gold');
     recordPreviewEffect(ctx, {
@@ -2020,12 +2076,14 @@ function resolveEnemyHit(ctx, rawAmount, opts = {}, triggerDepth = 0) {
   const isCrit = hitCalc.isCrit;
   const rawMitigated = computeEnemyHitDamage(state, combat, data, rawAmount, opts, {
     physConv: cls.physConv,
-    mult: hitCalc.mult,
+    mult: hitCalc.mult * wavePower(combat, hitKind, opts.hits) * chaserPower(combat, opts, hitKind),
     isCrit,
   });
 
   // Enemy shield / reflect breaker multipliers
-  const barrier = computeBarrierSplit(state, combat.enemy, opts, {
+  const barrier = combat.wave?.aux ? {
+    dmg:rawMitigated, absorbed:0, nextShield:combat.enemy.shield, nextReflect:combat.enemy.reflect, logs:[],
+  } : computeBarrierSplit(state, data, combat.enemy, opts, {
     dmg: rawMitigated,
     isPhys: cls.isPhys,
   });
@@ -2042,10 +2100,11 @@ function resolveEnemyHit(ctx, rawAmount, opts = {}, triggerDepth = 0) {
   let hpDealt = 0;
   const hpBeforeMain = combat.enemy.hp;
   if (dmg > 0 && combat.enemy.hp > 0) {
-    hpDealt = Math.min(combat.enemy.hp, dmg);
-    combat.enemy.hp = Math.max(0, combat.enemy.hp - dmg);
+    const front = combat.wave?.aux;
+    hpDealt = damageTarget(ctx, dmg);
+    if (combat.chaser && Object.hasOwn(combat.chaser.totals, hitKind)) combat.chaser.totals[hitKind] += hpDealt;
     combat.lastHitWasOverclock = Boolean(opts.overclock);
-    addLog(combat, `${isCrit ? '💥치명! ' : ''}${opts.label || '공격'} → 적 HP -${dmg}`, isCrit ? 'c-gold' : '');
+    addLog(combat, `${isCrit ? '💥치명! ' : ''}${opts.label || '공격'} → ${front ? '전위' : '적'} HP -${hpDealt}`, isCrit ? 'c-gold' : '');
     if (isCrit && !opts.overclock) {
       emitGemDialogue(ctx, 'smug', 'crit_hit');
     }
@@ -2108,6 +2167,7 @@ function resolveEnemyHit(ctx, rawAmount, opts = {}, triggerDepth = 0) {
     addLog(combat, `🔥 적에게 화상 +${burnAdd}중첩 (총 ${combat.enemy.burn})`, 'c-amber');
   }
 
+  if (opts.drainEnemyCalc) interruptWave(ctx);
   if (opts.drainEnemyCalc && combat.enemy.calcGauge > 0 && !combat.disruptAppliedThisTurn) {
     const drained = Math.min(combat.enemy.calcGauge, opts.drainEnemyCalc);
     if (drained > 0) {
@@ -2189,9 +2249,12 @@ function getSkillCastEligibility(state, combat, skillId, data) {
   if (combat.frozenSkillId === skillId) {
     return { ok: false, reason: 'frozen', skill, cost, lackAp: false, lackMp: false };
   }
-  const hasPhysConvert = Boolean(findEquippedEngraving(state, 'phys_convert'));
+  const hasPhysConvert = Boolean(convertsMagic(state));
   if (combat.playerSilenced && skill.kind === 'magic' && !hasPhysConvert) {
     return { ok: false, reason: 'silenced', skill, cost, lackAp: false, lackMp: false };
+  }
+  if (cost.chant?.reason) {
+    return { ok: false, reason: cost.chant.reason, skill, cost, lackAp: false, lackMp: false };
   }
   const lackAp = combat.ap < cost.ap;
   const lackMp = state.mp < cost.mp;
@@ -2212,16 +2275,8 @@ function planCastGauge(state, combat, skill, data) {
   return { ocThreshold, preCastGauge, isOverclock, calcPlan };
 }
 
-function computeShieldGain(state, combat, skill, st) {
-  let val = Math.round(getSkillBasePower(skill, st));
-  const ip = findEquippedEngraving(state, 'iron_price');
-  const rc = findEquippedEngraving(state, 'mut_reflect_citadel');
-  if (ip) val = Math.round(val * (ip.state === 'purified' ? 1.225 : 1.45));
-  if (rc) val = Math.round(val * 1.45);
-  const commonShieldCount = getAllEquippedEngravings(state).filter(
-    (e) => e.id === 'c_shield_1'
-  ).length;
-  if (commonShieldCount > 0) val = Math.round(val * (1 + 0.1 * commonShieldCount));
+function computeShieldGain(state, combat, skill, st, data) {
+  let val = gainFromShields(state,data,Math.round(getSkillBasePower(skill, st)));
   if (combat.b9fAxiom?.id === 'transparent_guard') val = Math.round(val * 1.25);
 
   let gravityHalved = false;
@@ -2233,12 +2288,12 @@ function computeShieldGain(state, combat, skill, st) {
   return { amount: val, gravityHalved };
 }
 
-function resolveSupportEffects(ctx, skill, st) {
+function resolveSupportEffects(ctx, skill, st, combo) {
   const { state, combat, addLog } = ctx;
 
   if (skill.kind === 'defense') {
-    const sh = computeShieldGain(state, combat, skill, st);
-    const val = sh.amount;
+    const sh = computeShieldGain(state, combat, skill, st, ctx.data);
+    const val = Math.round(sh.amount * (combo?.shield || 1));
     if (sh.gravityHalved) {
       addLog(combat, '🪐 [B5F 중력 반전] 홀수 턴 보호막 생성량 -50%!', 'c-amber');
     }
@@ -2334,8 +2389,12 @@ function computeSkillRaw(st, combat, skill, cast) {
   return { raw, detonateStacks };
 }
 
-function buildSkillHitOptions(skill, cast, h, hits) {
+function buildSkillHitOptions(skill, cast, h, hits, combo) {
   return {
+    hits, element: skillElement(skill),
+    cannotMiss: combo?.cannotMiss,
+    comboCrit: combo?.crit,
+    comboPierce: combo?.pierce,
     source: 'main',
     kind: skill.kind,
     baseAp: skill.ap,
@@ -2355,8 +2414,46 @@ function buildSkillHitOptions(skill, cast, h, hits) {
   };
 }
 
+function finishElementCombo(ctx, skill, combo) {
+  const { combat, addLog } = ctx;
+  const enemy = combat.enemy;
+  if (skillElement(skill) === 'ice' && enemy.hp > 0) {
+    enemy.chill += 1;
+    recordPreviewEffect(ctx, { type: 'note', text: '적 냉기 +1' });
+    addLog(combat, '적 냉기 +1 · 총 ' + enemy.chill, 'c-cyan');
+  }
+  if (!combo) return;
+  combat.lastComboId = combo.id;
+  const label = (combo.bridge ? '영창 연결 · ' : '연계 · ') + combo.name
+    + (combo.amplification ? ' ×' + combo.amplification : '') + (combo.half ? ' (반복 효과 절반)' : '');
+  recordPreviewEffect(ctx, { type: 'note', text: label + ' · ' + combo.desc });
+  addLog(combat, label, 'c-purple');
+  if (combo.consumeChill) enemy.chill = 0;
+  if (combo.quench) combat.quench = combo.quench;
+  if (combo.nextDodge) combat.nextComboDodge = combo.nextDodge;
+  if (combo.calc) gainCalcGauge(ctx, combo.calc);
+  if (combo.poison && enemy.hp > 0) {
+    enemy.poison += combo.poison;
+    recordPreviewEffect(ctx, { type: 'enemy_poison_added', source: 'element', stacks: combo.poison });
+  }
+  if (combo.consumePoison) enemy.poison = Math.max(0, enemy.poison - combo.consumePoison);
+  // Extra damage is a single direct HP loss. No recursion into cast, crit or AP hooks.
+  if (combo.extra && enemy.hp > 0) {
+    const tick = { hpLoss:damageTarget(ctx, combo.extra) };
+    addLog(combat, combo.name + ' · 적 HP −' + tick.hpLoss, 'c-purple');
+    recordPreviewEffect(ctx, {
+      type: 'enemy_hit', source: 'element', kind: 'combo', hpDamage: tick.hpLoss,
+      critRate: 0, isCrit: false, forced: false, absorbed: 0, reflected: 0, reason: 'hit',
+    });
+  }
+}
+
 function resolvePlayerSkillCast(ctx, skill, cost, st, preCastAxiomPhase) {
   const { state, data, combat, bus, addLog } = ctx;
+
+  const chant = cost.chant ? data.stage9Pack.bloodChant : null;
+  const amp = chant?.amplification;
+  let combo = planElementCombo(combat, data, skill, st, amp);
 
   // Payment, free-ticket consume/expire, and single cast counter update
   combat.ap -= cost.ap;
@@ -2388,6 +2485,13 @@ function resolvePlayerSkillCast(ctx, skill, cost, st, preCastAxiomPhase) {
 
   try {
     const cast = planCastGauge(state, combat, skill, data);
+    if (chant) {
+      combat.bloodChantActive = false;
+      combat.bloodChantConfirm = null;
+      combat.bloodChantTurn = combat.turn;
+      combat.bloodChantUses++;
+      combat.blockChantRefund = amp.blocksApRefundOnCast;
+    }
     isOverclock = cast.isOverclock;
     preCastGauge = cast.preCastGauge;
 
@@ -2400,12 +2504,31 @@ function resolvePlayerSkillCast(ctx, skill, cost, st, preCastAxiomPhase) {
       gainCalcGauge(ctx, skill.calcGain);
     }
 
+    if (chant) {
+      // The gauge snapshot (including overclock) precedes payment. Self-damage
+      // hooks and the fixed gain can charge the *next* cast, never this one.
+      applyPlayerDamage(ctx, cost.chant.hp, chant.cost.damageSourceType, 0, {
+        effectId: chant.id, label: chant.name,
+      });
+      const before = combat.calcGauge;
+      combat.calcGauge = Math.min(cast.ocThreshold, before + amp.extraCalcGain);
+      const gain = combat.calcGauge - before;
+      recordPreviewEffect(ctx, { type: 'calc_gain', source: chant.id, rawGain: amp.extraCalcGain, appliedGain: gain });
+      const detail = `혈액 영창 · MP 0 · 집중 유지 · 연산 +${gain} · AP 환급 불가`;
+      recordPreviewEffect(ctx, { type: 'note', text: detail });
+      addLog(combat, detail, 'c-amber');
+    }
     bus.emit('onSkillCast', { ctx, skill, isOverclock, mpSpent: cost.mp, apPaid: cost.ap }, 0);
     if (state.hp <= 0 || combat.enemy.hp <= 0 || combat.resolved) {
       earlyEnded = true;
       return { isOverclock, preCastGauge, earlyEnded, mpRestore };
     }
 
+    if (combat.chaser?.counter.stripEnemyMitigation && combat.skillsCastThisTurn === 3) {
+      addLog(combat, '압류 반격 · 고정 피해 24', 'c-red');
+      applyPlayerDamage(ctx, 24, 'reflect', 1, { effectId:'chaser_counter', label:'압류 반격' });
+      if (state.hp <= 0) return { isOverclock, preCastGauge, earlyEnded:true, mpRestore };
+    }
     // B9F Axiom Phase 1 decree: exactly 3rd skill in a single turn triggers counterattack (18) once/turn before main effect!
     if (
       preCastAxiomPhase === 1 &&
@@ -2427,16 +2550,26 @@ function resolvePlayerSkillCast(ctx, skill, cost, st, preCastAxiomPhase) {
     }
 
     const plan = planTacticalCast(combat, skill);
+    if (plan) {
+      const bonus = postureBonus(state,data,TELEGRAPH_INTENTS.has(getEnemyIntent(combat).type));
+      plan.points = Math.round(plan.points * (combo?.posture ?? 1) * (amp?.poiseDamageMultiplier ?? 1) * bonus);
+    }
+    if (combat.chaser) combat.chaser.lastPower = 0;
+    const waveBefore = combat.wave?.damage;
+    const beforeStage = combat.wave?.stage;
     const hpBefore = combat.enemy.hp;
     const shieldBefore = combat.enemy.shield;
     if (skill.kind === 'defense' || skill.kind === 'utility') {
-      resolveSupportEffects(ctx, skill, st);
+      resolveSupportEffects(ctx, skill, st, combo);
     } else {
       if (!isOverclock) {
         emitGemDialogue(ctx, 'smug', 'skill_cast');
       }
-      const attackSkill = plan ? { ...skill, atkRatio: (skill.atkRatio || 1) * plan.power } : skill;
-      const { raw, detonateStacks } = computeSkillRaw(st, combat, attackSkill, cast);
+      const { raw, detonateStacks } = computeSkillRaw(st, combat, skill, cast);
+      const chantPower = amp && isOverclock
+        ? Math.min(amp.damageMultiplier, amp.overclockCombinedCapMultiplier / st.overclockMultiplier)
+        : amp?.damageMultiplier ?? 1;
+      const hitPower = raw * (plan?.power ?? 1) * (combo?.power ?? 1) * chantPower;
       if (detonateStacks > 0) {
         addLog(combat, `💥 [맹독 기폭] 적 독 ${detonateStacks}중첩 연쇄 폭발!`, 'c-gold');
       }
@@ -2454,20 +2587,31 @@ function resolvePlayerSkillCast(ctx, skill, cost, st, preCastAxiomPhase) {
       }
 
       const hits = skill.hits || 1;
+      if (combat.chaser) {
+        combat.chaser.strikes++;
+        combat.chaser.lastPower = hitPower * hits;
+      }
       for (let h = 0; h < hits; h += 1) {
-        if (combat.enemy.hp <= 0 || combat.resolved) break;
-        dealEnemyDamage(ctx, raw, buildSkillHitOptions(skill, cast, h, hits), 0);
+        if (state.hp <= 0 || combat.enemy.hp <= 0 || combat.resolved) break;
+        dealEnemyDamage(ctx, hitPower, buildSkillHitOptions(skill, cast, h, hits, combo), 0);
       }
     }
-    const landed = combat.enemy.hp < hpBefore || combat.enemy.shield < shieldBefore;
+    const landed = combat.wave?.damage !== waveBefore || combat.enemy.hp < hpBefore || combat.enemy.shield < shieldBefore;
+    if (landed || skill.kind === 'defense') finishElementCombo(ctx, skill, combo);
+    else combo = null;
+    // Entry posture belongs to the reinforcement. The finishing blow has
+    // already transferred its excess damage and cannot apply twice.
+    const changedWave = combat.wave?.opener && beforeStage !== combat.wave.stage;
+    if (changedWave && plan) plan.points = 0;
     tactic = finishTacticalCast(ctx, skill, plan, landed);
   } finally {
+    combat.blockChantRefund = false;
     combat.currentCastId = 0;
     combat.currentCastPaidAp = 0;
     combat.currentCastDiceRoll = null;
   }
 
-  return { isOverclock, preCastGauge, earlyEnded, mpRestore, tactic };
+  return { isOverclock, preCastGauge, earlyEnded, mpRestore, tactic, combo };
 }
 
 export function useCombatSkill(ctx, skillId) {
@@ -2476,6 +2620,7 @@ export function useCombatSkill(ctx, skillId) {
 
   const st = getEffectiveStats(state, data);
 
+  if (!data.skillsById[skillId]) combat.bloodChantConfirm = null;
   if (
     skillId === 'potion' ||
     skillId === 'antidote' ||
@@ -2487,9 +2632,7 @@ export function useCombatSkill(ctx, skillId) {
     const apCost = freeFlask ? 0 : 1;
     if (combat.ap < apCost) return { ok: false, reason: 'cost' };
 
-    let healMult = 1.0;
-    if (hasActiveCursePenalty(state, data, 'pain_circuit')) healMult *= 0.5;
-    if (hasActiveCursePenalty(state, data, 'deaths_edge')) healMult *= 0.5;
+    let healMult = recoveryRate(state,data);
     if (combat.furnaceFieldActive) healMult *= 0.6;
     healMult *= healingMultiplier(state, combat);
 
@@ -2573,7 +2716,10 @@ export function useCombatSkill(ctx, skillId) {
   }
 
   const elig = getSkillCastEligibility(state, combat, skillId, data);
+  const chant = elig.cost?.chant;
+  combat.bloodChantConfirm = null;
   if (!elig.ok) {
+    if (elig.reason.startsWith('chant_')) return chantBlocked(ctx, elig.reason);
     if (elig.reason === 'frozen') {
       emitGem('annoyed', `어라?! [${elig.skill.name}] 슬롯이 얼어붙어 있잖아! 이번 턴은 다른 스킬 써!`);
     } else if (elig.reason === 'silenced') {
@@ -2584,11 +2730,17 @@ export function useCombatSkill(ctx, skillId) {
     return { ok: false, reason: elig.reason };
   }
 
+  if (chant?.needsConfirmation && !chant.confirmed) {
+    combat.bloodChantConfirm = chant.key;
+    emitGem('panic', `[${elig.skill.name}] HP ${state.hp} → ${chant.remaining} · ${data.stage9Pack.bloodChant.gemDialogues.toggleOnCritical}`);
+    return { ok: false, reason: 'chant_confirm', skillId };
+  }
+
   const preCastAxiomPhase = getAxiomPhase(combat.enemy);
   const castRes = resolvePlayerSkillCast(ctx, elig.skill, elig.cost, st, preCastAxiomPhase);
   if (!castRes.earlyEnded && !ctx.isPreview) {
     if (elig.skill.comboActive) addLog(combat, `[${elig.skill.name}] 연계 · ${elig.skill.combo.desc}`, 'c-cyan');
-    const level = gainSkillMastery(state, elig.skill);
+    const level = gainSkillMastery(state, elig.skill, combat);
     if (level) {
       const notice = level === elig.skill.mastery.branchLevel ? ' · 도서관에서 분기 선택 가능' : '';
       addLog(combat, `[${elig.skill.name}] 숙련 Lv.${level}${notice}`, 'c-gold');
@@ -2596,17 +2748,11 @@ export function useCombatSkill(ctx, skillId) {
   }
 
   checkCombatEnd(ctx);
-  if (!castRes.earlyEnded && !combat.resolved && state.hp > 0 && state.mp < 4) {
-    emitGemDialogue(ctx, 'annoyed', 'mp_empty');
+  if (!castRes.earlyEnded && !combat.resolved && state.hp > 0) {
+    if (chant) emitGem('overclock', data.stage9Pack.bloodChant.gemDialogues.castSuccess);
+    else if (state.mp < 4) emitGemDialogue(ctx, 'annoyed', 'mp_empty');
   }
-  return { ok: true, skillId, isOverclock: castRes.isOverclock };
-}
-
-function computeDotTick(hp, amount) {
-  const curHp = Math.max(0, hp);
-  const dmg = Math.max(0, amount);
-  const hpLoss = Math.min(curHp, dmg);
-  return { amount: dmg, hpLoss, hpAfter: Math.max(0, curHp - dmg) };
+  return { ok: true, skillId, isOverclock: castRes.isOverclock, combo: castRes.combo ?? null, bloodChant: !!chant };
 }
 
 function resolveEndTurnFieldsAndPlayerDots(ctx, endingAp, action) {
@@ -2620,9 +2766,9 @@ function resolveEndTurnFieldsAndPlayerDots(ctx, endingAp, action) {
   combat.playerSilenced = false;
 
   // Field Gimmicks at Turn End
-  const coreCycle = getCoreCycleStage(combat);
+  const coreCycle = combat.chaser?.held ? 0 : getCoreCycleStage(combat);
   let mistAdded = 0;
-  if (action) addLog(combat, '보류 · ' + action.name + ' · ' + action.effect, 'c-cyan');
+  if (action) applyFieldAction(ctx, action);
   if ((combat.toxicFieldActive || coreCycle === 1) && state.hp > 0 && action?.id !== 'vent') {
     mistAdded = coreCycle === 1 ? 2 : combat.mistPoisonPerTurn ?? 2;
     combat.playerPoison += mistAdded;
@@ -2635,7 +2781,7 @@ function resolveEndTurnFieldsAndPlayerDots(ctx, endingAp, action) {
     );
   }
   if (((combat.reactorFieldActive && combat.turn % 3 === 0) || coreCycle === 2) && state.hp > 0) {
-    const drainAmt = coreCycle === 2 ? 8 : 10;
+    const drainAmt = combat.chaser?.held ? 0 : coreCycle === 2 ? 8 : 10;
     const beforeMp = state.mp;
     state.mp = Math.max(0, state.mp - drainAmt);
     const mpLost = beforeMp - state.mp;
@@ -2650,7 +2796,7 @@ function resolveEndTurnFieldsAndPlayerDots(ctx, endingAp, action) {
     addLog(
       combat,
       coreCycle === 2
-        ? `🧬 [B10F 코어 순환: 마력 증발] MP -${mpLost} + 과전류!`
+        ? `🧬 [B10F 코어 순환: 마력 증발] MP -${mpLost}${action?.id === 'ground' ? '' : ' + 과전류!'}`
         : `⚡ [B3F 기관실 폭주] 3턴 마력 증발! MP -${mpLost}${action?.id === 'ground' ? '' : ' + 과전류!'}`,
       'c-amber'
     );
@@ -2685,6 +2831,10 @@ function resolveEndTurnFieldsAndPlayerDots(ctx, endingAp, action) {
         addLog(combat, `🔥 잔여 AP(${endingAp}) 유지로 냉기 -1 해동!`, 'c-cyan');
       }
     }
+  }
+  if (combat.chaser?.counter.blockFieldBurnThisTurn) {
+    const burn = (combat.playerBurn + combat.enemy.burn) * 2;
+    if (burn > 0) applyPlayerDamage(ctx, burn, 'dot', 0, { effectId:'chaser_burn', label:'잔열' });
   }
   // Player Poison & Burn DoTs ('dot' tag — NEVER breaks concentration!)
   if (combat.playerPoison > 0 && state.hp > 0) {
@@ -2722,13 +2872,13 @@ function resolveEndTurnFieldsAndPlayerDots(ctx, endingAp, action) {
 }
 
 function resolveEnemyDots(ctx) {
+  const rates = enemyDotRates(ctx);
   const { combat, addLog } = ctx;
   // Enemy Poison & Burn DoTs
   if (combat.enemy.poison > 0 && combat.enemy.hp > 0) {
     const stacks = combat.enemy.poison;
-    const ePoisonDmg = stacks * 4;
-    const tick = computeDotTick(combat.enemy.hp, ePoisonDmg);
-    combat.enemy.hp = tick.hpAfter;
+    const ePoisonDmg = Math.round(stacks * 4 * rates.poison * wavePower(combat, 'dot'));
+    const tick = { amount:ePoisonDmg, hpLoss:damageTarget(ctx,ePoisonDmg), hpAfter:combat.enemy.hp };
     addLog(combat, `☠️ 적 독 지속 피해! 적 HP -${ePoisonDmg}`, 'c-green');
     combat.enemy.poison = Math.max(0, combat.enemy.poison - 1);
     const killed = combat.enemy.hp <= 0;
@@ -2748,9 +2898,8 @@ function resolveEnemyDots(ctx) {
   }
   if (combat.enemy.burn > 0 && combat.enemy.hp > 0) {
     const stacks = combat.enemy.burn;
-    const eBurnDmg = stacks * 5;
-    const tick = computeDotTick(combat.enemy.hp, eBurnDmg);
-    combat.enemy.hp = tick.hpAfter;
+    const eBurnDmg = Math.round(stacks * 5 * rates.burn * wavePower(combat, 'dot'));
+    const tick = { amount:eBurnDmg, hpLoss:damageTarget(ctx,eBurnDmg), hpAfter:combat.enemy.hp };
     addLog(combat, `🔥 적 화상 지속 피해! 적 HP -${eBurnDmg}`, 'c-amber');
     combat.enemy.burn = Math.max(0, combat.enemy.burn - 1);
     const killed = combat.enemy.hp <= 0;
@@ -2775,6 +2924,11 @@ function resolveEndTurnBeforeEnemy(ctx, hold) {
   const { state, combat, bus, addLog } = ctx;
   // Snapshot ending AP before turn-end hooks modify or bank AP
   const endingAp = combat.ap;
+  if (combat.chaser) holdOffChaser(combat, action);
+  if (combat.wave) {
+    prepareWave(ctx, action);
+    waveBreak(ctx);
+  }
   if (combat.tactics) resolveTacticalBreak(ctx, getEffectiveStats(state, ctx.data).maxMp);
 
   // 1. Player turn-end hooks
@@ -2810,6 +2964,11 @@ function resolveEndTurnBeforeEnemy(ctx, hold) {
 
   resolveEndTurnFieldsAndPlayerDots(ctx, endingAp, action);
   resolveEnemyDots(ctx);
+  // A poisonous tick can finish a core or the final member of a swarm.
+  if (combat.wave && combat.tactics.posture >= combat.tactics.threshold && !combat.tactics.exposed) {
+    waveBreak(ctx);
+    resolveTacticalBreak(ctx, getEffectiveStats(state, ctx.data).maxMp);
+  }
 
   const out3 = getCombatOutcomeBeforeRewards(state, combat);
   if (out3) return { outcome: out3, stoppedAt: 'dots' };
@@ -2830,6 +2989,8 @@ export function endPlayerTurn(ctx, {hold = false} = {}) {
   const st = getEffectiveStats(state, data);
   const snap = computeEnemyIntentSnapshot(state, data, combat);
   const intent = snap.intent;
+  if (combat.chaser) afterChaserIntent(ctx, intent);
+  if (snap.hasAttack) combat.quench = 0;
   combat.enemy.reflect = false;
   if (combat.enemy.armorShatteredTurns > 0) combat.enemy.armorShatteredTurns -= 1;
 
@@ -2865,13 +3026,13 @@ export function endPlayerTurn(ctx, {hold = false} = {}) {
     addLog(
       combat,
       combat.turn % 2 === 1
-        ? '🪐 [그라비온: 홀수 턴 중력 반전] 보호막 무효화 강습!'
+        ? (snap.halfPierce ? '🪐 중력 반전 · 교란으로 관통률 50%!' : '🪐 [그라비온: 홀수 턴 중력 반전] 보호막 무효화 강습!')
         : '🪐 [그라비온: 짝수 턴 중력 고정] 회피 불가 필중 강습!',
       'c-red'
     );
   } else if (intent.type === 'axiom_judgment' && snap.pierceShield) {
     addLog(combat, '⚖️ [액시엄 2P 공리] 보호막 관통 심판 강습!', 'c-red');
-  } else if (intent.type === 'sever_calc' && combat.calcGauge >= 50) {
+  } else if (!combat.chaser && intent.type === 'sever_calc' && combat.calcGauge >= 50) {
     const severed = combat.calcGauge;
     combat.calcGauge = 0;
     addLog(combat, `✂️ [술식 절단!] 연산 게이지 ${severed} 강제 초기화 + 절단 피해!`, 'c-red');
@@ -2896,6 +3057,7 @@ export function endPlayerTurn(ctx, {hold = false} = {}) {
   combat.enemyWeakenedThisHit = false;
   if (combat.enemyWeakened && snap.rawDmg > 0) {
     combat.enemyWeakened = false;
+    combat.weakenPct = 0;
     combat.enemyWeakenedThisHit = true;
   }
 
@@ -2922,7 +3084,17 @@ export function endPlayerTurn(ctx, {hold = false} = {}) {
       );
       bus.emit('onDodge', { ctx, intent }, 0);
     } else {
-      const dmgRes = applyPlayerDamage(ctx, outgoingDmg, 'external_attack', 0, { pierceShield });
+      const dmgRes = { hpLoss:0, blocked:0 };
+      const fullFocus = combat.wave?.id === SWARM && combat.guardFocus;
+      for (const raw of snap.hits) {
+        if (fullFocus) combat.guardFocus = true;
+        const part = applyPlayerDamage(ctx, raw, 'external_attack', 0, {
+          pierceShield, halfPierce:snap.halfPierce, nonLethal:combat.wave?.opener,
+        });
+        dmgRes.hpLoss += part.hpLoss;
+        dmgRes.blocked += part.blocked;
+        if (state.hp <= 0 || combat.enemy.hp <= 0) break;
+      }
       const statusResist = st.silenceImmune && rng() < 0.5;
       if (dmgRes.hpLoss > 0 || dmgRes.blocked > 0) {
         if (intent.poison && dmgRes.hpLoss > 0 && !statusResist) {
@@ -2974,7 +3146,7 @@ export function endPlayerTurn(ctx, {hold = false} = {}) {
     }
   }
 
-  if (intent.freezeSlot && combat.enemy.hp > 0 && state.equippedSkills.length > 0) {
+  if (intent.freezeSlot && combat.heldAction !== 'thaw' && combat.enemy.hp > 0 && state.equippedSkills.length > 0) {
     if (st.cryoImmune) {
       addLog(combat, '🧥 [냉동 서고의 외투] 스킬 슬롯 동결 완전 면역!', 'c-cyan');
     } else {
@@ -3002,6 +3174,7 @@ export function endPlayerTurn(ctx, {hold = false} = {}) {
   }
 
   combat.enemyGazeInterrupted = false;
+  if (combat.wave) finishWaveTurn(ctx);
 
   if (checkCombatEnd(ctx)) return { ended: true, outcome: combat.outcome };
 
@@ -3018,12 +3191,23 @@ export function endPlayerTurn(ctx, {hold = false} = {}) {
 export function fleeCombat(ctx) {
   const { state, data, combat, emitGem } = ctx;
   if (!combat || combat.resolved) return { fled: false, reason: 'inactive' };
-  if (hasActiveCursePenalty(state, data, 'taboo_greed')) {
+  if (combat.practice) {
+    combat.resolved = true;
+    combat.outcome = 'fled';
+    emitGem('smug', '모의전 종료! 원래 장비와 소지품 그대로 도서관에 돌아왔어.');
+    return { fled: true };
+  }
+  if (hasActiveCursePenalty(state, data, 'taboo_greed') || curse(state,data,'ff_greed_tempo','fleeBlocked')) {
     emitGem('annoyed', '[금기의 탐욕] 저주 때문에 도주 불가거든?! 끝까지 싸워!');
     return { fled: false, reason: 'taboo_greed' };
   }
   combat.resolved = true;
   combat.outcome = 'fled';
+  if (combat.chaser) {
+    state.expedition.noise = data.stage9Pack.chasers.noiseRules.fleeReducesNoiseTo;
+    state.expedition.pursuitActive = false;
+    state.expedition.pursuerEscaped = true;
+  } else makeNoise(state);
   returnPlayerToFloorSpawn(state, combat.floorId);
   emitGem(
     'panic',
@@ -3047,6 +3231,22 @@ export function checkCombatEnd(ctx) {
   const preOutcome = getCombatOutcomeBeforeRewards(state, combat);
   if (!combat || combat.resolved) return true;
   if (!preOutcome) return false;
+  if (combat.practice) {
+    combat.resolved = true;
+    combat.outcome = preOutcome;
+    const won = preOutcome === 'victory';
+    emitGem(won ? 'happy' : 'smug', `모의전 ${won ? '승리' : '패배'} · ${combat.turn}턴 · 전리품과 도감 기록은 남지 않아.`);
+    return true;
+  }
+  if (combat.pursuit) {
+    const active = pursuer(state);
+    if (!active.ready || active.mobId !== combat.mobId) {
+      combat.resolved = true;
+      combat.outcome = 'escaped';
+      return true;
+    }
+  }
+  settleLibraryMastery(ctx);
   // Event debt survives fleeing and is settled only by a decisive outcome.
   if (state.carryEnemyShield) state.carryEnemyShield = 0;
   const dropMobId = data.monstersById[combat.enemy.id]?.baseId || combat.enemy.id;
@@ -3060,44 +3260,53 @@ export function checkCombatEnd(ctx) {
     state.winStreak = (state.winStreak || 0) + 1;
     recordCodexEncounter(state, combat.enemy.id, true);
 
-    const greed = findEquippedEngraving(state, 'taboo_greed');
-    let goldMult = greed ? 1 + st.activeCurses * (greed.state === 'purified' ? 0.15 : 0.3) : 1;
-    const commonGoldCount = getAllEquippedEngravings(state).filter(
-      (e) => e.id === 'c_gold_1'
-    ).length;
-    if (commonGoldCount > 0) goldMult += 0.1 * commonGoldCount;
+    const goldMult = goldFromEngravings(state,data,st.activeCurses);
     const contractCount = combat.contracts?.length ?? 0;
-    const rewardPct = 100 + 15 * contractCount;
-    const gGain = Math.round(combat.enemy.gold * goldMult * 0.4 * rewardPct / 100);
-    const sGain = Math.round(combat.enemy.shards * 0.4 * rewardPct / 100);
+    const regularContracts = (combat.contracts || []).filter(c => c !== 'fatigue').length;
+    const rewardPct = 100 + 15 * regularContracts + 18 * (contractCount - regularContracts);
+    const pendingHunter = combat.pursuit && pursuer(state);
+    const hunter = pendingHunter?.ready ? pendingHunter : null;
+    if (hunter) state.expedition.pursuerDefeated = true;
+    if (combat.chaser) {
+      state.expedition.noise = data.stage9Pack.chasers.noiseRules.resetNoiseOnDefeatTo;
+      state.expedition.pursuitActive = state.expedition.pursuerEscaped = false;
+    }
+    const gGain = combat.chaser ? Math.round(combat.enemy.gold * goldMult * rewardPct / 100) : Math.round(combat.enemy.gold * goldMult * 0.4 * rewardPct / 100) + (hunter?.gold || 0);
+    const sGain = combat.chaser ? Math.round(combat.enemy.shards * rewardPct / 100) : Math.round(combat.enemy.shards * 0.4 * rewardPct / 100) + (hunter?.shards || 0);
 
     state.gold += gGain;
     state.shards += sGain;
+    state.stones = (state.stones || 0) + 1;
     if (contractCount) addCombatLog(combat, `계약 ${contractCount}개 승리 보상 · 골드 +${gGain}, 파편 +${sGain}`, 'c-gold');
     state.exp += combat.enemy.exp;
     state.mp = Math.min(st.maxMp, state.mp + cc.mpPostCombatRegen);
 
-    state.materials = state.materials || {};
-    let materialKey = null;
-    if (['정예', '수문장', '최종 보스'].includes(combat.enemy.tier)) {
-      const mKey = FLOOR_MATERIAL_KEYS[combat.floorId];
-      if (mKey) {
-        state.materials[mKey] = (state.materials[mKey] || 0) + 1;
-        materialKey = mKey;
-      }
-    }
+    // The guardian of the elite room can have a normal or ambush base template.
+    const materialKey = combat.pursuit ? null : rollFloorMaterial(
+      state, combat.floorId, combat.eliteRoom ? '정예' : combat.enemy.tier, rng
+    );
 
     let droppedRelicLabel = null;
     let droppedRelicRarity = null;
-    if (!combat.enemy.noRelicDrop) {
+    const previousBookCount = state.skillBooks?.length || 0;
+    let chaserLoot;
+    if (hunter) {
+      droppedRelicLabel = hunter.name + '의 추격 전리품';
+      const relic = grantUnidentifiedRelic(state, {
+        kind: 'gear', source: 'elite', floorId: combat.floorId, label: droppedRelicLabel,
+        mobId: dropMobId, dropDepth: combat.dropDepth,
+      }, combat.chaser ? () => 0 : rng, data);
+      if (combat.chaser) chaserLoot = grantChaserRewards(ctx, hunter, relic);
+      droppedRelicRarity = relic.rolledRarity;
+    } else if (!combat.enemy.noRelicDrop) {
       const dropSource = TIER_TO_DROP_SOURCE[combat.enemy.tier] || null;
       if (!dropSource) {
         console.warn(
           `[combat] Unregistered enemy tier for relic drop: ${combat.enemy.id} (${combat.enemy.tier})`
         );
       } else {
-        const relicEyeMult = getRelicEyeMultiplier(state);
-        const kind = rollPrimaryRelicDrop(dropSource, { rng, relicEyeMult, contractCount });
+        const relicEyeMult = getRelicEyeMultiplier(state,data);
+        const kind = rollPrimaryRelicDrop(dropSource, { rng, relicEyeMult, contractCount: regularContracts });
         if (kind) {
           droppedRelicLabel =
             kind === 'gear'
@@ -3119,15 +3328,16 @@ export function checkCombatEnd(ctx) {
       }
     }
 
-    const droppedSkillBook = tryDropSkillBook(state, data, {
+    const droppedSkillBook = chaserLoot ? chaserLoot.book : tryDropSkillBook(state, data, {
       floorId: combat.floorId,
       mobId: dropMobId,
       tier: combat.enemy.tier,
       source: 'combat',
       rng,
     });
-    if (droppedSkillBook) {
-      addCombatLog(combat, `📘 [스킬북 획득!] [${droppedSkillBook.name}] 스킬북을 손에 넣었다!`, 'c-gold');
+    const droppedBooks = (state.skillBooks || []).slice(previousBookCount).map(id => data.skillsById[id]);
+    for (const skill of droppedBooks) {
+      addCombatLog(combat, `📘 [스킬북 획득!] [${skill.name}] 스킬북을 손에 넣었다!`, 'c-gold');
     }
 
     bus.emit(
@@ -3174,6 +3384,7 @@ export function checkCombatEnd(ctx) {
         shardsGained: sGain,
         expGained: combat.enemy.exp,
         materialGained: materialKey,
+        stonesGained: 1,
         leveledUp,
         fromLv: prevLv,
         toLv: state.lv,
@@ -3181,16 +3392,18 @@ export function checkCombatEnd(ctx) {
         newSkills,
         droppedRelicLabel,
         droppedRelicRarity,
-        droppedSkillBook,
+        droppedSkillBook, chaserExtras:chaserLoot?.notes,
       });
     }
 
     const relicNote = droppedRelicLabel
       ? ` + [${droppedRelicLabel}${droppedRelicRarity ? ` · ${droppedRelicRarity}` : ''}] 득템!`
       : '';
-    const bookNote = droppedSkillBook ? ` + [📘 스킬북: ${droppedSkillBook.name}]!` : '';
+    const bookNote = droppedBooks.map(sk => ` + [📘 스킬북: ${sk.name}]!`).join('');
     const finalStats = getEffectiveStats(state, data);
-    if (leveledUp) {
+    if (combat.chaser) {
+      emitGem('happy', hunter.gemDialogue.defeat);
+    } else if (leveledUp) {
       emitGem(
         'overclock',
         pickDialogue(data, 'level_up', {
@@ -3222,14 +3435,9 @@ export function checkCombatEnd(ctx) {
     state.winStreak = 0;
     state.hp = Math.round(st.maxHp * 0.5);
     state.mp = st.maxMp;
-    state.gold = Math.max(0, state.gold - 15);
+    const lossNotice = settleDefeat(state);
     returnToTown(state, 'hub');
-    emitGem(
-      'panic',
-      pickDialogue(data, 'defeat', {
-        fallback: '으아악! 강제 귀환당했어... 치료비 15골드 뜯겼잖아?! 도시에서 정비하고 복수하러 가자!',
-      })
-    );
+    emitGem('panic', lossNotice);
     return true;
   }
 

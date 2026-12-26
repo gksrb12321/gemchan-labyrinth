@@ -1,0 +1,1358 @@
+{
+  "meta": {
+    "file": "stage9-expansion-pack.json",
+    "schemaVersion": "9.2-expansion",
+    "targetSaveVersion": 9,
+    "compatibleBaseCommit": "68b3942",
+    "description": "Stage 9 2차 확장 팩: 동일 각인 승급(I→III), 금기 융합 10종, 도시 시설 영구 투자 4종(Lv.1~5), 혈액 영창 규칙, 소음 3 층별 추격자 10종(B1F~B10F), 1:1 모바일 UI 호환 보스·정예용 소환체·연속 웨이브 변칙 기믹 5종",
+    "globalGuards": {
+      "maxBonusApPerTurn": 2,
+      "maxCurrentAp": 4,
+      "maxTriggerDepth": 5,
+      "allowInfiniteApRefund": false,
+      "allowEnhanceDowngrade": false,
+      "allowFreeRewards": false,
+      "preserveCombatDialogueBarHeightPx": 34,
+      "preserveOneVsOneMobileCockpit": true
+    },
+    "officialTerms": {
+      "focusProtect": "집중 보호",
+      "focusBreak": "집중 끊김",
+      "focusMaintain": "집중 유지",
+      "enemyPoise": "자세",
+      "apHoldAction": "보류"
+    }
+  },
+  "engravingPromotions": {
+    "maxRank": 3,
+    "rankLabels": ["I", "II", "III"],
+    "rules": {
+      "requireExplicitUids": true,
+      "disallowSameUid": true,
+      "excludeEquippedLockedOrPreset": true,
+      "preserveBaseStateAndProgress": true,
+      "purifiedEffectivenessRatio": 0.5,
+      "overcomeKeepsZeroCurse": true,
+      "guaranteedSuccess": true,
+      "downgradeOnFail": false,
+      "forbiddenFusionPromotable": false,
+      "mutationResetNote": "승급한 각인을 변이 재료로 투입하면 승급 단계는 변이 결과에 계승되지 않음",
+      "neverScaleFields": [
+        "apRefund",
+        "bonusAp",
+        "firstTurnBonusAp",
+        "triggerLimitPerTurn",
+        "freeCastLimit",
+        "maxTriggerDepth"
+      ]
+    },
+    "steps": [
+      {
+        "fromRank": 1,
+        "toRank": 2,
+        "label": "I → II",
+        "materialRequirement": {
+          "sameEngravingId": true,
+          "count": 1,
+          "minRank": 1
+        },
+        "costByTier": {
+          "common": { "gold": 60, "shards": 85, "catalysts": 0 },
+          "rare": { "gold": 120, "shards": 160, "catalysts": 0 },
+          "mutated": { "gold": 260, "shards": 320, "catalysts": 1 }
+        },
+        "defaultBenefitMultiplier": 1.2,
+        "activeCurseNumericMultiplier": 1.1,
+        "unovercomeTargetDelta": 2,
+        "alchemyProficiencyXp": 6
+      },
+      {
+        "fromRank": 2,
+        "toRank": 3,
+        "label": "II → III",
+        "materialRequirement": {
+          "sameEngravingId": true,
+          "count": 1,
+          "minRank": 2,
+          "altMaterial": { "count": 2, "minRank": 1 }
+        },
+        "costByTier": {
+          "common": { "gold": 150, "shards": 210, "catalysts": 0 },
+          "rare": { "gold": 280, "shards": 360, "catalysts": 1 },
+          "mutated": { "gold": 520, "shards": 640, "catalysts": 2 }
+        },
+        "defaultBenefitMultiplier": 1.45,
+        "activeCurseNumericMultiplier": 1.2,
+        "unovercomeTargetDelta": 3,
+        "alchemyProficiencyXp": 12
+      }
+    ],
+    "scalingTable": {
+      "c_atk_1": { "tier": "common", "benefitByRank": { "atk": [2, 3, 4] } },
+      "c_atk_2": { "tier": "common", "benefitByRank": { "atk": [4, 5, 7] } },
+      "c_calc_1": { "tier": "common", "benefitByRank": { "calc": [3, 4, 6] } },
+      "c_calc_2": { "tier": "common", "benefitByRank": { "calc": [6, 8, 10] } },
+      "c_agi_1": { "tier": "common", "benefitByRank": { "agi": [3, 4, 6] } },
+      "c_def_1": { "tier": "common", "benefitByRank": { "def": [2, 3, 4], "maxHp": [5, 7, 10] } },
+      "c_hp_1": { "tier": "common", "benefitByRank": { "maxHp": [12, 16, 22] } },
+      "c_mp_1": { "tier": "common", "benefitByRank": { "maxMp": [8, 11, 15] } },
+      "c_crit_1": { "tier": "common", "benefitByRank": { "critRatePct": [4, 5, 7] } },
+      "c_dodge_1": { "tier": "common", "benefitByRank": { "dodgeRatePct": [4, 5, 7] } },
+      "c_shield_1": { "tier": "common", "benefitByRank": { "shieldGainPct": [10, 13, 17] } },
+      "c_gold_1": { "tier": "common", "benefitByRank": { "combatGoldPct": [10, 13, 17] } },
+      "overload": {
+        "tier": "rare",
+        "benefitByRank": { "spellDmgPct": [35, 42, 50] },
+        "curseByRank": { "endTurnSelfHpPct": [6, 7, 8] },
+        "targetByRank": [15, 17, 20],
+        "curseNote": "자해(self_curse, 집중 유지)"
+      },
+      "runaway_chant": {
+        "tier": "rare",
+        "benefitByRank": { "overclockDmgPct": [40, 48, 58] },
+        "curseByRank": { "nextTurnApPenalty": [1, 1, 1] },
+        "targetByRank": [5, 7, 10]
+      },
+      "glass_cannon": {
+        "tier": "rare",
+        "benefitByRank": { "allDmgPct": [30, 36, 44] },
+        "curseByRank": { "incomingDmgPct": [25, 28, 32] },
+        "targetByRank": [3, 5, 8]
+      },
+      "mana_compress": {
+        "tier": "rare",
+        "benefitByRank": { "ap2SkillDmgPct": [45, 54, 65] },
+        "curseByRank": { "skillMpAdd": [3, 4, 4] },
+        "targetByRank": [1, 2, 3]
+      },
+      "executioner_verdict": {
+        "tier": "rare",
+        "benefitByRank": { "lowHpEnemyDmgPct": [50, 60, 72] },
+        "curseByRank": { "highHpEnemyDmgPenaltyPct": [20, 22, 25] },
+        "targetByRank": [2, 4, 7]
+      },
+      "unstable_amp": {
+        "tier": "rare",
+        "benefitByRank": { "critDmgPct": [60, 72, 86] },
+        "curseByRank": { "nonCritMpLoss": [4, 5, 5] },
+        "targetByRank": [6, 8, 10]
+      },
+      "pain_circuit": {
+        "tier": "rare",
+        "benefitByRank": { "mpGain": [8, 10, 12], "calcGain": [15, 18, 22] },
+        "curseByRank": { "healPenaltyPct": [50, 55, 60] },
+        "targetByRank": [3, 5, 8]
+      },
+      "blade_flash": {
+        "tier": "rare",
+        "benefitByRank": { "critLightningAtkPct": [45, 54, 65] },
+        "curseByRank": { "startTurnMpLoss": [4, 5, 5] },
+        "targetByRank": [6, 8, 11]
+      },
+      "counter_barrier": {
+        "tier": "rare",
+        "benefitByRank": { "breakCounterAtkPct": [80, 96, 115], "calcGain": [20, 24, 28] },
+        "curseByRank": { "defPenalty": [6, 7, 8] },
+        "targetByRank": [5, 7, 10]
+      },
+      "mana_siphon": {
+        "tier": "rare",
+        "benefitByRank": { "killMpGain": [15, 18, 22], "killHpGain": [8, 10, 12] },
+        "curseByRank": { "naturalMpRegenBlocked": [true, true, true] },
+        "targetByRank": [3, 5, 7]
+      },
+      "status_converter": {
+        "tier": "rare",
+        "benefitByRank": { "dmgPctPerDebuff": [12, 14, 17], "maxDmgPct": [60, 70, 85] },
+        "curseByRank": { "startSelfPoison": [2, 2, 3] },
+        "targetByRank": [5, 7, 10]
+      },
+      "mad_chain": {
+        "tier": "rare",
+        "benefitByRank": { "thirdSkillAp0LimitPerTurn": [1, 1, 1], "thirdSkillDmgBonusPct": [0, 14, 28] },
+        "curseByRank": { "lowMpEndTurnSelfHp": [6, 7, 8] },
+        "targetByRank": [3, 5, 8],
+        "curseNote": "AP 0 발동 턴당 1회 고정 · 자해(self_curse, 집중 유지)"
+      },
+      "breaker_wedge": {
+        "tier": "rare",
+        "benefitByRank": { "barrierDmgMult": [2.5, 2.9, 3.4] },
+        "curseByRank": { "incomingDmgPct": [20, 23, 26] },
+        "targetByRank": [4, 6, 9]
+      },
+      "phys_convert": {
+        "tier": "rare",
+        "benefitByRank": { "armorPenPct": [20, 26, 34] },
+        "curseByRank": { "calcGainPenaltyPct": [25, 28, 30] },
+        "targetByRank": [3, 5, 8]
+      },
+      "weakness_sight": {
+        "tier": "rare",
+        "benefitByRank": { "telegraphedCritGuaranteed": [true, true, true], "telegraphedPoiseBonusPct": [0, 18, 35] },
+        "curseByRank": { "normalTurnDmgPenaltyPct": [15, 17, 20] },
+        "targetByRank": [5, 7, 10]
+      },
+      "toxin_inject": {
+        "tier": "rare",
+        "benefitByRank": { "enemyPoisonAdd": [2, 2, 3], "poisonTickBonusPct": [0, 18, 30] },
+        "curseByRank": { "directHitPenaltyPct": [25, 28, 30] },
+        "targetByRank": [3, 5, 8]
+      },
+      "flame_engrave": {
+        "tier": "rare",
+        "benefitByRank": { "critEnemyBurnAdd": [3, 3, 4], "burnTickBonusPct": [0, 18, 30] },
+        "curseByRank": { "selfBurnEvery2Turns": [1, 1, 2] },
+        "targetByRank": [2, 4, 6]
+      },
+      "frost_shackle": {
+        "tier": "rare",
+        "benefitByRank": { "weakenChancePct": [30, 36, 45], "enemyAtkReducePct": [30, 34, 38] },
+        "curseByRank": { "agiPenalty": [6, 7, 8] },
+        "targetByRank": [4, 6, 9]
+      },
+      "wraith_step": {
+        "tier": "rare",
+        "benefitByRank": { "dodgeRatePct": [25, 28, 32], "dodgeCounterAtkPct": [80, 96, 115] },
+        "curseByRank": { "maxHpPenaltyPct": [20, 22, 25] },
+        "targetByRank": [5, 7, 10]
+      },
+      "iron_price": {
+        "tier": "rare",
+        "benefitByRank": { "shieldGainPct": [45, 54, 65] },
+        "curseByRank": { "atkPenaltyPct": [15, 17, 20] },
+        "targetByRank": [1, 2, 3]
+      },
+      "taboo_greed": {
+        "tier": "rare",
+        "benefitByRank": { "dmgPctPerCurse": [15, 18, 22], "goldPctPerCurse": [30, 36, 44] },
+        "curseByRank": { "fleeBlocked": [true, true, true], "incomingCritPct": [15, 18, 22] },
+        "targetByRank": [3, 5, 8]
+      },
+      "blitz_tempo": {
+        "tier": "rare",
+        "benefitByRank": { "turn1to2DmgPct": [25, 32, 42], "firstTurnBonusAp": [1, 1, 1] },
+        "curseByRank": { "turn4PlusIncomingPctPerTurn": [10, 12, 14], "maxIncomingPct": [30, 36, 42] },
+        "targetByRank": [4, 6, 9],
+        "curseNote": "첫 턴 AP +1 고정(추가 상승 없음)"
+      },
+      "deaths_edge": {
+        "tier": "rare",
+        "benefitByRank": { "thresholdHpPct": [25, 28, 32], "finalDmgMult": [1.8, 2.0, 2.25], "mpDiscountPct": [100, 100, 100] },
+        "curseByRank": { "healPenaltyPct": [50, 55, 60] },
+        "targetByRank": [1, 2, 3]
+      },
+      "relic_eye": {
+        "tier": "rare",
+        "benefitByRank": { "relicDropRelPct": [40, 50, 62], "normalEngravingCapPct": [5, 5, 5] },
+        "curseByRank": { "maxMpPenalty": [15, 17, 20] },
+        "targetByRank": [5, 7, 10]
+      }
+    },
+    "gemDialogues": {
+      "promoteToII": "같은 각인 둘을 정밀 공명시켰어! Rank II 완성, 효율이 확 달라졌지♡",
+      "promoteToIII": "Rank III 정점 승급 완료!! 이 정도 밀도면 고대 마도사들도 기절할걸?",
+      "blockedEquippedOrLocked": "장착 중이거나 잠긴 각인은 재료로 못 태워! 보관함으로 빼고 골라 줘~"
+    }
+  },
+  "forbiddenFusions": {
+    "rules": {
+      "activeCurseCountPerFusion": 2,
+      "purifiable": false,
+      "overcomable": false,
+      "promotable": false,
+      "requireBothInBagByUid": true,
+      "allowCommonEngravings": false,
+      "guaranteedSuccess": true,
+      "maxEquippedForbiddenFusions": 2,
+      "nonOverlappingWithMutationRecipes": true
+    },
+    "recipes": [
+      {
+        "id": "ff_crimson_overclock",
+        "name": "금기: 적열 오버클럭",
+        "ingredients": ["overload", "runaway_chant"],
+        "cost": { "gold": 460, "shards": 420, "catalysts": 2 },
+        "activeCurseCount": 2,
+        "purifiable": false,
+        "overcomable": false,
+        "hooks": ["onSkillCast", "onHit", "onTurnStart", "onTurnEnd"],
+        "optDesc": "주문 위력 +50%, 오버클럭 배율 +0.45(총 2.05배) 및 적 자세 피해 +35%",
+        "curseDesc": "오버클럭 시 최대 HP 10% 자해(self_curse, 집중 유지) + 다음 턴 AP -1 · 매 턴 종료 최대 HP 6% 자해(집중 유지)",
+        "effect": { "spellDmgPct": 50, "overclockMultAdd": 0.45, "poiseDmgPct": 35 },
+        "penalty": {
+          "onOverclockSelfHpPct": 10,
+          "onOverclockNextTurnApPenalty": 1,
+          "endTurnSelfHpPct": 6,
+          "sourceType": "self_curse",
+          "preservesConcentration": true
+        },
+        "gemDialogue": {
+          "onCraft": "과부하랑 폭주를 억지로 엮었다고?! 화력은 미쳤는데 내 피가 남아날까 몰라~",
+          "onTrigger": "적열 오버클럭 점화!! 집중 유지 확인, 타버리기 전에 먼저 끝내자♡"
+        }
+      },
+      {
+        "id": "ff_execution_glass",
+        "name": "금기: 단두대 유리심장",
+        "ingredients": ["glass_cannon", "executioner_verdict"],
+        "cost": { "gold": 480, "shards": 440, "catalysts": 2 },
+        "activeCurseCount": 2,
+        "purifiable": false,
+        "overcomable": false,
+        "hooks": ["onHit", "onTakeDamage"],
+        "optDesc": "모든 피해 +35%, HP 50% 이하 적에게 추가 피해 +60% (합연산 상한 +95%)",
+        "curseDesc": "받는 외부 공격 피해 +40%, HP 80% 이상 적 피해 -20%, 집중 끊김 시 연산 손실 45로 증가",
+        "effect": { "allDmgPct": 35, "enemyBelowHpPct": 50, "executeBonusDmgPct": 60, "additiveCapPct": 95 },
+        "penalty": {
+          "incomingExternalDmgPct": 40,
+          "enemyAboveHpPct": 80,
+          "openingDmgPenaltyPct": 20,
+          "focusBreakCalcLoss": 45
+        },
+        "gemDialogue": {
+          "onCraft": "단두대 유리심장 완성! 스치면 즉사지만 반피 아래 적은 종잇장이야♡",
+          "onTrigger": "체력 절반 뚫었지? 집중 보호만 챙기고 단숨에 목 베러 간다!"
+        }
+      },
+      {
+        "id": "ff_mana_singularity",
+        "name": "금기: 특이점 압축 영창",
+        "ingredients": ["mana_compress", "unstable_amp"],
+        "cost": { "gold": 440, "shards": 400, "catalysts": 2 },
+        "activeCurseCount": 2,
+        "purifiable": false,
+        "overcomable": false,
+        "hooks": ["onSkillCast", "onHit", "onCrit"],
+        "optDesc": "AP 2 스킬 위력 +55%, 치명타 피해 +75%p (배율 2.25배)",
+        "curseDesc": "모든 스킬 MP 소모 +5 · 비치명타 적중 시 MP -6 및 최대 HP 4% 자해(self_curse, 집중 유지)",
+        "effect": { "ap2SkillDmgPct": 55, "critDmgPctAdd": 75 },
+        "penalty": {
+          "allSkillMpAdd": 5,
+          "nonCritMpLoss": 6,
+          "nonCritSelfHpPct": 4,
+          "sourceType": "self_curse",
+          "preservesConcentration": true
+        },
+        "gemDialogue": {
+          "onCraft": "마력 압축에 불안정 증폭까지?! 치명타 안 터지면 MP가 통째로 증발하겠네!",
+          "onTrigger": "특이점 치명타 적중!! 계산 오차 제로, 이게 진짜 한 방이지♡"
+        }
+      },
+      {
+        "id": "ff_plague_pyre",
+        "name": "금기: 역병 화장로",
+        "ingredients": ["toxin_inject", "flame_engrave"],
+        "cost": { "gold": 450, "shards": 410, "catalysts": 2 },
+        "activeCurseCount": 2,
+        "purifiable": false,
+        "overcomable": false,
+        "hooks": ["onHit", "onCrit", "onTurnEnd"],
+        "optDesc": "직접 공격 시 적 독 +2·화상 +2 동시 부여 · 독·화상 동시 보유 적에게 지속 피해 +45%",
+        "curseDesc": "직접 타격 피해 -30% · 매 턴 종료 본인 독 +1, 화상 +1 누적(dot, 집중 유지)",
+        "effect": { "applyEnemyPoison": 2, "applyEnemyBurn": 2, "dualStatusDotBonusPct": 45 },
+        "penalty": {
+          "directHitDmgPenaltyPct": 30,
+          "endTurnSelfPoison": 1,
+          "endTurnSelfBurn": 1,
+          "sourceType": "dot",
+          "preservesConcentration": true
+        },
+        "gemDialogue": {
+          "onCraft": "독이랑 불을 한 그릇에 끓여 놨어! 적보다 내가 먼저 녹지 않게 해독 챙겨~",
+          "onTrigger": "역병 화장로 점화! 지속 피해는 집중 유지니까 끝까지 태워 버리자♡"
+        }
+      },
+      {
+        "id": "ff_abyssal_aegis",
+        "name": "금기: 심연의 파쇄 반격",
+        "ingredients": ["counter_barrier", "weakness_sight"],
+        "cost": { "gold": 500, "shards": 460, "catalysts": 2 },
+        "activeCurseCount": 2,
+        "purifiable": false,
+        "overcomable": false,
+        "hooks": ["onHit", "onShieldBreak"],
+        "optDesc": "강공 예고 적 공격 시 확정 치명타 + 자세 피해 +40% · 보호막 파괴 시 공격력 120% 반격 및 연산 +25",
+        "curseDesc": "방어력 -10 고정 감소 · 일반 예고 턴 공격 피해 -20% · 보호막 파괴 시 보유 집중 보호 1회 소멸",
+        "effect": {
+          "telegraphedForcedCrit": true,
+          "telegraphedPoiseDmgPct": 40,
+          "shieldBreakCounterAtkPct": 120,
+          "shieldBreakCalcGain": 25
+        },
+        "penalty": {
+          "defPenalty": 10,
+          "normalTurnDmgPenaltyPct": 20,
+          "consumeFocusProtectOnShieldBreak": true
+        },
+        "gemDialogue": {
+          "onCraft": "방어력을 깎아서 반격 화력을 쥐어짰네? 보호막 깨지는 타이밍 계산 못 하면 큰일 나!",
+          "onTrigger": "방벽 파열 반격 성공!! 네 자세도 같이 부숴 줄게♡"
+        }
+      },
+      {
+        "id": "ff_phantom_siphon",
+        "name": "금기: 망령의 MP 착취",
+        "ingredients": ["wraith_step", "mana_siphon"],
+        "cost": { "gold": 520, "shards": 480, "catalysts": 2 },
+        "activeCurseCount": 2,
+        "purifiable": false,
+        "overcomable": false,
+        "hooks": ["onTurnStart", "onDodge", "onTakeDamage", "onKill"],
+        "optDesc": "회피율 +28%p(통상 상한 75% 준수), 회피 시 공격력 95% 반격 + MP +10 · 처치 시 MP +18, HP +10",
+        "curseDesc": "최대 HP -28% · 턴당 자연 MP 회복 불가 · 회피 실패 피격 시 받는 피해 +20%",
+        "effect": {
+          "dodgeRatePct": 28,
+          "respectNormalDodgeCap75": true,
+          "dodgeCounterAtkPct": 95,
+          "dodgeMpGain": 10,
+          "killMpGain": 18,
+          "killHpGain": 10
+        },
+        "penalty": {
+          "maxHpPenaltyPct": 28,
+          "naturalMpRegenBlocked": true,
+          "hitOnFailedDodgeDmgPct": 20
+        },
+        "gemDialogue": {
+          "onCraft": "체력도 MP 자연 회복도 버리고 회피에 올인?! 1밀리라도 스치면 진짜 아파!",
+          "onTrigger": "후훗, 빗나갔지롱~ 반격에 MP 회수까지 깔끔하게 챙겼어♡"
+        }
+      },
+      {
+        "id": "ff_frost_iron_vow",
+        "name": "금기: 동토 철벽 서약",
+        "ingredients": ["frost_shackle", "iron_price"],
+        "cost": { "gold": 470, "shards": 430, "catalysts": 2 },
+        "activeCurseCount": 2,
+        "purifiable": false,
+        "overcomable": false,
+        "hooks": ["onSkillCast", "onTurnEnd", "onHit"],
+        "optDesc": "보호막 생성량 +60% · 보류로 턴 종료 시 다음 턴 보호막 +25 및 적 공격력 -30% 약화 1턴 부여",
+        "curseDesc": "공격력 -20%, 민첩 -10 고정 감소 · 2턴마다 본인 냉기 +1 누적",
+        "effect": {
+          "shieldGainPct": 60,
+          "onHoldNextTurnShield": 25,
+          "onHoldWeakenEnemyAtkPct": 30,
+          "onHoldWeakenTurns": 1
+        },
+        "penalty": {
+          "atkPenaltyPct": 20,
+          "agiPenalty": 10,
+          "selfChillEvery2Turns": 1
+        },
+        "gemDialogue": {
+          "onCraft": "보류 한 번으로 철벽을 세우는 금기 서약이네~ 냉기 관리 안 하면 손 얼어붙는다?",
+          "onTrigger": "보류 체결! 빙결 철벽 전개, 다음 턴엔 간지럽지도 않겠어♡"
+        }
+      },
+      {
+        "id": "ff_blood_phys_breach",
+        "name": "금기: 혈관통 파쇄식",
+        "ingredients": ["phys_convert", "breaker_wedge"],
+        "cost": { "gold": 540, "shards": 500, "catalysts": 2 },
+        "activeCurseCount": 2,
+        "purifiable": false,
+        "overcomable": false,
+        "hooks": ["onHit", "onShieldBreak", "onTakeDamage"],
+        "optDesc": "마법 스킬을 물리 관통 전환(반사·무음 무시) + 방어 관통 30% + 결계·보호막 피해 2.8배 + 자세 피해 +30%",
+        "curseDesc": "연산 획득량 -35% · 받는 외부 공격 피해 +25% · 집중 보호 없이 피격 시 고정 추가 피해 +12",
+        "effect": {
+          "convertMagicToPhysical": true,
+          "armorPenPct": 30,
+          "barrierDmgMult": 2.8,
+          "poiseDmgPct": 30
+        },
+        "penalty": {
+          "calcGainPenaltyPct": 35,
+          "incomingExternalDmgPct": 25,
+          "extraDmgWithoutFocusProtect": 12
+        },
+        "gemDialogue": {
+          "onCraft": "반사도 무음도 전부 물리 관통으로 찢어 버리는 금기식! 집중 보호 절대 놓치지 마!",
+          "onTrigger": "결계고 반사고 전부 종잇장이네~ 물리 관통으로 자세까지 박살!"
+        }
+      },
+      {
+        "id": "ff_greed_tempo",
+        "name": "금기: 탐욕의 초속 계약",
+        "ingredients": ["taboo_greed", "blitz_tempo"],
+        "cost": { "gold": 600, "shards": 540, "catalysts": 3 },
+        "activeCurseCount": 2,
+        "purifiable": false,
+        "overcomable": false,
+        "hooks": ["onTurnStart", "onHit", "onKill"],
+        "optDesc": "1~2턴 피해 +35% 및 첫 턴 AP +1(턴 보너스 상한 2 준수) · 활성 저주 1개당 피해 +18%, 골드 +35%",
+        "curseDesc": "도주 불가 · 피격 치명타율 +20%p · 3턴 종료부터 받는 외부 피해 매 턴 +15% 누적(최대 +45%)",
+        "effect": {
+          "turn1to2DmgPct": 35,
+          "firstTurnBonusAp": 1,
+          "apRefundAllowed": false,
+          "dmgPctPerCurse": 18,
+          "goldPctPerCurse": 35
+        },
+        "penalty": {
+          "fleeBlocked": true,
+          "incomingCritPct": 20,
+          "turn3PlusIncomingPctPerTurn": 15,
+          "maxIncomingPct": 45
+        },
+        "gemDialogue": {
+          "onCraft": "도망도 못 가는데 3턴 넘기면 내가 녹아?! 좋아, 2턴 컷 못 내면 내 이름 떼지!",
+          "onTrigger": "초속 계약 개시! 저주 화력 풀가동—장기전 가기 전에 끝장내자♡"
+        }
+      },
+      {
+        "id": "ff_martyr_circuit",
+        "name": "금기: 순교자의 임계 회로",
+        "ingredients": ["pain_circuit", "deaths_edge"],
+        "cost": { "gold": 640, "shards": 580, "catalysts": 3 },
+        "activeCurseCount": 2,
+        "purifiable": false,
+        "overcomable": false,
+        "hooks": ["onTurnStart", "onHit", "onTakeDamage", "onSelfDamage"],
+        "optDesc": "HP 35% 이하 시 스킬 MP 소모 -50%(최소 1) 및 최종 피해 +65% · 자해 포함 HP 감소 시 MP +10, 연산 +20",
+        "curseDesc": "포션·회복 샘 효율 -70% · 전투 시작 시 최대 HP 15% 자해(self_curse, 집중 유지)",
+        "effect": {
+          "thresholdHpPct": 35,
+          "mpDiscountPct": 50,
+          "minSkillMpAfterDiscount": 1,
+          "finalDmgPct": 65,
+          "onDamageMpGain": 10,
+          "onDamageCalcGain": 20
+        },
+        "penalty": {
+          "healPenaltyPct": 70,
+          "combatStartSelfHpPct": 15,
+          "sourceType": "self_curse",
+          "preservesConcentration": true
+        },
+        "gemDialogue": {
+          "onCraft": "전투 시작하자마자 피 깎고 회복도 70% 봉인?! 진짜 미친 천재 전용 금기야♡",
+          "onTrigger": "임계 회로 가동!! 피 깎인 만큼 연산이 폭주해—집중 유지 완벽해!"
+        }
+      }
+    ]
+  },
+  "townUpgrades": {
+    "stateKey": "townUpgrades",
+    "maxLevel": 5,
+    "rules": {
+      "upgradeOnlyInTown": true,
+      "permanentInvestment": true,
+      "noInfiniteRawStatCreep": true,
+      "noFreeRewards": true,
+      "noEnhanceDowngradeRevival": true,
+      "reusesExistingTownFacilities": true
+    },
+    "facilities": {
+      "inn": {
+        "id": "inn",
+        "name": "광장 여관",
+        "subtitle": "휴식 효율 · 출정 축복 확장 · 원정 준비",
+        "levels": [
+          {
+            "lv": 1,
+            "unlockFloor": "B2F",
+            "cost": { "gold": 180, "shards": 80 },
+            "summary": "여관 휴식비 -20% · 출정 축복 지속 +1전투 (3→4전투)",
+            "effects": { "restCostDiscountPct": 20, "blessingUsesBonus": 1 },
+            "gemDialogue": "여관 침대 시트 좀 바꿨네? 축복도 4전투까지 버틴다니 쏠쏠한데~"
+          },
+          {
+            "lv": 2,
+            "unlockFloor": "B4F",
+            "cost": { "gold": 420, "shards": 200 },
+            "summary": "신규 유료 축복 [집중 안정차(50G, 3전투 시작 집중 보호 1회)] 해금 · 휴식 후 첫 전투 시작 보호막 +10",
+            "effects": {
+              "unlockBlessing": {
+                "id": "focus_tonic",
+                "name": "집중 안정차",
+                "cost": 50,
+                "focusProtect": 1,
+                "uses": 3,
+                "desc": "출정 후 3전투 동안 전투 시작 시 집중 보호 1회"
+              },
+              "postRestFirstCombatShield": 10
+            },
+            "gemDialogue": "집중 안정차 메뉴 개방! 강공 예고 첫 턴에 집중 끊김 막기 딱 좋겠어♡"
+          },
+          {
+            "lv": 3,
+            "unlockFloor": "B6F",
+            "cost": { "gold": 850, "shards": 420 },
+            "summary": "출정 포션 휴대 한도 +1병 (4→5병) · 여관 축복 보호막/연산 수치 +25%",
+            "effects": { "expeditionPotionCapAdd": 1, "blessingPowerPct": 25 },
+            "gemDialogue": "가방에 포션 한 병 더 챙길 수 있네! 축복 화력도 25% 뻥튀기 완료~"
+          },
+          {
+            "lv": 4,
+            "unlockFloor": "B8F",
+            "cost": { "gold": 1500, "shards": 780 },
+            "summary": "여관 출정 축복 동시 예약 상한 1→2종 (서로 다른 2종, 각각 정상 결제)",
+            "effects": { "maxBookedBlessings": 2 },
+            "gemDialogue": "특식 먹고 마력 예열까지 동시 예약! 돈 좀 들지만 보스전 체감이 다르지♡"
+          },
+          {
+            "lv": 5,
+            "unlockFloor": "B10F",
+            "cost": { "gold": 2600, "shards": 1350 },
+            "summary": "여관 휴식비 누적 -50% · 출정당 1회 수문장/최종 보스 진입 시 집중 보호 1회 + 최대 HP 10% 회복",
+            "effects": {
+              "restCostDiscountPct": 50,
+              "bossEntryFocusProtectOncePerRun": 1,
+              "bossEntryHealMaxHpPctOncePerRun": 10
+            },
+            "gemDialogue": "여관 풀업그레이드 완료! 이제 보스방 문 열 때마다 천재 전용 VIP 대접이야♡"
+          }
+        ]
+      },
+      "workshop": {
+        "id": "workshop",
+        "name": "연금 공방",
+        "subtitle": "조율 화로 · 균열 억제 · 수식어/각인 가공 효율",
+        "levels": [
+          {
+            "lv": 1,
+            "unlockFloor": "B2F",
+            "cost": { "gold": 220, "shards": 120 },
+            "summary": "공방 골드 비용 -5% · 강화 실패 시 안정도 누적 +1%p (5%p→6%p)",
+            "effects": { "workshopGoldDiscountPct": 5, "enhanceFailStabilityBonusPct": 1 },
+            "gemDialogue": "화로 불길이 안정됐어! 조율 실패해도 안정도가 더 빨리 쌓이네~"
+          },
+          {
+            "lv": 2,
+            "unlockFloor": "B4F",
+            "cost": { "gold": 520, "shards": 280 },
+            "summary": "품질 세공 파편 비용 -12% · 각인 승급/변이 연금 숙련 경험치 +25%",
+            "effects": { "qualityPolishShardDiscountPct": 12, "alchemyXpBonusPct": 25 },
+            "gemDialogue": "정밀 숫돌 설치 완료! 품질 깎는 파편 부담이 확 줄었지?"
+          },
+          {
+            "lv": 3,
+            "unlockFloor": "B6F",
+            "cost": { "gold": 1050, "shards": 560 },
+            "summary": "강화 실패 시 균열 발생률 -5%p (30%→25%, 단계 유지 원칙 보존) · 수식어 추출 시 단계 보존 확률 +10%p",
+            "effects": { "enhanceFractureChanceReducePct": 5, "affixExtractPreserveRankPct": 10 },
+            "gemDialogue": "과부하 억제 화로 증설! 균열 날 확률이 뚝 떨어졌어, 이래야 명품 공방이지♡"
+          },
+          {
+            "lv": 4,
+            "unlockFloor": "B8F",
+            "cost": { "gold": 1850, "shards": 980 },
+            "summary": "공방 골드 비용 누적 -12% · 재단조 1회 최대 레벨 상승폭 +1 (4→5)",
+            "effects": { "workshopGoldDiscountPct": 12, "reforgeMaxLevelStepAdd": 1 },
+            "gemDialogue": "고압 재단조 프레스 가동! 아끼던 장비 레벨 끌어올리기 훨씬 편해졌어~"
+          },
+          {
+            "lv": 5,
+            "unlockFloor": "B10F",
+            "cost": { "gold": 3100, "shards": 1650 },
+            "summary": "강화 균열 발생률 누적 -10%p (30%→20%) · 각인 승급/금기 융합 파편 비용 -15% · 촉매 작업 시 15% 확률로 파편 25% 회수(촉매 환급 없음)",
+            "effects": {
+              "enhanceFractureChanceReducePct": 10,
+              "engravingCraftShardDiscountPct": 15,
+              "catalystJobShardRefundChancePct": 15,
+              "catalystJobShardRefundRatio": 0.25
+            },
+            "gemDialogue": "마스터 연금 공방 완성!! 이제 금기 융합도 초월 조율도 거침없이 굴려 보자♡"
+          }
+        ]
+      },
+      "library": {
+        "id": "library",
+        "name": "마법 도서관",
+        "subtitle": "아카식 서고 · 스킬 숙련 · 제본 추적 · 프리셋 확장",
+        "levels": [
+          {
+            "lv": 1,
+            "unlockFloor": "B2F",
+            "cost": { "gold": 200, "shards": 100 },
+            "summary": "스킬 숙련도 파편 비용 -8% · 전투 종료 시 스킬 숙련 경험치 +15%",
+            "effects": { "skillMasteryShardDiscountPct": 8, "skillMasteryXpBonusPct": 15 },
+            "gemDialogue": "열람실 조명 바꿨더니 복습 속도가 다르네~ 파편도 아끼고 일석이조!"
+          },
+          {
+            "lv": 2,
+            "unlockFloor": "B4F",
+            "cost": { "gold": 480, "shards": 260 },
+            "summary": "장비·스킬 프리셋 슬롯 +1 (3→4칸) · 일반/정예 대상 스킬북 제본 진도 요구 처치 수 -1회 (최소 2승)",
+            "effects": { "presetSlotsAdd": 1, "skillBookPityKillsReduce": 1, "skillBookPityMinKills": 2 },
+            "gemDialogue": "프리셋 4번 칸 개방! 층마다 세팅 갈아 끼우기 딱 좋아졌어♡"
+          },
+          {
+            "lv": 3,
+            "unlockFloor": "B6F",
+            "cost": { "gold": 960, "shards": 520 },
+            "summary": "중복 스킬북 책갈피/파편 변환 효율 +25% · 미습득 스킬북 드랍 가중치 보정 +15%",
+            "effects": { "duplicateSkillBookYieldPct": 25, "unlearnedSkillBookWeightPct": 15 },
+            "gemDialogue": "희귀 서고 색인 완성! 안 배운 스킬북 냄새를 기가 막히게 찾아낸다구~"
+          },
+          {
+            "lv": 4,
+            "unlockFloor": "B8F",
+            "cost": { "gold": 1700, "shards": 920 },
+            "summary": "스킬 숙련도 파편 비용 누적 -16% · 혈액 영창 HP 소모 비율 -1%p (16%→15%, 하한 12%) · 도감 약점 공개 요구 처치 -1회",
+            "effects": {
+              "skillMasteryShardDiscountPct": 16,
+              "bloodChantHpRatioReducePct": 1,
+              "codexWeaknessRevealKillsReduce": 1
+            },
+            "gemDialogue": "금서 구역 해금! 혈액 영창 반동까지 미세 조율했으니 실전 효율이 다르지♡"
+          },
+          {
+            "lv": 5,
+            "unlockFloor": "B10F",
+            "cost": { "gold": 2800, "shards": 1500 },
+            "summary": "프리셋 슬롯 누적 +2 (총 5칸) · 스킬 숙련 경험치 누적 +30% · 유료 모의전실(파편 40, 전리품·도감 미반영) 개방",
+            "effects": {
+              "presetSlotsAdd": 2,
+              "skillMasteryXpBonusPct": 30,
+              "unlockPaidPracticeArena": {
+                "costShards": 40,
+                "grantsRewards": false,
+                "grantsCodexProgress": false
+              }
+            },
+            "gemDialogue": "아카식 대도서관 완성!! 이제 5개 프리셋에 모의전까지, 이 천재한테 빈틈은 없어♡"
+          }
+        ]
+      },
+      "appraiser": {
+        "id": "appraiser",
+        "name": "감정소 · 분해소",
+        "subtitle": "감정 렌즈 · 안전 운송칸 · 분해 회수 · 전설 선택 감정",
+        "levels": [
+          {
+            "lv": 1,
+            "unlockFloor": "B2F",
+            "cost": { "gold": 180, "shards": 90 },
+            "summary": "유물 감정 골드 비용 -8% (최소 5G) · 장비 분해 파편 회수량 +15%",
+            "effects": { "appraisalGoldDiscountPct": 8, "minAppraisalGold": 5, "dismantleShardBonusPct": 15 },
+            "gemDialogue": "감정 렌즈 교체 완료! 잡템 갈아도 파편이 쏠쏠하게 떨어지네~"
+          },
+          {
+            "lv": 2,
+            "unlockFloor": "B4F",
+            "cost": { "gold": 440, "shards": 220 },
+            "summary": "미감정 장비 유물의 부위(무기/방어구/장신구) 감정 전 미리 식별 · 감정 숙련 경험치 +25%",
+            "effects": { "previewRelicSlotBeforeAppraisal": true, "appraisalXpBonusPct": 25 },
+            "gemDialogue": "봉인 안 뜯고도 무기인지 장신구인지 바로 보이네? 돈 낭비 끝이야♡"
+          },
+          {
+            "lv": 3,
+            "unlockFloor": "B6F",
+            "cost": { "gold": 900, "shards": 480 },
+            "summary": "출정 미감정 유물 보호 안전칸 +1 (1→2칸) · 희귀 이상 장비 분해 시 수식어 가루 +1 추가 회수",
+            "effects": { "protectedRelicSlotsAdd": 1, "rarePlusDismantleAffixDustAdd": 1 },
+            "gemDialogue": "안전칸이 2칸으로 늘었어! 이제 귀한 유물 챙기고도 좀 더 욕심부려 볼 만하네~"
+          },
+          {
+            "lv": 4,
+            "unlockFloor": "B8F",
+            "cost": { "gold": 1600, "shards": 840 },
+            "summary": "유물 감정 골드 비용 누적 -18% (최소 5G) · 감정 장비 품질 최솟값 하한 +3%p 보정",
+            "effects": { "appraisalGoldDiscountPct": 18, "minAppraisalGold": 5, "appraisalQualityFloorBonusPct": 3 },
+            "gemDialogue": "정밀 저울 설치 완료! 이제 감정대에서 조악한 꽝 뽑을 일이 확 줄어든다구♡"
+          },
+          {
+            "lv": 5,
+            "unlockFloor": "B10F",
+            "cost": { "gold": 2700, "shards": 1420 },
+            "summary": "전설·신화 유물 감정 시 사전 결정된 동일 등급·부위 후보 2종 중 택1 (재추첨 불가) · 분해 파편 회수량 누적 +30%",
+            "effects": {
+              "legendaryMythicDualChoiceAppraisal": true,
+              "disallowRerollOnCancel": true,
+              "dismantleShardBonusPct": 30
+            },
+            "gemDialogue": "수석 감정실 완공!! 전설 유물 2지선다 감정이라니, 이제 파밍 끝판왕이지♡"
+          }
+        ]
+      }
+    }
+  },
+  "bloodChant": {
+    "id": "blood_chant",
+    "name": "혈액 영창",
+    "enabled": true,
+    "summary": "1전투 1회, MP 대신 최대 HP의 16%를 자해(self_curse, 집중 유지)로 지불해 공격 스킬의 위력·자세 피해·속성 연계를 증폭",
+    "cost": {
+      "hpCostMaxHpRatio": 0.16,
+      "minHpCostRatioFloor": 0.12,
+      "minFlatHpCost": 12,
+      "rounding": "ceil",
+      "mpCostOverride": 0,
+      "apCostUnchanged": true,
+      "damageSourceType": "self_curse",
+      "ignoresShield": true,
+      "minRemainingHpAfterCast": 1
+    },
+    "amplification": {
+      "damageMultiplier": 1.35,
+      "poiseDamageMultiplier": 1.3,
+      "elementalComboMultiplier": 1.5,
+      "forceComboBridge": true,
+      "preserveRepeatComboHalfPenalty": true,
+      "extraCalcGain": 15,
+      "overclockCompatible": true,
+      "overclockCombinedCapMultiplier": 2.25,
+      "bonusAp": 0,
+      "blocksApRefundOnCast": true
+    },
+    "limits": {
+      "maxUsesPerCombat": 1,
+      "maxUsesPerTurn": 1,
+      "eligibleSkillKinds": ["magic", "physical"],
+      "requireBaseMpAtLeast": 1,
+      "usableDuringHold": false,
+      "respectsSilenceAndFreeze": true,
+      "preservesConcentration": true,
+      "triggersOnSelfDamageHook": true
+    },
+    "uiBinding": {
+      "placement": "ck_player_toggle_chip",
+      "addsExtraRow": false,
+      "breaks34pxDialogueBar": false,
+      "dangerHpRatioAfterCast": 0.3,
+      "criticalHpRatioAfterCast": 0.15,
+      "requireSecondTapBelowCriticalHp": true
+    },
+    "gemDialogues": {
+      "toggleOnSafe": "혈액 영창 예약! MP 0 대신 HP 16% 자해—집중 유지 상태로 연계 폭발시켜 줄게♡",
+      "toggleOnDanger": "잠깐! 지금 혈액 영창 쓰면 HP 30% 아래로 떨어져! 다음 적 예고 확인했지?!",
+      "toggleOnCritical": "경고!! HP 15% 이하 임계치야! 한 번 더 누르면 진짜 목숨 걸고 쏜다?!",
+      "castSuccess": "혈액 영창 전개!! 내 피로 깎은 술식이야—자세째로 뚫어 버려!!",
+      "blockedLowHp": "체력이 소모량보다 적어서 혈액 영창은 무리야! 포션부터 마셔!",
+      "blockedLimitReached": "혈액 영창은 1전투 딱 1번 제한이야! 무리하면 나 진짜 실려 간다구~",
+      "blockedIneligibleSkill": "혈액 영창은 MP가 드는 공격 스킬에만 걸 수 있어!"
+    }
+  },
+  "chasers": {
+    "noiseRules": {
+      "maxNoise": 3,
+      "noiseOnlyFromRiskyChoices": true,
+      "stages": [
+        { "level": 1, "label": "소음 1 · 기척", "effect": "현재 층 추격자 이름 공개 및 경고 1줄 표시" },
+        { "level": 2, "label": "소음 2 · 추적", "effect": "다음 추격자 출현 예정 칸과 약점·대표 예고 공개" },
+        { "level": 3, "label": "소음 3 · 강제 추격", "effect": "다음 미방문 일반 칸 진입 시 해당 층 추격자 조우 (이동 전 경고, 샘·입구 귀환 허용)" }
+      ],
+      "maxChaserDefeatsPerRun": 1,
+      "resetNoiseOnDefeatTo": 0,
+      "closeExtraNoiseRewardChoicesAfterDefeat": true,
+      "fleeReducesNoiseTo": 2,
+      "rareFloorMaterialDropAllowed": false,
+      "allowSafeRetreatAtSpringOrEntrance": true
+    },
+    "floorChasers": [
+      {
+        "id": "chaser_b1f_warden_hound",
+        "floorId": "B1F",
+        "name": "야간 순찰 사냥개 '회랑의 이빨'",
+        "tier": "추격자",
+        "maxHp": 210,
+        "def": 11,
+        "poise": 45,
+        "weaknesses": ["물리", "화염"],
+        "gold": 115,
+        "shards": 48,
+        "exp": 85,
+        "passive": "chaser_b1f_echo_scent",
+        "passiveDesc": "2턴 연속 공격만 하면 다음 강타 +25% · 보류 시 발소리 차단(다음 강타 -30% 및 적 자세 -15)",
+        "holdCounter": { "label": "보류 · 기척 숨기기", "nextEnemyDmgReducePct": 30, "enemyPoiseDmg": 15 },
+        "pattern": [
+          { "type": "attack", "dmg": 22, "label": "추적 물어뜯기 (22)" },
+          { "type": "reflect_stance", "dmg": 16, "shield": 24, "reflect": true, "label": "거울 목줄 전개 (보호막 24 + 반사 + 16)" },
+          { "type": "heavy", "dmg": 44, "label": "회랑 전력 돌진!! (44 · 방어/보류 대응)" }
+        ],
+        "highRiskLoot": {
+          "guaranteedRelic": { "kind": "gear", "minRarity": "고급", "rarityWeights": { "고급": 65, "희귀": 35 } },
+          "chestTargetVoucher": "slot_pick",
+          "skillBookShards": 2,
+          "catalystChance": 0,
+          "rareFloorMaterial": null
+        },
+        "gemDialogue": {
+          "appear": "소음 3 돌파?! B1F 순찰 사냥개가 쫓아왔어! 보류로 기척 끊으면서 상대해!",
+          "defeat": "휴우, 사냥개 격퇴 완료! 고위험 전리품이랑 상자 부위 지정권 챙겼지롱♡"
+        }
+      },
+      {
+        "id": "chaser_b2f_spore_stalker",
+        "floorId": "B2F",
+        "name": "포자 수확자 '온실의 가위손'",
+        "tier": "추격자",
+        "maxHp": 410,
+        "def": 14,
+        "poise": 55,
+        "weaknesses": ["화염", "물리"],
+        "gold": 175,
+        "shards": 72,
+        "exp": 125,
+        "passive": "chaser_b2f_toxic_harvest",
+        "passiveDesc": "플레이어 독 1중첩당 공격력 +8%(최대 +40%) · 보류로 환기구 개방 시 이번 턴 독 부여 차단 및 자세 -15",
+        "holdCounter": { "label": "보류 · 환기구 개방", "blockEnemyPoisonThisTurn": true, "enemyPoiseDmg": 15 },
+        "pattern": [
+          { "type": "attack", "dmg": 24, "poison": 2, "label": "독가시 전지 가위 (24 + 독 2)" },
+          { "type": "guard", "dmg": 0, "shield": 36, "label": "포자 껍질 봉쇄 (보호막 36)" },
+          { "type": "poison_detonate", "dmg": 34, "bonusPerPoison": 5, "label": "맹독 수확 절단!! (34 + 내 독×5)" }
+        ],
+        "highRiskLoot": {
+          "guaranteedRelic": { "kind": "gear", "minRarity": "고급", "rarityWeights": { "고급": 40, "희귀": 60 } },
+          "affixCrystal": { "floorId": "B2F", "rank": 1, "count": 1 },
+          "chestTargetVoucher": "book_poison",
+          "catalystChance": 0.08,
+          "rareFloorMaterial": null
+        },
+        "gemDialogue": {
+          "appear": "으악, 온실 가위손이 냄새 맡고 왔어! 독 쌓이면 즉사니까 보류 환기 잊지 마!",
+          "defeat": "가위손 정리 끝! B2F 수식어 결정까지 뜯어 냈으니 위험 감수한 보람 있네♡"
+        }
+      },
+      {
+        "id": "chaser_b3f_breaker_knight",
+        "floorId": "B3F",
+        "name": "과전류 단속기사 '볼트 체이서'",
+        "tier": "추격자",
+        "maxHp": 640,
+        "def": 17,
+        "poise": 65,
+        "weaknesses": ["냉기", "비전"],
+        "gold": 235,
+        "shards": 96,
+        "exp": 165,
+        "passive": "chaser_b3f_overvolt_lock",
+        "passiveDesc": "플레이어 MP 25 이상 시 방전 강타 +25% · 보류로 접지 시 MP 증발 차단 및 적 자세 -20",
+        "holdCounter": { "label": "보류 · 과전류 접지", "blockMpDrainThisTurn": true, "enemyPoiseDmg": 20 },
+        "pattern": [
+          { "type": "attack", "dmg": 26, "mpDrain": 6, "label": "절연봉 타격 (26 + MP -6)" },
+          { "type": "charge", "dmg": 0, "shield": 42, "label": "고압 코일 충전 (보호막 42 · 다음 턴 방전!)" },
+          { "type": "proto_beam", "dmg": 50, "mpDrain": 8, "label": "단속 과전류 방전!! (50 + MP -8)" }
+        ],
+        "highRiskLoot": {
+          "guaranteedRelic": { "kind": "gear", "minRarity": "희귀", "rarityWeights": { "희귀": 85, "영웅": 15 } },
+          "chestUpgradeVoucher": { "steps": 1, "maxRarity": "전설" },
+          "bookmarks": 2,
+          "catalystChance": 0.15,
+          "rareFloorMaterial": null
+        },
+        "gemDialogue": {
+          "appear": "경보 울렸어—B3F 볼트 체이서 출동! 보류로 접지 안 하면 MP 몽땅 털린다!",
+          "defeat": "단속기사 회로 정지! 상자 승급권이랑 희귀 유물 싹 회수 완료♡"
+        }
+      },
+      {
+        "id": "chaser_b4f_overdue_hunter",
+        "floorId": "B4F",
+        "name": "연체 처형자 '서리의 사서장'",
+        "tier": "추격자",
+        "maxHp": 820,
+        "def": 19,
+        "poise": 75,
+        "weaknesses": ["화염", "물리"],
+        "gold": 295,
+        "shards": 120,
+        "exp": 205,
+        "passive": "chaser_b4f_cryo_verdict",
+        "passiveDesc": "플레이어 냉기 1중첩당 방어력 +4 · 보류로 AP를 남기면 슬롯 동결 -1턴 및 냉기 1 해동",
+        "holdCounter": { "label": "보류 · 온기 보존", "reduceFreezeTurns": 1, "cleanseSelfChill": 1, "enemyPoiseDmg": 15 },
+        "pattern": [
+          { "type": "attack", "dmg": 28, "chill": 1, "label": "연체 도장 강타 (28 + 냉기 1)" },
+          { "type": "freeze_slot", "dmg": 24, "shield": 48, "label": "서고 봉인 선고 (24 + 보호막 48 + 슬롯 동결)" },
+          { "type": "heavy", "dmg": 56, "chill": 1, "label": "영구동토 압수 집행!! (56 + 냉기 1)" }
+        ],
+        "highRiskLoot": {
+          "guaranteedRelic": { "kind": "gear", "minRarity": "희귀", "rarityWeights": { "희귀": 65, "영웅": 35 } },
+          "skillBookChance": { "floorId": "B4F", "chance": 0.35, "fallbackBookmarks": 2 },
+          "affixDust": 3,
+          "catalystChance": 0.2,
+          "rareFloorMaterial": null
+        },
+        "gemDialogue": {
+          "appear": "서리의 사서장이 연체료 받으러 왔대! AP 무리해서 다 쓰면 스킬 얼어붙는다!",
+          "defeat": "연체 처형자 퇴근 완료~ 보존고 스킬북 단서까지 알뜰하게 챙겼어♡"
+        }
+      },
+      {
+        "id": "chaser_b5f_orbit_reaper",
+        "floorId": "B5F",
+        "name": "궤도 이탈자 '역중력 흑기사'",
+        "tier": "추격자",
+        "maxHp": 960,
+        "def": 20,
+        "poise": 80,
+        "weaknesses": ["비전", "물리"],
+        "gold": 360,
+        "shards": 145,
+        "exp": 250,
+        "passive": "chaser_b5f_gravity_hunt",
+        "passiveDesc": "홀수 턴 관통 예고, 짝수 턴 고회피 방어 · 보류로 중력 닻 고정 시 관통률 50% 완화 및 적 회피 -25%p",
+        "holdCounter": { "label": "보류 · 중력 닻 고정", "pierceRatioReducePct": 50, "enemyDodgeReducePct": 25, "enemyPoiseDmg": 20 },
+        "pattern": [
+          { "type": "pierce_beam", "dmg": 42, "pierceRatio": 1.0, "label": "궤도 관통 창격! (42 · 보호막 관통)" },
+          { "type": "guard", "dmg": 26, "shield": 55, "evasion": 0.3, "label": "무중력 선회 (보호막 55 + 회피 30% + 26)" },
+          { "type": "gravity_strike", "dmg": 60, "label": "역중력 추락 선고!! (60)" }
+        ],
+        "highRiskLoot": {
+          "guaranteedRelic": { "kind": "gear", "minRarity": "희귀", "guaranteedAffixCount": 2, "rarityWeights": { "희귀": 50, "영웅": 50 } },
+          "cursedEngravingRelicChance": 0.45,
+          "chestTargetVoucher": "slot_pick",
+          "catalystChance": 0.25,
+          "rareFloorMaterial": null
+        },
+        "gemDialogue": {
+          "appear": "천장에서 역중력 흑기사가 떨어졌어! 관통 턴엔 보류로 닻 걸고 버텨야 해!",
+          "defeat": "흑기사 격추 성공!! 2수식어 유물 보증이라니 손 떨리게 맛있네♡"
+        }
+      },
+      {
+        "id": "chaser_b6f_drowned_shadow",
+        "floorId": "B6F",
+        "name": "기억 포식자 '익사한 수석의 그림자'",
+        "tier": "추격자",
+        "maxHp": 1120,
+        "def": 21,
+        "poise": 85,
+        "weaknesses": ["화염", "냉기"],
+        "gold": 430,
+        "shards": 175,
+        "exp": 295,
+        "passive": "chaser_b6f_memory_hunt",
+        "passiveDesc": "직전 턴 플레이어 마지막 스킬을 55% 위력으로 모방 · 보류로 수면 교란 시 모방 취소 및 자세 -25",
+        "holdCounter": { "label": "보류 · 수면 흩뜨리기", "cancelCopyCounter": true, "enemyPoiseDmg": 25 },
+        "pattern": [
+          { "type": "copy_counter", "dmg": 34, "label": "기억 수면 모방! (34 + 직전 스킬 55%)" },
+          { "type": "reflect_stance", "dmg": 28, "shield": 60, "reflect": true, "label": "침수 거울 장막 (보호막 60 + 반사 + 28)" },
+          { "type": "heavy", "dmg": 64, "tempCurse": true, "label": "망각의 익사 파동!! (64 + 임시 저주)" }
+        ],
+        "highRiskLoot": {
+          "guaranteedRelic": { "kind": "gear", "minRarity": "희귀", "rarityWeights": { "희귀": 35, "영웅": 65 } },
+          "cursedEngravingRelicChance": 0.6,
+          "skillBookChance": { "floorId": "B6F", "chance": 0.4, "fallbackBookmarks": 2 },
+          "catalystChance": 0.32,
+          "rareFloorMaterial": null
+        },
+        "gemDialogue": {
+          "appear": "물속에서 내 그림자가 튀어나왔어?! 큰 스킬 베끼기 전에 보류로 수면 깨 버려!",
+          "defeat": "짝퉁 기억 그림자 삭제 완료! 저주 각인이랑 영웅 유물까지 톡톡히 챙겼네♡"
+        }
+      },
+      {
+        "id": "chaser_b7f_slag_executioner",
+        "floorId": "B7F",
+        "name": "폐기장 소각 집행관 '재의 흑기사'",
+        "tier": "추격자",
+        "maxHp": 1320,
+        "def": 25,
+        "poise": 95,
+        "weaknesses": ["냉기", "맹독"],
+        "gold": 510,
+        "shards": 210,
+        "exp": 345,
+        "passive": "chaser_b7f_furnace_brand",
+        "passiveDesc": "턴 종료 시 피아 화상 합계×2 추가 피해(dot, 집중 유지) · 보류로 배기구 개방 시 다음 필드 화상 차단 + 적 방어 -10(1턴)",
+        "holdCounter": { "label": "보류 · 소각 배기", "blockFieldBurnThisTurn": true, "enemyDefDebuff": 10, "enemyPoiseDmg": 20 },
+        "pattern": [
+          { "type": "attack", "dmg": 36, "burn": 2, "label": "적열 폐기 검격 (36 + 화상 2)" },
+          { "type": "guard", "dmg": 28, "shield": 68, "label": "슬래그 방열 장갑 (보호막 68 + 28)" },
+          { "type": "heavy", "dmg": 68, "burn": 3, "label": "전면 소각 선고!! (68 + 화상 3)" }
+        ],
+        "highRiskLoot": {
+          "guaranteedRelic": { "kind": "gear", "minRarity": "영웅", "guaranteedAffixCount": 2, "rarityWeights": { "영웅": 90, "전설": 10 } },
+          "consumables": { "suppressants": 1 },
+          "bookmarks": 3,
+          "catalystChance": 0.4,
+          "rareFloorMaterial": null
+        },
+        "gemDialogue": {
+          "appear": "재의 흑기사 난입!! 화상 쌓이기 전에 보류로 배기구 열고 방어 깎아서 몰아쳐!",
+          "defeat": "소각 집행관 진압 완료! 확정 영웅 2수식어 유물에 억제제까지 대박이야♡"
+        }
+      },
+      {
+        "id": "chaser_b8f_silent_inquisitor",
+        "floorId": "B8F",
+        "name": "무음 검열관 '절단된 종탑의 기사'",
+        "tier": "추격자",
+        "maxHp": 1540,
+        "def": 24,
+        "poise": 105,
+        "weaknesses": ["물리", "맹독"],
+        "gold": 600,
+        "shards": 245,
+        "exp": 405,
+        "passive": "chaser_b8f_silence_warrant",
+        "passiveDesc": "플레이어 연산 60 이상으로 턴 종료 시 연산 25 절단 · 보류 시 연산 20을 보호막 20으로 전환해 절단 회피",
+        "holdCounter": { "label": "보류 · 연산 보호막 전환", "convertCalcToShield": 20, "enemyPoiseDmg": 25 },
+        "pattern": [
+          { "type": "silence_cast", "dmg": 38, "shield": 64, "label": "검열의 종소리 (38 + 보호막 64 + 침묵)" },
+          { "type": "sever_calc", "dmg": 42, "label": "무음 연산 절단! (42 · 연산 60+ 시 추가 피해)" },
+          { "type": "heavy", "dmg": 72, "label": "종탑 추락 처형!! (72)" }
+        ],
+        "highRiskLoot": {
+          "guaranteedRelic": { "kind": "gear", "minRarity": "영웅", "rarityWeights": { "영웅": 80, "전설": 20 } },
+          "affixCrystal": { "floorId": "B8F", "rank": 2, "count": 1 },
+          "skillBookChance": { "floorId": "B8F", "chance": 0.45, "fallbackBookmarks": 3 },
+          "catalystChance": 0.5,
+          "rareFloorMaterial": null
+        },
+        "gemDialogue": {
+          "appear": "소음 3에 무음 검열관이 달려왔어! 연산 60 넘겼으면 보류로 보호막 바꿔치기해!",
+          "defeat": "검열관 침묵 완료~ Rank II 수식어 결정까지 뺏어 왔으니 완전 남는 장사지♡"
+        }
+      },
+      {
+        "id": "chaser_b9f_gilded_bailiff",
+        "floorId": "B9F",
+        "name": "황금 집달관 '파산 선고자'",
+        "tier": "추격자",
+        "maxHp": 2280,
+        "def": 28,
+        "poise": 120,
+        "weaknesses": ["비전", "맹독"],
+        "gold": 720,
+        "shards": 290,
+        "exp": 485,
+        "passive": "chaser_b9f_audit_counter",
+        "passiveDesc": "한 턴 3회 이상 스킬 시전 시 고정 반격 24 · 보류로 턴 종료 시 적 피해 감쇠 해제 및 자세 -30",
+        "holdCounter": { "label": "보류 · 변론 종결", "stripEnemyMitigation": true, "enemyPoiseDmg": 30 },
+        "pattern": [
+          { "type": "attack", "dmg": 45, "shield": 72, "label": "압류 영장 집행 (45 + 보호막 72)" },
+          { "type": "axiom_judgment", "dmg": 60, "label": "황금 공리 파산 선고! (60)" },
+          { "type": "heavy", "dmg": 78, "label": "강제 청산 망치!! (78)" }
+        ],
+        "highRiskLoot": {
+          "guaranteedRelic": { "kind": "gear", "minRarity": "영웅", "rarityWeights": { "영웅": 65, "전설": 35 } },
+          "guaranteedCursedEngravingRelic": true,
+          "chestUpgradeVoucher": { "steps": 1, "maxRarity": "전설" },
+          "catalystChance": 0.65,
+          "rareFloorMaterial": null
+        },
+        "gemDialogue": {
+          "appear": "파산 선고자 등장! 3연속 시전 반격 조심하고, 보류로 감쇠 벗겨서 때려!",
+          "defeat": "집달관 항소 기각!! 확정 저주 각인이랑 전설급 유물 기회까지 싹 가져가자♡"
+        }
+      },
+      {
+        "id": "chaser_b10f_kernel_reaper",
+        "floorId": "B10F",
+        "name": "근원 숙청 프로세스 '미궁의 흑기사 · 제로'",
+        "tier": "추격자",
+        "maxHp": 2950,
+        "def": 30,
+        "poise": 140,
+        "weaknesses": ["물리", "비전", "냉기"],
+        "gold": 950,
+        "shards": 380,
+        "exp": 650,
+        "passive": "chaser_b10f_debug_purge",
+        "passiveDesc": "2턴마다 직전 턴 주력 피해 유형 35% 감쇠 · 자세 무너짐 시 감쇠 초기화 + 1턴 받는 피해 1.35배 · 보류로 이번 턴 근원 순환 1회 유예",
+        "holdCounter": { "label": "보류 · 근원 순환 유예", "deferCoreCycleThisTurn": true, "enemyPoiseDmg": 30 },
+        "pattern": [
+          { "type": "omega_p1", "dmg": 50, "poison": 2, "shield": 85, "reflect": true, "label": "제로 반사 방벽 (50 + 독 2 + 보호막 85 + 반사)" },
+          { "type": "omega_beam", "dmg": 58, "overclockDmg": 88, "tempCurse": true, "label": "근원 숙청 연산포! (58 / 과충전 88 + 임시 저주)" },
+          { "type": "heavy", "dmg": 84, "burn": 2, "label": "흑기사 강제 종료 참격!! (84 + 화상 2)" }
+        ],
+        "highRiskLoot": {
+          "guaranteedRelic": { "kind": "gear", "minRarity": "전설", "guaranteedAffixCount": 2, "rarityWeights": { "전설": 100 } },
+          "skillBookChance": { "floorId": "B10F", "minRarity": "전설", "chance": 0.35, "fallbackBookmarks": 4 },
+          "catalystChance": 1.0,
+          "rareFloorMaterial": null
+        },
+        "gemDialogue": {
+          "appear": "심층 최악의 추격자 '흑기사 제로'야!! 보류로 필드 끊고 자세 무너뜨릴 타이밍 잡아!",
+          "defeat": "흑기사 제로 완전 디버깅!! 확정 전설 2수식어 유물에 심연의 촉매까지 잭팟이야♡"
+        }
+      }
+    ]
+  },
+  "waveGimmicks": {
+    "uiCompatibilityRules": {
+      "singleEnemySlotOnly": true,
+      "noTargetPickerUi": true,
+      "noExtraPortraitCards": true,
+      "preserve34pxDialogueBar": true,
+      "allowedCockpitBindings": [
+        "ck_enemy_tier_badge",
+        "ck_enemy_secondary_bar",
+        "ck_enemy_status_chip",
+        "ck_enemy_intent_banner",
+        "gem_34px_bar"
+      ]
+    },
+    "gimmicks": [
+      {
+        "id": "wg_vanguard_shield_summon",
+        "name": "전위 소환체 막",
+        "appliesTo": ["정예", "수문장", "최종 보스"],
+        "recommendedTargets": ["reactor_overseer", "boss_gravion", "boss_mirage"],
+        "uiBinding": {
+          "secondaryBarLabel": "소환체 HP",
+          "statusChipTemplate": "{summonName} ×{count}",
+          "intentBannerFormat": "{bossIntent} + 소환체 {summonDmg}"
+        },
+        "mechanics": {
+          "trigger": "onHpThresholds",
+          "hpThresholdsPct": [70, 35],
+          "summonMaxHpRatioOfBoss": 0.22,
+          "autoTargetSummonFirst": true,
+          "bossDamageReductionWhileActivePct": 100,
+          "summonBonusAttackRatioOfBossBase": 0.35,
+          "onSummonDestroyed": {
+            "bossPoiseDamage": 25,
+            "cancelBossHeavyOnce": true,
+            "playerCalcGain": 15
+          },
+          "holdInteraction": {
+            "label": "보류 · 소환체 조준 교란",
+            "reduceSummonAttackPct": 60,
+            "summonHpDamageRatio": 0.15
+          }
+        },
+        "gemDialogue": {
+          "summon": "앞에 소환체 튀어나왔어! 타깃 고를 필요 없이 때려서 부수면 본체 자세가 쫙 깎여!",
+          "destroyed": "전위 소환체 박살! 본체 자세도 같이 흔들렸어—지금 몰아쳐♡"
+        }
+      },
+      {
+        "id": "wg_sequential_reinforcement",
+        "name": "연속 증원 웨이브",
+        "appliesTo": ["정예", "수문장"],
+        "recommendedTargets": ["vial_chimera", "ice_golem", "furnace_guard"],
+        "uiBinding": {
+          "tierBadgeTemplate": "웨이브 {current}/{total}",
+          "secondaryBarLabel": null,
+          "statusChipTemplate": "증원 대기 {remaining}",
+          "intentBannerFormat": "교대 진입: {nextWaveOpener}"
+        },
+        "mechanics": {
+          "trigger": "onEnemyHpZero",
+          "totalWaves": 2,
+          "waveHpRatios": [0.55, 0.65],
+          "preservePlayerCombatState": true,
+          "interWavePlayerMpRestore": 8,
+          "interWaveBonusAp": 0,
+          "overkillToNextWavePoiseRatio": 0.5,
+          "maxOverkillPoisePct": 40,
+          "nextWaveEntryOpenerIsNonLethal": true,
+          "holdInteraction": {
+            "label": "보류 · 증원 진입 대비",
+            "carryShieldPct": 50,
+            "grantFocusProtectOnWaveSwap": 1
+          }
+        },
+        "gemDialogue": {
+          "waveSwap": "끝난 줄 알았지? 웨이브 2/2 증원 투입! 아까 오버킬 덕에 자세가 벌써 깎여 있어♡",
+          "allCleared": "연속 웨이브 전부 정리 완료! 한 칸 화면에서 줄줄이 썰어 버렸네~"
+        }
+      },
+      {
+        "id": "wg_swarm_stack_collective",
+        "name": "군집 스택 단일체",
+        "appliesTo": ["정예", "수문장"],
+        "recommendedTargets": ["rust_sentinel", "vial_chimera", "boss_venoma"],
+        "uiBinding": {
+          "tierBadgeTemplate": "군집 ×{units}",
+          "secondaryBarLabel": "잔여 개체",
+          "statusChipTemplate": "개체 ×{units}",
+          "intentBannerFormat": "{moveLabel} ({dmgPerUnit}×{units}타)"
+        },
+        "mechanics": {
+          "trigger": "onCombatStart",
+          "initialUnits": 3,
+          "unitDropHpThresholdsPct": [67, 34, 0],
+          "attackHitsEqualActiveUnits": true,
+          "multiHitBonusDmgPct": 20,
+          "dotBonusDmgPct": 25,
+          "onUnitEliminated": {
+            "enemyPoiseDamage": 12,
+            "reduceRemainingHitsImmediately": true
+          },
+          "focusProtectionNote": "다단 피격이라도 집중 보호 1회가 해당 턴 전체의 집중 끊김을 방어",
+          "holdInteraction": {
+            "label": "보류 · 진형 흩뜨리기",
+            "reduceSwarmHitsBy": 1,
+            "minHits": 1
+          }
+        },
+        "gemDialogue": {
+          "start": "개체 ×3 군집이네! 체력 구간 깎을 때마다 타수가 확 주니까 다단타나 독이 특효야!",
+          "unitDown": "한 마리 떨어져 나갔어! 이제 공격 타수도 줄었으니 숨통 트이네♡"
+        }
+      },
+      {
+        "id": "wg_twin_tag_relay",
+        "name": "쌍둥이 교대 링크",
+        "appliesTo": ["정예", "수문장"],
+        "recommendedTargets": ["gold_automaton", "boss_inquisitor", "boss_axiom"],
+        "uiBinding": {
+          "tierBadgeTemplate": "전열 {activeTag}",
+          "secondaryBarLabel": "후열 HP",
+          "statusChipTemplate": "후열 {reserveTag} {reserveHpPct}%",
+          "intentBannerFormat": "{activeMove} · {swapCountdown}턴 후 교대"
+        },
+        "mechanics": {
+          "trigger": "onCombatStart",
+          "swapEveryTurns": 2,
+          "forceSwapOnPoiseBreak": true,
+          "twins": [
+            { "tag": "A·물리형", "resistance": { "physical": 0.25, "magic": 0 }, "role": "heavy_physical" },
+            { "tag": "B·술식형", "resistance": { "physical": 0, "magic": 0.25 }, "role": "barrier_magic" }
+          ],
+          "reviveRule": {
+            "triggerWhenOtherAboveHpPct": 25,
+            "telegraphedReviveTurns": 1,
+            "reviveHpPct": 20,
+            "maxRevivesPerCombat": 1,
+            "cancelOnPoiseBreakOrInterrupt": true
+          },
+          "holdInteraction": {
+            "label": "보류 · 강제 교대",
+            "triggerImmediateSwap": true,
+            "enemyPoiseDmg": 15
+          }
+        },
+        "gemDialogue": {
+          "swap": "전열이랑 후열이 바통 터치했어! 약점 반대니까 스킬 속성 바꿔서 두들겨!",
+          "reviveTelegraph": "경고! 남은 놈이 파트너 살리려고 영창 중이야! 이번 턴 자세 꺾어서 끊어!!"
+        }
+      },
+      {
+        "id": "wg_boss_phase_add_interrupt",
+        "name": "페이즈 기폭 코어",
+        "appliesTo": ["수문장", "최종 보스"],
+        "recommendedTargets": ["boss_proto03", "boss_inferno", "boss_omega_bug"],
+        "uiBinding": {
+          "secondaryBarLabel": "기폭 코어 HP",
+          "statusChipTemplate": "코어 기폭 D-{turnsLeft}",
+          "intentBannerFormat": "코어 기폭까지 {turnsLeft}턴 (실패 시 {failDmg} + 보호막)"
+        },
+        "mechanics": {
+          "trigger": "onHpThreshold",
+          "hpThresholdPct": 45,
+          "maxActivationsPerCombat": 1,
+          "coreHpRatioOfBoss": 0.2,
+          "countdownTurns": 2,
+          "autoTargetCoreFirst": true,
+          "onCoreDestroyed": {
+            "bossTrueDmgMaxHpPct": 10,
+            "setBossPoiseToZero": true,
+            "cancelDetonation": true
+          },
+          "onCountdownExpire": {
+            "detonationDmgRatioOfBossHeavy": 1.25,
+            "causesFocusBreakWithoutProtect": true,
+            "restoreBossShieldRatioOfMaxHp": 0.12
+          },
+          "holdInteraction": {
+            "label": "보류 · 코어 냉각 유예",
+            "extendCountdownTurns": 1,
+            "maxExtensionsPerCore": 1
+          }
+        },
+        "gemDialogue": {
+          "spawn": "보스가 기폭 코어 꺼냈어!! 2턴 안에 못 부수면 집중 끊김에 대폭발이야—부수면 역폭발!",
+          "destroyed": "기폭 코어 파괴 성공!! 보스 자세가 완전히 무너졌어—지금 전부 쏟아부어♡"
+        }
+      }
+    ]
+  }
+}

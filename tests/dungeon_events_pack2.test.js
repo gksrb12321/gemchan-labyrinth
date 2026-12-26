@@ -156,27 +156,21 @@ test('Pack 2 §1: 40 unique events, event:gear 10k table & floor locks, no mythi
 });
 
 test('Pack 2 §2: All 15 new events execute branches cleanly and align with Stage 6-1 state schema', () => {
-  // 26. evt_field_anvil: success, failure, temp temper success/fail
+  // 26. Field anvil processes stones and retains temporary tempering.
   {
     const s = makeRichState();
     const f = getFloorState(s, 'B1F');
     const g0 = s.inventoryGear[0];
-    const mOk = resolveDungeonEvent({ eventId: 'evt_field_anvil', state: s, data, floorState: f, tileKey: 'a1', rng: () => 0.1 });
+    const mOk = resolveDungeonEvent({ eventId: 'evt_field_anvil', state: s, data, floorState: f, tileKey: 'a1', rng: () => assert.fail() });
     assert.equal(mOk.type, 'modal');
-    const subOk = mOk.choices[0].action();
-    assert.equal(subOk.type, 'modal');
-    const resOk = subOk.choices[0].action();
-    assert.equal(resOk.type, 'message');
-    assert.equal(g0.enhance, 1);
-
-    const sFail = makeRichState();
+    assert.equal(mOk.choices[0].action().type, 'message');
+    assert.deepEqual([s.stones, g0.enhance, s.gold, s.shards], [1, 0, 985, 495]);
+    const sFail = makeRichState({gold: 14});
     const fFail = getFloorState(sFail, 'B1F');
-    const hpBefore = sFail.hp;
-    const mFail = resolveDungeonEvent({ eventId: 'evt_field_anvil', state: sFail, data, floorState: fFail, tileKey: 'a2', rng: () => 0.99 });
-    const resFail = mFail.choices[0].action().choices[0].action();
-    assert.equal(resFail.type, 'message');
-    assert.equal(sFail.inventoryGear[0].enhance, 0);
-    assert.ok(sFail.hp < hpBefore && sFail.hp >= 1);
+    const mFail = resolveDungeonEvent({ eventId: 'evt_field_anvil', state: sFail, data, floorState: fFail, tileKey: 'a2' });
+    assert.ok(mFail.choices[0].disabled);
+    assert.equal(mFail.choices[0].action().type, 'none');
+    assert.deepEqual([sFail.stones, sFail.inventoryGear[0].enhance, sFail.gold], [0, 0, 14]);
 
     const sTmp = makeRichState();
     const mTmp = resolveDungeonEvent({ eventId: 'evt_field_anvil', state: sTmp, data, floorState: getFloorState(sTmp, 'B2F'), tileKey: 'a3', rng: () => 0.1 });
@@ -191,23 +185,18 @@ test('Pack 2 §2: All 15 new events execute branches cleanly and align with Stag
     assert.ok(sTmpFail.hp < hpTmpBefore && sTmpFail.hp >= 1);
   }
 
-  // 27. evt_heat_press: +5 -> +6 success, failure fractures, and repair removes fracture
+  // 27. Press never skips a workshop level, repairs an existing fracture for HP and shards.
   {
     const s = makeRichState();
-    const w = s.inventoryGear.find((g) => g.uid === s.equipped.weapon);
+    const w = s.inventoryGear.find(g => g.uid === s.equipped.weapon);
     w.enhance = 5;
-    const mOk = resolveDungeonEvent({ eventId: 'evt_heat_press', state: s, data, floorState: getFloorState(s, 'B7F'), tileKey: 'h1', rng: () => 0.1 });
-    mOk.choices[0].action().choices[0].action();
-    assert.equal(w.enhance, 6);
-    assert.equal(w.fractured, false);
-    assert.equal(s.catalysts, 9);
-
-    const mFail = resolveDungeonEvent({ eventId: 'evt_heat_press', state: s, data, floorState: getFloorState(s, 'B7F'), tileKey: 'h2', rng: () => 0.99 });
-    mFail.choices[0].action().choices[0].action();
-    assert.equal(w.enhance, 6);
-    assert.equal(w.fractured, true);
-    assert.equal(s.catalysts, 8);
-
+    const mOk = resolveDungeonEvent({ eventId: 'evt_heat_press', state: s, data, floorState: getFloorState(s, 'B7F'), tileKey: 'h1', rng: () => assert.fail() });
+    mOk.choices[0].action();
+    assert.deepEqual([w.enhance, s.stones, s.catalysts, s.gold, s.shards], [5, 3, 10, 955, 485]);
+    assert.ok(!w.fractured);
+    assert.equal(mOk.choices[0].action().type, 'none');
+    assert.equal(s.stones, 3);
+    w.fractured = true;
     const stNow = getEffectiveStats(s, data);
     s.hp = stNow.maxHp;
     const mRep = resolveDungeonEvent({ eventId: 'evt_heat_press', state: s, data, floorState: getFloorState(s, 'B8F'), tileKey: 'h3', rng: () => 0.5 });
@@ -248,6 +237,7 @@ test('Pack 2 §2: All 15 new events execute branches cleanly and align with Stag
     equipGearById(s, 'ribbon_gemchan');
     const mWin = resolveDungeonEvent({ eventId: 'evt_academy_rival', state: s, data, floorState: getFloorState(s, 'B5F'), tileKey: 'r1', rng: () => 0.9999 });
     mWin.choices[0].action();
+    assert.equal(s.gold, 70);
     assert.equal(s.carryCalcGauge, 20);
     assert.equal(s.unidentifiedRelics.length, 1);
     assert.equal(s.unidentifiedRelics[0].source, 'event');
@@ -333,7 +323,7 @@ test('Pack 2 §2: All 15 new events execute branches cleanly and align with Stag
     assert.equal(mMax.choices[1].disabled, true);
   }
 
-  // 33. evt_alarm_bell: elite fight + 4-roll relic, steal success/fail, B1F disabled
+  // 33. evt_alarm_bell: elite fight + 4-roll relic, steal success/fail, B1F paid
   {
     const s = makeRichState();
     const out = resolveDungeonEvent({ eventId: 'evt_alarm_bell', state: s, data, floorState: getFloorState(s, 'B5F'), tileKey: 'al1', rng: () => 0.5 }).choices[0].action();
@@ -345,7 +335,8 @@ test('Pack 2 §2: All 15 new events execute branches cleanly and align with Stag
 
     const sSteal = makeRichState();
     resolveDungeonEvent({ eventId: 'evt_alarm_bell', state: sSteal, data, floorState: getFloorState(sSteal, 'B7F'), tileKey: 'al2', rng: () => 0.01 }).choices[1].action();
-    assert.equal(sSteal.materials.ash_ember, 1);
+    assert.equal(sSteal.materials.ash_ember, 0);
+    assert.equal(sSteal.stones, 1);
 
     const sFail = makeRichState();
     const amb = resolveDungeonEvent({ eventId: 'evt_alarm_bell', state: sFail, data, floorState: getFloorState(sFail, 'EX'), tileKey: 'al3', rng: () => 0.99 }).choices[1].action();
@@ -354,7 +345,7 @@ test('Pack 2 §2: All 15 new events execute branches cleanly and align with Stag
 
     const sB1 = makeRichState();
     const mB1 = resolveDungeonEvent({ eventId: 'evt_alarm_bell', state: sB1, data, floorState: getFloorState(sB1, 'B1F'), tileKey: 'al4' });
-    assert.equal(mB1.choices[1].disabled, true);
+    assert.match(mB1.choices[1].label, /MP −4/);
   }
 
   // 34. evt_toxic_valve: inToxicMist on B4F/B7F activates combat.toxicFieldActive; cape synergy; antidote option
@@ -380,13 +371,14 @@ test('Pack 2 §2: All 15 new events execute branches cleanly and align with Stag
     assert.equal(sAnt.carryCalcGauge, 15);
   }
 
-  // 35. evt_wandering_peddler: floor material + runBlessing consumed in combat
+  // 35. evt_wandering_peddler: stones + runBlessing consumed in combat
   {
     const s = makeRichState({ gold: 200, shards: 50 });
     resolveDungeonEvent({ eventId: 'evt_wandering_peddler', state: s, data, floorState: getFloorState(s, 'B8F'), tileKey: 'wp1' }).choices[0].action();
     assert.equal(s.gold, 130);
     assert.equal(s.shards, 35);
-    assert.equal(s.materials.silent_chime, 1);
+    assert.equal(s.materials.silent_chime, 0);
+    assert.equal(s.stones, 4);
 
     resolveDungeonEvent({ eventId: 'evt_wandering_peddler', state: s, data, floorState: getFloorState(s, 'B5F'), tileKey: 'wp2' }).choices[1].action();
     assert.deepEqual(s.runBlessing, { id: 'meal', remaining: 3 });

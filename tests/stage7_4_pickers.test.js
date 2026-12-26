@@ -87,14 +87,14 @@ test('Loadout shows four slots, every owned skill with its slot badge, and one e
 
 test('Decode lists only skills of the current level, with one teaser and one skill-book notice', () => {
   const s = fresh({ townFacility: 'library', librarySubView: 'decode', skillBooks: ['triple_dart'] });
-  for (const [lv, next] of [[1, 2], [4, 5], [7, 8], [10, 13], [13, 16], [16, null]]) {
+  for (const [lv, next] of [[1, 2], [2, null], [4, null], [7, null], [10, null], [13, null], [16, null]]) {
     s.lv = lv;
     const html = render(renderTownView, s);
     for (const sk of data.skills.filter((k) => !k.unlockedByDefault)) {
       assert.equal(html.includes(`data-skill-id="${sk.id}"`), !sk.requiresSkillBook && sk.reqLv <= lv, `${lv} ${sk.id}`);
     }
     assert.equal(countOf(html, /ico-lock/g), next ? 1 : 0);
-    if (next) assert.ok(html.includes(`${icon('lock')} Lv.${next} 달성 시 새로운 고대 술식 해방!`));
+    if (next) assert.ok(html.includes(`${icon('lock')} Lv.${next} 달성 시 일반 4종 해독 가능`));
     assert.equal(countOf(html, /ico-skillbook/g), 1);
   }
 });

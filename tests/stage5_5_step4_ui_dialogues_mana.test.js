@@ -227,7 +227,7 @@ test('Step 4 victory payload, dialogues, codex structured rewards & purple chest
   assert.equal(winPayload.toLv, 2);
   assert.equal(winPayload.levelUpStats.maxHp.to - winPayload.levelUpStats.maxHp.from, 7);
   assert.equal(winPayload.levelUpStats.atk.to - winPayload.levelUpStats.atk.from, 2);
-  assert.ok(winPayload.newSkills.includes('스파크 탭'), 'Lv.2 should unlock 스파크 탭 for decoding');
+  assert.deepEqual(winPayload.newSkills.slice().sort(), ['도화선','싸락눈','이끼 포자','종이 결계'].sort());
   assert.ok(winPayload.shardsGained > 0);
   assert.ok(winPayload.expGained > 0);
   assert.ok(data.dialogues.level_up.includes(gemLines[gemLines.length - 1]));

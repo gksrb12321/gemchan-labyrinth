@@ -1,3 +1,4 @@
+import { describeEngraving } from '../engine/engravingEffects.js';
 /**
  * Detailed Character Stats Screen (스탯): one screen with two sub-tabs.
  * 1) 능력치 — 7 stat rows (tap = where this stat is used) and 4 derived cards (tap = what adds up to it).
@@ -289,12 +290,13 @@ function renderLoadoutHtml(state, data, activeCurses) {
   const engravings = getAllEquippedEngravings(state).filter((e) => data.engravingsById[e.id]);
   const engHtml = engravings
     .map((eng) => {
-      const db = data.engravingsById[eng.id];
+      const db = describeEngraving(data,eng);
       const sealed = isActiveCurse(eng, data) && !isCursePenaltyActive(state, data, eng);
       return `
         <div class="eng-slot-card ${getEngravingStateClass(eng, data)}">
           <strong>${db.name}</strong> ${renderEngravingStateBadgeHtml(eng, db, { sealed })}
-          <div class="muted">${db.optDesc}</div>
+          <div class="muted">${db.optDesc}${eng.state === 'purified' ? ' (정화 · 수치 효과 50%)' : ''}</div>
+          ${db.forbidden ? `<div class="muted">${db.curseDesc}</div>` : ''}
         </div>
       `;
     })

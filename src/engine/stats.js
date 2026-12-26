@@ -9,24 +9,14 @@ import {
   getActiveCurseCount,
   isCursePenaltyActive,
 } from './state.js';
-import { getEnhanceLevel, getGearTraitBonuses } from './gear.js';
+import { bestAffixes, scaledStat, getGearTraitBonuses } from './gear.js';
+import { benefit, rankInfo } from './engravingEffects.js';
 import { resolveSkill } from './skillMastery.js';
 
-export function getEnhanceBonus(slot, gearOrLevel) {
-  const L = getEnhanceLevel(gearOrLevel);
+export function getEnhanceBonus(db, gear) {
   const bonus = { maxHp: 0, maxMp: 0, atk: 0, calc: 0, agi: 0, def: 0 };
-  if (L <= 0) return bonus;
-
-  if (slot === 'weapon') {
-    bonus.atk = L + (L >= 10 ? 3 : 0);
-    bonus.calc = L >= 5 ? 3 : 0;
-  } else if (slot === 'armor') {
-    bonus.maxHp = 3 * L;
-    bonus.def = (L >= 5 ? 3 : 0) + (L >= 10 ? 4 : 0);
-  } else if (slot === 'acc') {
-    bonus.maxMp = L;
-    bonus.calc = L >= 5 ? 2 : 0;
-    bonus.agi = L >= 10 ? 3 : 0;
+  for (const [k,v] of Object.entries(db.baseStats || db.stats)) {
+    bonus[k] = scaledStat(v, gear) - scaledStat(v, gear, 0);
   }
   return bonus;
 }
@@ -115,12 +105,13 @@ function computeBreakdown(state, data, trace = null) {
   }
 
   const equipped = getAllEquippedGear(state);
+  const winners = bestAffixes(equipped,data);
   for (const gear of equipped) {
     const db = data.gearsById[gear.id];
     if (!db) continue;
-    const s = db.stats || {};
-    const enh = getEnhanceBonus(db.slot, gear);
-    const traits = getGearTraitBonuses(db.slot, gear, data);
+    const s = db.baseStats || db.stats || {};
+    const enh = getEnhanceBonus(db, gear);
+    const traits = getGearTraitBonuses(db.slot, gear, data, winners);
     for (const [kind, bonus] of Object.entries(traits)) {
       for (const [key, value] of Object.entries(bonus)) {
         if (!value) continue;
@@ -166,38 +157,32 @@ function computeBreakdown(state, data, trace = null) {
       trace[key].push(itemSource('engraving', eng, data.engravingsById[eng.id], value, { active, note }));
     }
 
-    if (eng.id === 'c_atk_1') engBonus.atkFlat += 2;
-    if (eng.id === 'c_atk_2') engBonus.atkFlat += 4;
-    if (eng.id === 'c_calc_1') add('calcFlat', 3, 'calc');
-    if (eng.id === 'c_calc_2') add('calcFlat', 6, 'calc');
-    if (eng.id === 'c_agi_1') add('agiFlat', 3, 'agi');
-    if (eng.id === 'c_def_1') {
-      add('defFlat', 2, 'def');
-      engBonus.maxHpFlat += 5;
+    const p = rankInfo(data,eng)?.penalty || {};
+    const value = key => benefit(data,eng,key);
+    if (eng.id.startsWith('c_')) {
+      engBonus.atkFlat += value('atk');
+      engBonus.maxHpFlat += value('maxHp');
+      engBonus.maxMpFlat += value('maxMp');
+      if (value('calc')) add('calcFlat',value('calc'),'calc');
+      if (value('agi')) add('agiFlat',value('agi'),'agi');
+      if (value('def')) add('defFlat',value('def'),'def');
+      if (value('critRatePct')) add('critChanceBonus',value('critRatePct')/100,'critChance');
     }
-    if (eng.id === 'c_hp_1') engBonus.maxHpFlat += 12;
-    if (eng.id === 'c_mp_1') engBonus.maxMpFlat += 8;
-    if (eng.id === 'c_crit_1') add('critChanceBonus', 0.04, 'critChance');
-    if (eng.id === 'c_dodge_1') add('dodgeBonus', 0.04, 'dodgeChance');
-
-    if (eng.id === 'breaker_wedge') add('dmgTakenMult', 0.2, 'dmgTakenMult', penaltyActive);
-    if (eng.id === 'glass_cannon') add('dmgTakenMult', 0.25, 'dmgTakenMult', penaltyActive);
-    if (eng.id === 'counter_barrier') add('defFlat', -6, 'def', penaltyActive);
-    if (eng.id === 'frost_shackle') add('agiFlat', -6, 'agi', penaltyActive);
-    if (eng.id === 'relic_eye' && penaltyActive) engBonus.maxMpFlat -= 15;
-    if (eng.id === 'iron_price' && penaltyActive) engBonus.atkPct *= 0.85;
-    if (eng.id === 'taboo_greed' && penaltyActive) engBonus.enemyCritChanceBonus += 0.15;
-    if (eng.id === 'unstable_amp') {
-      add('critDamageBonus', 0.6 * mult, 'critMultiplier', true, trace && `0.6 × ${mult}`);
+    const incoming = p.incomingDmgPct || p.incomingExternalDmgPct || p.hitOnFailedDodgeDmgPct;
+    if (incoming) add('dmgTakenMult',incoming/100,'dmgTakenMult',penaltyActive);
+    if (p.defPenalty) add('defFlat',-p.defPenalty,'def',penaltyActive);
+    if (p.agiPenalty) add('agiFlat',-p.agiPenalty,'agi',penaltyActive);
+    if (penaltyActive) {
+      engBonus.maxMpFlat -= p.maxMpPenalty || 0;
+      engBonus.atkPct *= 1 - (p.atkPenaltyPct || 0)/100;
+      engBonus.maxHpPct *= 1 - (p.maxHpPenaltyPct || 0)/100;
+      engBonus.enemyCritChanceBonus += (p.incomingCritPct || 0)/100;
     }
-    if (eng.id === 'wraith_step') {
-      add('dodgeBonus', 0.25 * mult, 'dodgeChance', true, trace && `25% × ${mult}`);
-      if (penaltyActive) engBonus.maxHpPct *= 0.8;
-    }
-    if (eng.id === 'mut_abyss_phantom') {
-      add('dodgeBonus', 0.28, 'dodgeChance');
-      engBonus.maxHpPct *= 0.92;
-    }
+    const crit = value('critDmgPct') || value('critDmgPctAdd');
+    if (crit) add('critDamageBonus',crit/100,'critMultiplier',true,trace && `${crit/100/mult} × ${mult}`);
+    const dodge = value('dodgeRatePct');
+    if (dodge) add('dodgeBonus',dodge/100,'dodgeChance',true,trace && `${dodge/mult}% × ${mult}`);
+    if (eng.id === 'mut_abyss_phantom') engBonus.maxHpPct *= 0.92;
   }
 
   const rawMaxHp = base.maxHp + growth.maxHp + gearBonus.maxHp + engBonus.maxHpFlat;
@@ -219,7 +204,8 @@ function computeBreakdown(state, data, trace = null) {
   const dodgeChance = Math.min(DODGE_CAP, agiDodge + engBonus.dodgeBonus);
   const critMultiplier = cc.critMultiplier + engBonus.critDamageBonus;
   const staff = equipped.find((g) => g.id === 'staff_zero_point') || equipped.find((g) => g.id === 'staff_astra');
-  const overclockMultiplier = staff ? (staff.id === 'staff_zero_point' ? 2.2 : 2) : cc.overclockMultiplier;
+  const overclockBase = staff ? (staff.id === 'staff_zero_point' ? 2.2 : 2) : cc.overclockMultiplier;
+  const overclockMultiplier = overclockBase + allEquippedEngs.reduce((v,e)=>v+benefit(data,e,'overclockMultAdd'),0);
 
   const effectiveDef = Math.max(cc.minEffectiveDef, def);
   const defIncomingRatio = defenseRatio(effectiveDef);
@@ -261,7 +247,11 @@ function computeBreakdown(state, data, trace = null) {
     const selected = (gear, key, label, value) => [gear
       ? itemSource('passive', gear, data.gearsById[gear.id], value, { op: 'set' })
       : source('base', key, label, value, { op: 'set' })];
-    trace.overclockMultiplier = selected(staff, 'overclockMultiplier', '기본 오버클럭 배율', overclockMultiplier);
+    trace.overclockMultiplier = selected(staff, 'overclockMultiplier', '기본 오버클럭 배율', overclockBase);
+    for (const e of allEquippedEngs) {
+      const extra = benefit(data,e,'overclockMultAdd');
+      if (extra) trace.overclockMultiplier.push(itemSource('engraving',e,data.engravingsById[e.id],extra));
+    }
     trace.dotResistPct = selected(cape, 'dotResistPct', '기본 지속 피해 저항', dotResistPct);
     trace.cryoImmune = selected(coat, 'cryoImmune', '기본 냉기 면역', cryoImmune);
     trace.silenceImmune = selected(cloak, 'silenceImmune', '기본 침묵 면역', silenceImmune);

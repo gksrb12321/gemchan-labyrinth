@@ -12,13 +12,8 @@
   "breakMP": 6,
   "repeatPower": [
     1,
-    0.8,
-    0.6,
-    0.4
+    0.6
   ],
-  "tutorialRepeatFloor": 0.9,
-  "reactions": true,
-  "mechanics": true,
   "counterPower": [
     1,
     1.25,
@@ -30,6 +25,5 @@
     1.4,
     1.4,
     1.45
-  ],
-  "tutorialBossGuard": 0.55
+  ]
 }

@@ -4,14 +4,15 @@ import { loadGameData } from '../src/engine/dataLoader.js';
 import { createInitialState } from '../src/engine/state.js';
 import { encodeSaveCode, decodeSaveCode, migrateSaveState } from '../src/engine/save.js';
 import { getStatInspectionData } from '../src/engine/stats.js';
-import { learnSkill, equipSkillToSlot } from '../src/engine/library.js';
+import { takeBook } from '../src/engine/books.js';
+import { learnSkill, equipSkillToSlot, useSkillBook } from '../src/engine/library.js';
 import { createCombatSession, endPlayerTurn, getEffectiveSkillCost, previewPlayerSkillEffect, useCombatSkill } from '../src/engine/combat.js';
 import { getSkillMastery, getSkillTrainingQuote, resolveSkill, selectSkillBranch, trainSkill } from '../src/engine/skillMastery.js';
 import { renderTownView } from '../src/ui/renderTown.js';
 import { filterSkills, setSkillFilter } from '../src/ui/skillFilters.js';
 
 const data = await loadGameData();
-const all = data.skills.filter((skill) => skill.mastery);
+const all = data.skills.filter((skill) => skill.combo);
 const fire = 'sk_cinder_wick';
 const spore = 'sk_moss_spore';
 const ice = 'sk_sleet_shard';
@@ -19,7 +20,8 @@ const fresh = () => Object.assign(createInitialState(data), { lv: 16, shards: 50
 const setup = (...ids) => {
   const state = fresh();
   ids.forEach((id, i) => {
-    assert.ok(learnSkill(state, data, id).ok);
+    takeBook(state, data.skillsById[id]);
+    assert.ok(useSkillBook(state, data, id).ok);
     assert.ok(equipSkillToSlot(state, data, i, id).ok);
   });
   const ctx = createCombatSession({ state, data, mobId: 'goblin_raider', rng: () => 0.99 });
@@ -27,15 +29,19 @@ const setup = (...ids) => {
   return ctx;
 };
 
-test('Each mastery skill has a reachable partner and additive, interchangeable branches at all levels', () => {
+test('Each expansion skill has a reachable partner and additive, interchangeable branches at all levels', () => {
   assert.equal(all.length, 40);
   for (const skill of all) {
     const state = fresh();
     state.lv = skill.reqLv - 1;
-    assert.equal(learnSkill(state, data, skill.id).reason, 'level_too_low');
+    assert.equal(learnSkill(state, data, skill.id).reason, skill.requiresSkillBook ? 'use_skill_book' : 'level_too_low');
     state.lv += 1;
     const shards = state.shards;
-    assert.ok(learnSkill(state, data, skill.id).ok);
+    if (skill.requiresSkillBook) {
+      assert.equal(learnSkill(state, data, skill.id).reason, 'use_skill_book');
+      takeBook(state, skill);
+      assert.ok(useSkillBook(state, data, skill.id).ok);
+    } else assert.ok(learnSkill(state, data, skill.id).ok);
     assert.equal(state.shards, shards - skill.learnCostShards);
     const partner = all.find((other) => other.id !== skill.id &&
       other.comboTags.includes(skill.combo.requiresTag) && other.reqLv <= state.lv);
@@ -94,6 +100,7 @@ test('Every new skill at max mastery resolves its combo and matches a live cast 
 
 test('Multi-hit casts grant one XP each. Free previews, failed casts and items leave the previous spell intact', () => {
   const ctx = setup(ice, spore, fire);
+  ctx.state.inDungeon = true;
   const { state, combat } = ctx;
   assert.ok(useCombatSkill(ctx, ice).ok);
   assert.equal(state.skillMastery[ice].xp, 1);
@@ -195,7 +202,8 @@ test('Skill filters combine tags, elements, rarity and slots, with independent p
   assert.ok(setSkillFilter(state, 'role', '연계 가능'));
   assert.ok(owned().skills.some((sk) => sk.id === spore));
   assert.ok(owned().skills.some((sk) => sk.id === 'sk_paper_ward'));
-  assert.ok(!owned().skills.some((sk) => sk.id === fire));
+  // 화염 → 비전 and 화염 → 냉기 also match the elemental combo filter.
+  assert.ok(owned().skills.some((sk) => sk.id === ice));
   assert.ok(setSkillFilter(state, 'role', '미장착'));
   assert.ok(setSkillFilter(state, 'sort', 'MP순'));
   const { skills } = owned();

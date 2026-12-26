@@ -1,6 +1,6 @@
 {
   "name": "gemchan-labyrinth",
-  "version": "0.9.0",
+  "version": "0.9.2",
   "private": true,
   "type": "module",
   "description": "젬쨩의 미궁도시 — 다시 내려갈 이유",
@@ -9,6 +9,8 @@
     "opening": "node scripts/opening.mjs",
     "progression": "node scripts/progression.mjs",
     "sim": "node scripts/simulate_balance.mjs",
+    "stress": "node scripts/expansion_stress.mjs",
+    "economy": "node scripts/progression.mjs --economy",
     "build": "node scripts/build.mjs",
     "check": "node --test --test-isolation=none tests/*.test.js"
   },

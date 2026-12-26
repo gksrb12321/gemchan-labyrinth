@@ -16,7 +16,7 @@ import { renderAppraiserView } from '../src/ui/renderAppraiser.js';
 
 const data = await loadGameData();
 const fresh = () => createInitialState(data, {});
-const neutral = { level: 1, quality: 0, affixId: null };
+const neutral = { itemLv:1, level:1, reqLv:1, quality:100, affixId:null, stability:0 };
 const roundTrip = (s) => decodeSaveCode(encodeSaveCode(s), data);
 
 test('v8 storage is preferred to v7 and upgraded once without rerolling gear or removing the backup', () => {
@@ -45,11 +45,13 @@ test('v8 storage is preferred to v7 and upgraded once without rerolling gear or 
   assert.equal(data.statsConfig.saveVersion, CURRENT_SAVE_VERSION);
   assert.equal(loaded.saveVersion, 9);
   assert.equal(loaded.gold, 555);
-  assert.deepEqual(loaded.inventoryGear, old.inventoryGear.map(g => ({ ...g, ...neutral })));
+  assert.deepEqual(loaded.inventoryGear, old.inventoryGear.map(g => ({ ...g, ...neutral,freeReforge:true })));
   assert.deepEqual(getEffectiveStats(loaded, data), getEffectiveStats(old, data));
-  for (const key of ['equipped', 'proficiencies', 'presets', 'codex', 'uidSeq']) {
+  for (const key of ['equipped', 'proficiencies', 'presets', 'uidSeq']) {
     assert.deepEqual(loaded[key], old[key], key);
   }
+  assert.deepEqual(loaded.codex.seenMobs,old.codex.seenMobs);
+  assert.deepEqual(loaded.codex.claimedRewards,old.codex.claimedRewards);
   assert.deepEqual(JSON.parse(records.get(SAVE_KEY)).inventoryGear, loaded.inventoryGear);
   assert.deepEqual(sm.load().state, loaded);
   assert.equal(writes, 1);
@@ -69,7 +71,7 @@ test('v9 import validates numbers and affix IDs, keeps high enhancement and neve
   const m = migrateSaveState(s, data);
   assert.deepEqual(s, original);
   assert.deepEqual(m.inventoryGear.map(({ level, quality, affixId, enhance }) => [level, quality, affixId, enhance]), [
-    [6, 100, 'sharp', 452], [1, 0, null, 0], [1, 0, null, 0], [1, 47, null, 0],
+    [6, 120, 'sharp', 452], [1, 85, null, 0], [1, 100, null, 0], [1, 100, null, 0],
   ]);
   assert.ok(m.inventoryGear.every(g => Array.isArray(g.engravings)));
   assert.deepEqual(m.inventoryGear[0].engravings, []);
@@ -94,7 +96,7 @@ test('Starter items, fixed event rewards and shop purchases get independent neut
 });
 
 test('Appraisal uses the selected weight interval for quality and affix, including later candidates and boxes', () => {
-  for (const [kind, floorId, source, level] of [['gear', 'B4F', 'normal', 4], ['relic_box', 'EX', 'purple', 11]]) {
+  for (const [kind, floorId, source, level] of [['gear', 'B4F', 'normal', 4], ['relic_box', 'EX', 'purple', 4]]) {
     const s = fresh();
     s.gold = 1000;
     const relic = { uid: 'r', kind, floorId, source, rolledRarity: '고급' };
@@ -110,17 +112,17 @@ test('Appraisal uses the selected weight interval for quality and affix, includi
     assert.equal(calls, kind === 'gear' ? 1 : 3);
     const gear = s.inventoryGear.at(-1);
     assert.equal(gear.id, pool[chosen].itemId);
-    assert.deepEqual(normalizeGearTraits(gear), { level, quality: 100, affixId: 'sturdy' });
-    assert.equal(result.gearInfo, `Lv.${level} · 품질 100 · 견고한 (내구 +2)`);
+    assert.deepEqual(normalizeGearTraits(gear), { ...neutral,itemLv:level,level,reqLv:2,quality:120,affixId:'sturdy' });
+    assert.equal(result.gearInfo, `Lv.${level} · 요구 Lv.2 · 품질 120 · 접두 견고한 I`);
     assert.deepEqual(roundTrip(s).inventoryGear, s.inventoryGear);
   }
 });
 
 test('Quality endpoints and every affix are reachable independently', () => {
-  assert.deepEqual(rollGearTraits(1, 0), neutral);
-  assert.deepEqual(rollGearTraits(2, 1), { level: 2, quality: 100, affixId: 'sturdy' });
-  for (let q = 0; q <= 100; q++) {
-    const traits = Array.from({ length: 8 }, (_, i) => rollGearTraits(2, (q + (i + 0.5) / 8) / 101));
+  assert.deepEqual(rollGearTraits(1, 0), {...neutral,quality:85});
+  assert.deepEqual(rollGearTraits(2, 1), {...neutral,itemLv:4,level:4,reqLv:2,quality:120,affixId:'sturdy'});
+  for (let q = 85; q <= 120; q++) {
+    const traits = Array.from({ length: 8 }, (_, i) => rollGearTraits(2, (q-85 + (i + 0.5) / 40) / 36));
     assert.ok(traits.every(t => t.quality === q));
     assert.deepEqual(traits.map(t => t.affixId), [null, null, null, null, 'sharp', 'lucid', 'swift', 'sturdy']);
   }
@@ -129,7 +131,7 @@ test('Quality endpoints and every affix are reachable independently', () => {
 test('Level, quality, affix and enhancement contribute exactly once per UID and match both inspection panels', () => {
   const s = fresh();
   const initial = getEffectiveStats(s, data);
-  const gear = createGear('spare', 'staff_novice', { level: 7, quality: 75, affixId: 'lucid' });
+  const gear = createGear('spare', 'staff_novice', { level: 7, quality: 120, affixId: 'lucid' });
   gear.enhance = 12;
   s.inventoryGear.push(gear);
   assert.deepEqual(getEffectiveStats(s, data), initial);
@@ -137,8 +139,8 @@ test('Level, quality, affix and enhancement contribute exactly once per UID and 
   const box = {};
   renderInventoryView(box, s, data);
   assert.ok(box.innerHTML.includes(getGearInfo(gear)));
-  assert.match(box.innerHTML, /출력 ▲21/);
-  assert.match(box.innerHTML, /연산 ▲5/);
+  assert.match(box.innerHTML, /출력 ▲6/);
+  assert.match(box.innerHTML, /연산 ▲2/);
   s.appraiserSubView = 'dismantle';
   renderAppraiserView(box, s, data);
   assert.ok(box.innerHTML.includes(getGearInfo(gear)));
@@ -147,14 +149,14 @@ test('Level, quality, affix and enhancement contribute exactly once per UID and 
   s.selectedEquippedSlot = 'weapon';
   s.inspectTab = 'stats';
   const final = getEffectiveStats(s, data);
-  assert.equal(final.atk - initial.atk, 3 + 3 + 15);
-  assert.equal(final.calc - initial.calc, 2 + 3);
+  assert.equal(final.atk - initial.atk, Math.round(4*1.24*(1.2+0.8))-4);
+  assert.equal(final.calc - initial.calc, 2);
   const rows = getStatInspectionData(s, data).byDerived.crit.critChance.sources;
   const affix = rows.find(r => r.id === 'calc').parts.find(p => p.kind === 'affix');
   assert.deepEqual([affix.uid, affix.value], ['spare', 2]);
   renderInventoryView(box, s, data);
-  assert.match(box.innerHTML, /기본 \+4 · 장비 레벨 \+3 · 품질 \+3 · 강화 \+15/);
-  assert.match(box.innerHTML, /수식어 \+2 · 강화 \+3/);
+  assert.match(box.innerHTML, /기본 \+4 · 장비 레벨 \+1 · 품질 \+1 · 강화 \+4/);
+  assert.match(box.innerHTML, /수식어 \+2/);
   assert.doesNotMatch(box.innerHTML, /각인·패시브/);
   assert.equal(data.gearsById.staff_novice.stats.atk, 4);
 });
@@ -186,12 +188,19 @@ test('Armor HP and accessory MP cross quality and level thresholds separately, w
   const armor = s.inventoryGear[1];
   const initial = getEffectiveStats(s, data);
   const vitals = [s.hp, s.mp];
-  for (const [level, quality, units] of [[2, 24, 0], [3, 24, 1], [3, 25, 2], [11, 100, 9]]) {
-    for (const g of [armor, ring]) Object.assign(g, { level, quality });
-    const after = getEffectiveStats(s, data);
-    assert.equal(after.maxHp - initial.maxHp, 3 * units);
-    assert.equal(after.maxMp - initial.maxMp, units);
-    assert.equal(after.atk, initial.atk);
-    assert.deepEqual([s.hp, s.mp], vitals);
+  armor.id='mantle_infinite';
+  ring.id='compass_worldline';
+  const base = getEffectiveStats(s,data);
+  for (const [itemLv,quality] of [[2,85],[3,99],[3,100],[11,120]]) {
+    for (const g of [armor,ring]) Object.assign(g,normalizeGearTraits({itemLv,quality}));
+    const after = getEffectiveStats(s,data);
+    for (const key of ['maxHp','maxMp','atk','agi','calc','def']) {
+      const delta = [armor,ring].reduce((sum,g)=>{
+        const raw = data.gearsById[g.id].stats[key];
+        return sum+Math.round(raw*(1+0.04*(itemLv-1))*(quality/100))-raw;
+      },0);
+      assert.equal(after[key]-base[key],delta,key);
+    }
+    assert.deepEqual([s.hp,s.mp],vitals);
   }
 });

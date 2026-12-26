@@ -1,3 +1,5 @@
+import { recordSurvey } from './exploration.js';
+import { makeNoise, noiseCost, noiseRewardsClosed, settleSpending } from './expeditionRisk.js';
 import { rollChestId, chestRarity, resolveGradedChest } from './gradedChest.js';
 import { grantUnidentifiedRelic } from './appraiser.js';
 import { createSeededRng, isGuaranteedFloorEvent } from './mapGenerator.js';
@@ -138,16 +140,20 @@ function quote(c, state, stats) {
     if (gain > 0) gains[key] = gain;
   }
   const chance = check ? Math.max(20, Math.min(90, check.base + Math.floor(stats[check.stat] / 2))) : 100;
+  // Mark risky searches for valuables. A quiet trade, healing, or a skip makes no sound.
+  const greedy = !!(reward.gear || reward.engraving || (check && (reward.gold || reward.shards)));
+  const noisy = !!(noiseCost(state) && greedy);
   const conditions = [
+    noisy && '욕심! 소음 +1',
     format(cost, '−'),
     check && `${STATS[check.stat]} ${chance}% (실패 시 ${format(check.loss, '−')})`,
     aftermath && `다음 적 보호막 +${aftermath.enemyShield}`,
   ].filter(Boolean).join(' · ');
   const payout = format(gains, '+');
-  const reason = !payout ? '이미 최대치' : insufficient ? '비용 부족' : '';
+  const reason = greedy && noiseRewardsClosed(state) ? '추격자 격파로 봉쇄' : !payout ? '이미 최대치' : insufficient ? '비용 부족' : '';
   return {
     label: `${c.label}\n${conditions}\n→ ${payout}${reason ? ' (' + reason + ')' : ''}`,
-    disabled: !!reason, gains, chance,
+    disabled: !!reason, gains, chance, noisy,
   };
 }
 
@@ -187,6 +193,7 @@ function resolveVent(state, floorState, key, pending) {
   const choose = (clear) => {
     if (!pending()) return { type: 'none' };
     markResolved(floorState, key);
+    if (clear) recordSurvey(state,floorState.floorId,'events',VENT_ID);
     let text = '환풍구를 원래대로 돌렸어. 안개는 그대로야.';
     if (clear) {
       const east = clear === 'east';
@@ -259,8 +266,11 @@ export function resolvePackedEvent({ state, data, floorState, tileKey, rng = Mat
             record(state, floorState, tileKey, 'lore', event.title + ' · ' + c.label);
             return { type: 'message', gem: { mood: 'smug', text: c.label } };
           }
+          recordSurvey(state,floorId,'events',id);
           pay(state, c.cost);
-          const spent = format(c.cost, '−');
+          settleSpending(state);
+          if (now.noisy) makeNoise(state);
+          const spent = [format(c.cost, '−'), now.noisy && '소음 +1'].filter(Boolean).join(' · ');
           if (c.check && rng() * 100 >= now.chance) {
             pay(state, c.check.loss);
             record(state, floorState, tileKey, 'hazard',

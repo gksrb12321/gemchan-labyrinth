@@ -159,7 +159,7 @@ test('flee stays in dungeon at spawn; defeat returns to town with floor reset an
   assert.equal(s2.tab, 'town');
   assert.equal(s2.townFacility, 'hub');
   assert.equal(s2.floorStates.B1F.needsReroll, true);
-  assert.equal(s2.gold, 45, 'defeat applies 15G hospital fee once without spawn rewards');
+  assert.equal(s2.gold, 60, 'B1F first defeat is exempt from losses');
   assert.equal(s2.winStreak, 0);
 
   const shardsAfterDefeat = s2.shards;
@@ -174,7 +174,7 @@ test('flee stays in dungeon at spawn; defeat returns to town with floor reset an
     rng: () => 0.05,
   });
   assert.equal(postDefeatInc.quiet, true);
-  assert.equal(s2.gold, 45);
+  assert.equal(s2.gold, 60);
   assert.equal(s2.shards, shardsAfterDefeat);
   assert.equal(s2.unidentifiedRelics.length, relicsAfterDefeat);
 });

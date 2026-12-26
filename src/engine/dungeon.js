@@ -1,3 +1,4 @@
+import { recoveryRate } from './engravingEffects.js';
 /**
  * Multi-floor Dungeon engine (B1F~B10F + EX Eternal Corridor), node-link edition:
  * - (x, y) is a ROOM on a 6x6 / 7x7 grid; you can only move along `layout.links`,
@@ -17,18 +18,19 @@ import {
   getActiveCurseCount,
   getFloorState,
   getFloorUnlockRequirementText,
-  hasActiveCursePenalty,
   isFloorUnlocked,
   markTilesVisited,
 } from './state.js';
 import { getEffectiveStats } from './stats.js';
+import { beginExpedition, endExpedition, pursuer } from './expeditionRisk.js';
 import { resolveDungeonEvent } from './events.js';
 import { placeEventPacks, resolvePackedEvent, restorePackedMap } from './eventPack.js';
 import { tryDropSkillBook } from './library.js';
 import { pickDialogue } from './dataLoader.js';
 import { grantUnidentifiedRelic } from './appraiser.js';
-import { INN_BLESSINGS } from './workshop.js';
-import { recordFloorExploration } from './exploration.js';
+import { innMenu } from './workshop.js';
+import { townEffects } from './town.js';
+import { recordSurvey, recordFloorExploration } from './exploration.js';
 import { roomMonster } from './tactics.js';
 
 export { getFloorExplorationStats } from './exploration.js';
@@ -355,6 +357,10 @@ export function stepOneTile(state, floorOrLayout, step) {
   const firstPlain = firstVisit && state.inDungeon && state.currentFloor === floorId
     && PLAIN_ROOM_CHARS.has(fState.layout.map[step.y][step.x])
     && !fState.flags.stepIncidents[key];
+  if (firstPlain && state.expedition?.noise === 3 && pursuitTile(state, step.x, step.y)) {
+    // Claim the normal-room incident before saving the combat entry point.
+    state.expedition.pursuitActive = true;
+  }
   fState.playerPos = { x: step.x, y: step.y };
   markRoomEntered(fState, step.x, step.y);
   if (firstVisit) recordFloorExploration(state, floorId);
@@ -437,6 +443,7 @@ const FLOOR_AMBUSH_MOB = Object.freeze({
 });
 
 function pushStepFeed(state, entry) {
+  if (!entry.quiet) recordSurvey(state,entry.floorId,'finds',entry.kind);
   if (!Array.isArray(state.stepFeed)) state.stepFeed = [];
   state.stepFeed.unshift(entry);
   if (state.stepFeed.length > 6) state.stepFeed.pop();
@@ -483,6 +490,10 @@ export function resolveTileStepIncident({
     return resolveQuietRoom(state, floorId, x, y, rng);
   }
   fState.flags.stepIncidents[key] = true;
+  if (state.expedition?.pursuitActive && fState.playerPos.x === x && fState.playerPos.y === y) {
+    const combat = pursuitEncounter(state);
+    if (combat) return { floorId, x, y, kind:'ambush', text:combat.gem.text, haltWalk:true, combat };
+  }
 
   const st = getEffectiveStats(state, data);
   const floorIdx = Math.max(1, FLOOR_IDS.indexOf(floorId) + 1);
@@ -720,18 +731,21 @@ export function switchFloor(state, floorId, { contracts = [], data } = {}) {
   placeEventPacks(getFloorState(state, floorId), data, PLAIN_ROOM_CHARS);
   state.currentFloor = floorId;
   state.inDungeon = true;
+  beginExpedition(state);
   recordFloorExploration(state, floorId);
   state.activeContracts = [...contracts];
   state.view = 'dungeon';
   state.tab = 'dungeon';
 
-  if (state.pendingBlessing && INN_BLESSINGS[state.pendingBlessing]) {
-    state.runBlessing = {
-      id: state.pendingBlessing,
-      remaining: INN_BLESSINGS[state.pendingBlessing].uses || 3,
-    };
-    state.pendingBlessing = null;
-  }
+  const menu=innMenu(state);
+  const activate=id=>menu[id] ? {id,remaining:menu[id].uses} : null;
+  state.runBlessing=activate(state.pendingBlessing);
+  state.extraBlessing=activate(state.extraBooking);
+  state.pendingBlessing=state.extraBooking=null;
+  state.bossWelcomeUsed=false;
+  const cap=4+(townEffects(state,'inn').expeditionPotionCapAdd || 0);
+  state.storedPotions=Math.max(0,state.potions-cap);
+  state.potions-=state.storedPotions;
 
   const quips = {
     B1F: { mood: 'smug', text: '지하 1층 [무너진 외곽 회랑]으로 이동했어!' },
@@ -790,8 +804,12 @@ export function returnToTown(state, facility = 'hub') {
   state.floorStates[floorId] = resetFloor;
 
   state.stepFeed = [];
-  state.runBlessing = null;
+  state.runBlessing = state.extraBlessing = null;
+  state.potions += state.storedPotions || 0;
+  state.storedPotions=0;
+  state.bossWelcomeUsed=false;
   state.exDepth = 1;
+  endExpedition(state);
   state.inDungeon = false;
   state.activeContracts = [];
   state.view = 'town';
@@ -862,7 +880,13 @@ export function advanceExDepth(state, data) {
   state.exDepth = (state.exDepth || 1) + 1;
   state.exMaxDepth = Math.max(state.exMaxDepth || 1, state.exDepth);
   const res = regenerateFloor(state, 'EX', undefined, { force: true });
-  if (res.ok) placeEventPacks(getFloorState(state, 'EX'), data, PLAIN_ROOM_CHARS);
+  if (res.ok) {
+    placeEventPacks(getFloorState(state, 'EX'), data, PLAIN_ROOM_CHARS);
+    if (state.expedition) {
+      state.expedition.noise = 0;
+      state.expedition.pursuerDefeated = false;
+    }
+  }
   return {
     ...res,
     exDepth: state.exDepth,
@@ -1036,7 +1060,7 @@ export function resolveFloorTileEvent({
     return {
       type: 'modal',
       gem: { mood: 'panic', text: '자, 잠깐! 저 녀석 체급이 장난 아닌데?! 진짜 정면 승부 걸 거야?!' },
-      title: variant ? `⚠️ ${floorId} 전술 조우 · ${variant.name}` : eliteConfig.title,
+      title: variant ? `⚠️ ${floorId} 변종 조우 · ${variant.name}` : eliteConfig.title,
       body: variant ? `HP ${variant.maxHp} · DEF ${variant.def}\n${variant.tactic}` : eliteConfig.body,
       choices: [
         {
@@ -1045,10 +1069,12 @@ export function resolveFloorTileEvent({
           action: () => ({
             type: 'combat',
             mobId: eliteId,
+            eliteRoom: true,
             floorId,
             inToxicMist,
             onWin: () => {
               fState.flags.eliteDead = true;
+              recordSurvey(state,floorId);
             },
           }),
         },
@@ -1159,7 +1185,7 @@ export function resolveFloorTileEvent({
       },
     }[floorId];
 
-    const variant = state.tacticalMode && data.tacticalVariants?.[bossConfig.mobId]?.[0];
+    const variant = data.tacticalVariants?.[bossConfig.mobId]?.[0];
     const challenge = (mob = null) => ({
       type: 'combat',
       mobId: mob?.id || bossConfig.mobId,
@@ -1168,6 +1194,7 @@ export function resolveFloorTileEvent({
       onWin: () => {
         if (fState.flags.bossDead) return;
         fState.flags.bossDead = true;
+        recordSurvey(state,floorId);
         if (bossConfig.flag) {
           const firstClear = !state[bossConfig.flag];
           state[bossConfig.flag] = true;
@@ -1213,6 +1240,7 @@ export function resolveFloorTileEvent({
   // Shortcut Lever
   if (tile === 'L' && !fState.flags.gateOpen) {
     fState.flags.gateOpen = true;
+    recordSurvey(state,floorId);
     return {
       type: 'message',
       gem: {
@@ -1227,8 +1255,7 @@ export function resolveFloorTileEvent({
   // Healing Spring
   if (tile === 'H' && !fState.flags.springUsed) {
     let healMult = 1.0;
-    if (hasActiveCursePenalty(state, data, 'pain_circuit')) healMult *= 0.5;
-    if (hasActiveCursePenalty(state, data, 'deaths_edge')) healMult *= 0.5;
+    healMult *= recoveryRate(state,data);
     const hpRatio = 0.5 * healMult * healingMultiplier(state);
     const pctLabel = hpRatio * 100;
     return {
@@ -1260,6 +1287,7 @@ export function resolveFloorTileEvent({
   // Purple Sealed Chest: issues exactly 1 unidentified relic_box (source: 'purple') per Spec 2.2
   if (tile === 'P' && !fState.flags.chestOpen) {
     fState.flags.chestOpen = true;
+    recordSurvey(state,floorId);
     const droppedBook = tryDropSkillBook(state, data, { floorId, source: 'purple', rng });
     const bookNote = droppedBook ? ` + [📘 스킬북: ${droppedBook.name}]` : '';
     const label = `${floorId} 봉인 보라 보따리`;
@@ -1323,4 +1351,30 @@ export function resumePackedEvent(state, data) {
   const tileKey = roomKey(x, y);
   if (!floorState.layout.packedMap?.[tileKey] || floorState.flags.clearedTiles[tileKey]) return null;
   return resolvePackedEvent({state, data, floorState, tileKey, inToxicMist: isMistTile(floorState, x, y)});
+}
+
+
+/** A hunt can replace the random incident of a fresh plain room only. */
+export function pursuitTile(state, x, y) {
+  const trip = state.expedition;
+  if (!trip || trip.noise < 2 || trip.pursuerDefeated || state.currentFloor === 'EX') return false;
+  const floor = getFloorState(state);
+  const key = roomKey(x, y);
+  return PLAIN_ROOM_CHARS.has(floor.layout.map[y]?.[x]) && !floor.layout.packedMap?.[key] &&
+    !floor.flags.roomsEntered[key] && !floor.flags.stepIncidents[key];
+}
+
+export function pursuitEncounter(state) {
+  if (!state.inDungeon || !state.expedition) return null;
+  const hunter = pursuer(state);
+  if (!hunter.ready) return null;
+  const { floorId, mobId, name, gold, shards } = hunter;
+  const floor = getFloorState(state, floorId);
+  const { x, y } = floor.playerPos;
+  return {
+    type: 'combat', floorId, mobId, pursuit: true,
+    inToxicMist: floorId === 'B2F' && isMistTile(floor, x, y),
+    gem: { mood: 'panic', text: hunter.gemDialogue?.appear || '소음 3! ' + name + ' 등장! 미감정 장비와 추가 ' + gold + 'G · 파편 ' + shards + '개를 노려 봐!' },
+    winGem: { mood: 'happy', text: hunter.gemDialogue?.defeat || name + ' 격파! 추격 전리품은 우리 거야. 이 지도에선 이제 안전해!' },
+  };
 }

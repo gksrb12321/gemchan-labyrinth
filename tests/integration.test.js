@@ -11,7 +11,7 @@ import { tryDropSkillBook, useSkillBook, learnSkill } from '../src/engine/librar
 import { bookInfo } from '../src/engine/books.js';
 import { socketEngraving } from '../src/engine/workshop.js';
 
-import { recordFloorExploration, claimSurvey } from '../src/engine/exploration.js';
+import { recordSurvey, recordFloorExploration, claimSurvey } from '../src/engine/exploration.js';
 import { switchFloor, returnToTown } from '../src/engine/dungeon.js';
 
 const data = await loadGameData();
@@ -48,7 +48,7 @@ function setup() {
   const state = fresh();
   state.lv = 6;
   state.gold = state.shards = 1300;
-  const donor = createGear('g3','ux_brush_blade',{level:6,quality:70,affixId:'sharp'});
+  const donor = createGear('g3','ux_brush_blade',{level:6,quality:112,affixId:'sharp'});
   donor.enhance = 3;
   donor.extraSlots = 1;
   state.inventoryGear.push(donor);
@@ -75,7 +75,7 @@ test('Transfer and enhancement consume one item, return its engraving and surviv
   assert.equal(s.gold, 1300-q.gold);
   assert.equal(s.shards, 1300-q.shards);
   const after = getEffectiveStats(s, data);
-  assert.equal(after.atk, before.atk+4);
+  assert.equal(after.atk, before.atk+2);
   assert.equal(after.agi, before.agi+1);
 });
 
@@ -83,8 +83,8 @@ test('Fusion rejects stale, duplicate, locked, equipped, preset, insolvent and w
   const s = setup();
   const q = quote(s, 'level');
   assert.equal(q.patch.level, 5);
-  assert.equal(quote(s, 'quality').patch.quality, 6);
-  assert.equal(quote(s, 'move-sharp').patch.affixId,'sharp');
+  assert.equal(quote(s, 'quality').patch.quality, 106);
+  assert.equal(quote(s, 'move-px_ink').patch.affixes.prefix.id,'px_ink');
   assert.equal(fusionQuotes(s,data,'g1','g1').length,0);
   const mutations = [
     x => x.inventoryGear[2].quality++,
@@ -107,17 +107,17 @@ test('Fusion rejects stale, duplicate, locked, equipped, preset, insolvent and w
   }
   s.lv = 3;
   assert.equal(quote(s, 'level').patch.level, 3);
-  s.inventoryGear[0].quality = 99;
-  assert.equal(quote(s, 'quality').patch.quality, 100);
+  s.inventoryGear[0].quality = 119;
+  assert.equal(quote(s, 'quality').patch.quality, 120);
   assert.equal(canInscribe(data, s.inventoryGear[0], ['px_ink']), false);
   assert.equal(canInscribe(data, s.inventoryGear[1], 'px_ink'), false);
-  assert.equal(canInscribe(data, s.inventoryGear[2], 'px_ink'), false);
+  assert.equal(canInscribe(data, s.inventoryGear[2], 'px_ink'), true);
 });
 
 test('Batch dismantling preserves perfect, transferred and alternate loadout gear', () => {
   const s = fresh();
   for (const uid of ['perfect','other','transfer','trash']) s.inventoryGear.push(createGear(uid,'staff_novice'));
-  s.inventoryGear[2].quality = 100;
+  s.inventoryGear[2].quality = 120;
   s.presets[0] = {equipped:{weapon:'other'}};
   s.inventoryGear[4].inscription = 'px_ink';
   assert.deepEqual(dismantleBatch(s,data).dismantledUids,['trash']);
@@ -209,6 +209,9 @@ test('Full exploration pays once per floor. Counts survive return and cannot mul
   f.layout.map.forEach((row,y) => [...row].forEach((tile,x) => {
     if (tile !== '#') f.flags.roomsEntered[x + ',' + y] = true;
   }));
+  Object.assign(f.flags,{gateOpen:true,eliteDead:true,chestOpen:true,bossDead:true});
+  for (const type of ['loot','buff','hazard']) recordSurvey(s,'B1F','finds',type);
+  for (const id of ['evt_smith','evt_field_anvil']) recordSurvey(s,'B1F','events',id);
   recordFloorExploration(s,'B1F');
   assert.equal(claimSurvey(s,'B1F'),false);
   s = restore(s);

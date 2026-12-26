@@ -54,15 +54,15 @@ test('Equipped inspection shows one slot, effective bonuses, engraving and match
   assert.deepEqual(s, before);
   assert.match(html, /data-eq-slot="weapon"[^>]+aria-expanded="true"/);
   assert.equal(html.match(/aria-expanded="true"/g).length, 1);
-  assert.match(html, /출력 \+7</);
+  assert.match(html, /출력 \+5</);
   assert.match(html, /각인 1\/1/);
   const engDesc = data.engravingsById[weapon.engravings[0].id].optDesc;
   assert.ok(!html.includes(engDesc) && !html.includes('기본 +4')); // The summary leaves the details to the other parts
 
   s.inspectTab = 'stats';
   const sources = render(renderInventoryView, s);
-  assert.match(sources, /출력<\/span><strong[^>]*>\+7<\/strong>/);
-  assert.match(sources, /기본 \+4 · 강화 \+3/);
+  assert.match(sources, /출력<\/span><strong[^>]*>\+5<\/strong>/);
+  assert.match(sources, /기본 \+4 · 강화 \+1/);
   assert.match(sources, /균열 −3/);
   s.inspectTab = 'engravings';
   assert.ok(render(renderInventoryView, s).includes(engDesc));
@@ -108,7 +108,7 @@ test('Town renders only the selected facility tab and protects equipped gear fro
   const s = createInitialState(data);
   s.lv = 2; // First ordinary decode becomes visible.
   s.inventoryGear.push({ ...s.inventoryGear[0], uid: 'spare' });
-  s.selectedLibrarySkillId = 'spark_tap'; // The decode button is in the card of the picked book
+  s.selectedLibrarySkillId = 'sk_cinder_wick'; // The decode button is in the card of the picked book
   for (const [facility, sub, first, second] of [
     ['shop', 'tools', /data-shop-id="shop_potion"/, /data-shop-id="shop_stabilizer"/],
     ['library', 'decode', /data-action="select-library-slot"/, /data-action="learn-skill"/],
@@ -126,7 +126,7 @@ test('Town renders only the selected facility tab and protects equipped gear fro
   }
 });
 
-test('Workshop lobby routes to four distinct screens and quotes the selected gear level', () => {
+test('Workshop lobby routes to distinct screens and quotes the selected gear level', () => {
   const s = createInitialState(data);
   s.townFacility = 'workshop';
   s.selectedWorkshopEngUid = s.engravingsBag[0].uid; // The transfer button belongs to a picked engraving
@@ -148,6 +148,9 @@ test('Workshop lobby routes to four distinct screens and quotes the selected gea
   const html = render(renderTownView, s, { stabilizerChoices: { g1: true } });
   assert.match(html, /data-gear-uid="g1" data-expected-level="6" disabled/);
   assert.match(html, /data-action="toggle-stabilizer"[^>]*checked/);
-  assert.match(html, /보호 15%/);
+  assert.match(html, /성공 75%/);
+  assert.match(html, /균열 방지 7\.5%/);
+  assert.match(html, /실패 시 단계 유지 · 안정도 \+5%p/);
+  assert.match(html, /막을 때만 소모/);
   assert.doesNotMatch(html, /data-slot-group="armor"/);
 });

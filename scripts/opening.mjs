@@ -31,7 +31,7 @@ function fight(state, event, rng, prepared) {
   if (state.hp + 33 <= getEffectiveStats(state, data).maxHp && state.potions) useFieldPotion(state, data);
 }
 
-function walkTo(state, target, rng, prepared) {
+function walkTo(state, target, rng, prepared, variant) {
   const f = state.floorStates[state.currentFloor];
   const {x, y} = f.playerPos;
   // The test knows the map, but every movement must obey links, gates and hostile rooms.
@@ -46,7 +46,7 @@ function walkTo(state, target, rng, prepared) {
       const choices = event.choices.filter(choice => !choice.disabled);
       const isBoss = result.tile === 'B';
       const choice = isBoss || result.tile === 'E'
-        ? choices[Number(isBoss && state.tacticalMode && state.currentFloor !== 'EX')]
+        ? choices[Number(isBoss && variant && state.currentFloor !== 'EX')]
         : choices.find(c => c.cls === 'pack-skip') || choices.at(-1);
       assert.ok(choice, 'must have a legal choice · ' + event.title);
       event = choice.action();
@@ -57,11 +57,11 @@ function walkTo(state, target, rng, prepared) {
 }
 
 
-for (const prepared of [false, true]) for (const tacticalMode of [false, true]) {
+for (const prepared of [false, true]) for (const variant of [false, true]) {
   const tally = {};
   for (let seed=1; seed<=50; seed++) {
     const state = createInitialState(data, {seedB1F:seed});
-    state.tacticalMode = tacticalMode;
+    assert.equal('tacticalMode' in state,false);
     if (prepared) assert.ok(buyInnBlessing(state, 'meal').ok);
     const rng = createSeededRng(seed + 4600);
     assert.ok(switchFloor(state,'B1F',{data}).ok);
@@ -72,9 +72,9 @@ for (const prepared of [false, true]) for (const tacticalMode of [false, true]) 
     };
     let result='victory';
     try {
-      walkTo(state, pos('L'), rng, prepared);
+      walkTo(state, pos('L'), rng, prepared, variant);
       assert.ok(f.flags.gateOpen);
-      walkTo(state, pos('B'), rng, prepared);
+      walkTo(state, pos('B'), rng, prepared, variant);
       assert.ok(f.flags.bossDead && isFloorUnlocked(state,'B2F'));
       assert.ok(state.skillBooks.includes('purge_veil'));
     } catch (err) {
@@ -83,5 +83,7 @@ for (const prepared of [false, true]) for (const tacticalMode of [false, true]) 
     }
     tally[result]=(tally[result]||0)+1;
   }
-  console.log(tacticalMode ? 'Tactical' : 'Classic', prepared ? 'meal + in-battle potions' : 'field potions only', tally);
+  assert.equal(Object.values(tally).reduce((a,b)=>a+b,0),50);
+  if (prepared) assert.equal(tally.victory,50);
+  console.log(variant ? 'Variant boss' : 'Original boss', prepared ? 'meal + in-battle potions' : 'field potions only', tally);
 }

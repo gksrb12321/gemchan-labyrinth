@@ -20,4 +20,5 @@ for (const sc of report.scenarios) {
   );
 }
 console.log('');
-if (report.anomalies > 0) process.exit(1);
+if (report.totalFights!==1000 || report.loopGuardHits || report.apZeroStarts || report.anomalies ||
+    report.peakTriggerDepth>data.stage9Pack.meta.globalGuards.maxTriggerDepth) process.exit(1);

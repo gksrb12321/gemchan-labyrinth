@@ -1,3 +1,4 @@
+import { normalizeEngravings } from './engravingCraft.js';
 /**
  * Versioned Save Manager (v9) with safe localStorage fallback and v1~v8 migration.
  */
@@ -19,12 +20,14 @@ import {
   markTilesVisited,
   nextUid,
 } from './state.js';
+import { normalizeTown, presetCount, townEffects } from './town.js';
+import { restoreExpedition } from './expeditionRisk.js';
 import { normalizeBooks } from './books.js';
 import { clampVitals } from './stats.js';
 import { normalizeSkillMastery } from './skillMastery.js';
-import { canInscribe, getEnhanceLevel, normalizeGearTraits } from './gear.js';
+import { modifier, affixSlots, canWear, canInscribe, getEnhanceLevel, normalizeGearTraits } from './gear.js';
 import { INVENTORY_LISTS, normalizeInventoryLists } from './inventory.js';
-import { restoreFloorExploration, restoreFloorTotals } from './exploration.js';
+import { restoreSurveys, restoreFloorExploration, restoreFloorTotals } from './exploration.js';
 import {
   BUCKET_TO_RARITY,
   RELIC_KINDS,
@@ -159,6 +162,9 @@ export function migrateSaveState(raw, data) {
     },
   };
 
+  const legacy = sourceVersion < 9 || src.rulesRevision !== 'R1';
+  migrated.rulesRevision = 'R1';
+  for (const key of ['stones','metal']) migrated[key] = Number.isSafeInteger(src[key]) && src[key] >= 0 ? src[key] : 0;
   migrated.seedMode =
     sourceVersion <= 6 ? 'random' : src.seedMode === 'fixed' ? 'fixed' : 'random';
 
@@ -279,6 +285,7 @@ export function migrateSaveState(raw, data) {
     discoveredMutations: mergedMutations,
     claimedRewards: { ...(src.codex?.claimedRewards || {}) },
   };
+  restoreSurveys(migrated,legacy ? {} : src.codex?.surveys);
   if (typeof migrated.antidotes !== 'number') migrated.antidotes = 1;
   if (typeof migrated.manaPotions !== 'number') migrated.manaPotions = 0;
   if (typeof migrated.etherAmpoules !== 'number') migrated.etherAmpoules = 0;
@@ -292,22 +299,33 @@ export function migrateSaveState(raw, data) {
     Number.isFinite(Number(migrated.suppressants)) && Number(migrated.suppressants) >= 0
       ? Math.trunc(Number(migrated.suppressants))
       : 0;
+  normalizeTown(migrated);
+  migrated.extractedAffixes=(Array.isArray(src.extractedAffixes)?src.extractedAffixes:[])
+    .filter(m=>modifier(data,m?.id) && [1,2,3].includes(m.tier)).map(({id,tier})=>({id,tier}));
+  const inn = townEffects(migrated,'inn');
+  const validBlessing = id => VALID_BLESSING_IDS.has(id) || (!!inn.unlockBlessing && id === inn.unlockBlessing.id);
   migrated.pendingBlessing =
     sourceVersion <= 6
       ? null
-      : VALID_BLESSING_IDS.has(src.pendingBlessing)
+      : validBlessing(src.pendingBlessing)
         ? src.pendingBlessing
         : null;
   migrated.runBlessing =
     sourceVersion >= 7 &&
     migrated.inDungeon &&
     src.runBlessing &&
-    VALID_BLESSING_IDS.has(src.runBlessing.id) &&
+    validBlessing(src.runBlessing.id) &&
     Number.isFinite(Number(src.runBlessing.remaining)) &&
     Math.trunc(Number(src.runBlessing.remaining)) > 0
       ? { id: src.runBlessing.id, remaining: Math.trunc(Number(src.runBlessing.remaining)) }
       : null;
 
+  const second = src.extraBlessing;
+  migrated.extraBooking = !migrated.inDungeon && inn.maxBookedBlessings===2 && migrated.pendingBlessing &&
+    validBlessing(src.extraBooking) && migrated.pendingBlessing!==src.extraBooking ? src.extraBooking : null;
+  migrated.extraBlessing = migrated.inDungeon && inn.maxBookedBlessings===2 && second &&
+    validBlessing(second.id) && second.id !== migrated.runBlessing?.id && Number.isInteger(second.remaining) && second.remaining>0
+      ? {id:second.id,remaining:Math.min(4,second.remaining)} : null;
   if (typeof migrated.carryCalcGauge !== 'number') migrated.carryCalcGauge = 0;
   if (typeof migrated.carryShield !== 'number') migrated.carryShield = 0;
   if (typeof migrated.exDepth !== 'number' || migrated.exDepth < 1) migrated.exDepth = 1;
@@ -321,7 +339,7 @@ export function migrateSaveState(raw, data) {
     migrated.skillBooks = Array.from(
       new Set(
         migrated.skillBooks.filter((id) =>
-          typeof id === 'string' && (!data?.skillsById || Boolean(data.skillsById[id]))
+          typeof id === 'string' && (!data?.skillsById || Object.hasOwn(data.skillsById, id))
         )
       )
     );
@@ -337,9 +355,20 @@ export function migrateSaveState(raw, data) {
     ? migrated.inventoryGear.filter((g) => g && typeof g === 'object' && !Array.isArray(g))
     : [];
   for (const gear of migrated.inventoryGear) {
-    // Old gear keeps its stats. Only newly appraised gear rolls traits.
-    Object.assign(gear, normalizeGearTraits(sourceVersion >= 9 ? gear : null));
-    if (sourceVersion < 9 || gear.affixId || !canInscribe(data, gear, gear.inscription)) delete gear.inscription;
+    if (legacy) {
+      // The old quality was a bonus counter, not a percentage. Never penalize an old item.
+      Object.assign(gear, normalizeGearTraits({affixId: sourceVersion >= 9 ? gear.affixId : null}));
+      gear.freeReforge = true;
+      delete gear.affixes;
+    } else {
+      Object.assign(gear, normalizeGearTraits(gear));
+      gear.freeReforge = gear.freeReforge === true;
+      if (gear.affixes) gear.affixes = affixSlots(gear,data);
+    }
+    if (sourceVersion < 9 || !canInscribe(data, gear, gear.inscription)) delete gear.inscription;
+    if (!canWear(migrated,gear)) {
+      for (const key of EQUIP_SLOT_ORDER) if (migrated.equipped[key] === gear.uid) migrated.equipped[key] = null;
+    }
     gear.enhance = getEnhanceLevel(gear);
     gear.fractured = Boolean(gear.fractured);
     gear.locked = sourceVersion >= 8 && gear.locked === true;
@@ -371,7 +400,7 @@ export function migrateSaveState(raw, data) {
   if (!Array.isArray(migrated.unlockedSkills) || migrated.unlockedSkills.length === 0) {
     migrated.unlockedSkills = [...defaults.unlockedSkills];
   } else if (data?.skillsById) {
-    migrated.unlockedSkills = migrated.unlockedSkills.filter((id) => Boolean(data.skillsById[id]));
+    migrated.unlockedSkills = [...new Set(migrated.unlockedSkills.filter(id => typeof id === 'string' && Object.hasOwn(data.skillsById, id)))];
     if (migrated.unlockedSkills.length === 0) {
       migrated.unlockedSkills = [...defaults.unlockedSkills];
     }
@@ -397,9 +426,10 @@ export function migrateSaveState(raw, data) {
   if (data?.skillsById) normalizeSkillMastery(migrated, data);
 
   const v8 = sourceVersion >= 8;
-  migrated.presets = [0, 1, 2].map((i) =>
+  migrated.presets = Array.from({length:presetCount(migrated)},(_,i) =>
     v8 && Array.isArray(src.presets) ? normalizePreset(src.presets[i]) : null
   );
+  normalizeEngravings(migrated,data);
   migrated.proficiencies = Object.fromEntries(PROFICIENCY_KEYS.map((key) =>
     [key, v8 ? normalizeProficiencyXp(src.proficiencies?.[key]) : 0]
   ));
@@ -413,7 +443,8 @@ export function migrateSaveState(raw, data) {
   }
 
   migrated.carryEnemyShield = Number.isSafeInteger(src.carryEnemyShield) && src.carryEnemyShield > 0 ? src.carryEnemyShield : 0;
-  migrated.tacticalMode = src.tacticalMode === true;
+  delete migrated.tacticalMode;
+  restoreExpedition(migrated);
   normalizeBooks(migrated, data);
   return migrated;
 }
@@ -496,7 +527,7 @@ export function createSaveManager({
       if (!raw) return { ok: false, state: null, source: 'empty' };
       const parsed = JSON.parse(raw);
       const migrated = migrateSaveState(parsed, data);
-      if (loadedFromLegacy || parsed.saveVersion < CURRENT_SAVE_VERSION) {
+      if (loadedFromLegacy || parsed.saveVersion < CURRENT_SAVE_VERSION || parsed.rulesRevision !== 'R1') {
         save(migrated);
       }
       return { ok: true, state: migrated, source: 'storage' };

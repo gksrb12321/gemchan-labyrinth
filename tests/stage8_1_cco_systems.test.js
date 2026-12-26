@@ -67,6 +67,7 @@ test('L1 lock belongs to one UID and takes precedence over equipped', () => {
 test('L2 lock allows upgrade, socket, equip and unequip, batch alone protects +1', () => {
   const s = fresh();
   s.inventoryGear.push(gear('spare'));
+  s.shards=50;
   toggleGearLock(s, 'spare');
   assert.ok(enhanceGear(s, data, 'spare', { expectedLevel: 0 }, noRoll).ok);
   assert.ok(socketEngraving(s, data, 'spare', 'e1').ok);
@@ -237,9 +238,9 @@ test('X1 thresholds, cap, invalid increments and rounded minimum prices', () => 
   }
   assert.equal(getProficiencyLevel(s, '?'), 0);
   assert.equal(addProficiencyXp(s, '?', 10), null);
-  s.gold = 383;
+  s.gold = 516;
   const q = getEnhanceQuote(s, data, 'g1');
-  assert.equal(q.cost.gold, 383);
+  assert.equal(q.cost.gold, 516);
   assert.ok(q.canEnhance);
   assert.equal(getAppraisalCost('신화', s), 298);
   assert.equal(getAppraisalCost('신화'), 350);
@@ -249,16 +250,17 @@ test('X1 thresholds, cap, invalid increments and rounded minimum prices', () => 
 
 test('X2 alchemy XP only on paid attempts, expansion and successful mutation', () => {
   const base = stocked(9);
-  for (const [roll, outcome] of [[0, 'success'], [0.4, 'protected'], [0.5, 'downgrade'], [0.7, 'fracture']]) {
+  for (const [roll, outcome] of [[0, 'success'], [0.5, 'protected'], [0.6, 'failure'], [0.7, 'fracture']]) {
     const s = structuredClone(base);
     const opts = { expectedLevel: 9, useStabilizer: outcome === 'protected' };
     const q = getEnhanceQuote(s, data, 'g1', opts);
     assert.deepEqual(s, base);
-    assert.deepEqual([q.cost.shards, q.rates.success], [180, 30]);
-    assert.equal(enhanceGear(s, data, 'g1', opts, () => roll).outcome, outcome);
-    assert.deepEqual([s.proficiencies.alchemy, s.gold, s.shards], [5, 4550, 4820]);
+    assert.deepEqual([q.cost.shards, q.rates.success], [360, 45]);
+    const draws=[roll,outcome === 'failure' ? 0.3 : 0.1];
+    assert.equal(enhanceGear(s,data,'g1',opts,()=>draws.shift()).outcome,outcome);
+    assert.deepEqual([s.proficiencies.alchemy, s.gold, s.shards], [5, 4484, 4640]);
   }
-  base.materials.eternal_shard = 0;
+  base.materials.outer_rivet = 0;
   rejected(base, 'insufficient_materials', () => enhanceGear(base, data, 'g1', { expectedLevel: 9 }, noRoll));
   assert.ok(expandGearSlot(base, data, 'g1').ok);
   assert.equal(base.proficiencies.alchemy, 10);
@@ -318,27 +320,27 @@ test('X3 first empty room levels exploration before trap, revisits and cleared m
   assert.equal(s.proficiencies.explore, 20);
 });
 
-test('X4 first five guaranteed upgrades spend 297G, base table remains 300G', () => {
+test('X4 first five guaranteed upgrades spend 520G regardless of proficiency', () => {
   const s = stocked();
-  for (const [expectedLevel, price] of [20, 35, 55, 80, 107].entries()) {
+  for (const [expectedLevel, price] of [48,68,96,132,176].entries()) {
     assert.equal(getEnhanceQuote(s, data, 'g1').cost.gold, price);
     assert.ok(enhanceGear(s, data, 'g1', { expectedLevel }, noRoll).ok);
   }
   const prices = Object.values(ENHANCE_TABLE).map(r => r.gold);
-  assert.equal(prices.slice(0, 5).reduce((a, b) => a + b), 300);
-  assert.equal(prices.reduce((a, b) => a + b), 1700);
-  assert.deepEqual([5000 - s.gold, 5000 - s.shards, s.proficiencies.alchemy], [297, 120, 25]);
+  assert.equal(prices.slice(0, 5).reduce((a, b) => a + b), 520);
+  assert.equal(prices.slice(5,9).reduce((a,b)=>a+b), 0);
+  assert.deepEqual([5000 - s.gold, 5000 - s.shards, s.proficiencies.alchemy], [520, 325, 25]);
 });
 
 function event(state, eventId, rng = noRoll) {
   return resolveDungeonEvent({ state, data, eventId, rng, floorState: getFloorState(state), tileKey: eventId });
 }
 
-test('Alchemy event quotes and deductions agree on failure, smith only pays XP on expansion', () => {
-  for (const [id, level, cost] of [['evt_field_anvil', 4, 64], ['evt_heat_press', 5, 87]]) {
+test('Alchemy stone quotes and deductions agree, smith only pays XP on expansion', () => {
+  for (const [id, level, cost] of [['evt_field_anvil', 4, 15], ['evt_heat_press', 5, 44]]) {
     const s = stocked(level);
     s.proficiencies.alchemy = 20;
-    const choice = event(s, id, () => 0.99).choices[0].action().choices[0];
+    const choice = event(s, id).choices[0];
     assert.ok(choice.label.includes(cost + 'G'));
     choice.action();
     assert.deepEqual([s.gold, s.proficiencies.alchemy], [5000 - cost, 25]);
@@ -356,9 +358,10 @@ test('T1 invalid target, floor, funds and empty common pool never roll or consum
   fail('invalid_slot', 'acc1');
   fail('invalid_floor', 'acc', 'B99F');
   fail('floor_locked', 'armor', 'B3F');
-  fail('no_floor_material', 'armor', 'B1F');
-  fail('insufficient_materials');
+  fail('insufficient_metal', 'armor', 'B1F');
+  fail('insufficient_metal');
   s.materials.spore_core = 1;
+  s.metal = 1;
   s.shards = 14;
   fail('insufficient_shards');
   s.shards++;
@@ -374,12 +377,13 @@ test('T2 B2F armor moves 80 weight to uncommon and charges exactly once before a
   const s = fresh();
   Object.assign(s, { b1fCleared: true, gold: 40, shards: 15 });
   s.materials.spore_core = 1;
+  s.metal = 1;
   const w = getTargetedGearWeights(data, 'armor', 'B2F');
   assert.deepEqual([w.commonGear, w.uncommonGear, w.rareGear, w.epicGear, w.legendaryGear], [5500, 4180, 320, 0, 0]);
   let rolls = 0;
   const r = craftTargetedRelic(s, data, 'armor', 'B2F', () => (++rolls, 0.9999));
-  assert.deepEqual(r.cost, { materialKey: 'spore_core', materialCount: 1, shards: 15, gold: 40 });
-  assert.deepEqual([s.gold, s.shards, s.materials.spore_core, rolls, s.proficiencies.alchemy], [0, 0, 0, 1, 0]);
+  assert.deepEqual(r.cost, {metal:1,shards:15,gold:40});
+  assert.deepEqual([s.gold, s.shards, s.metal, s.materials.spore_core, rolls, s.proficiencies.alchemy], [0, 0, 0, 1, 1, 0]);
   assert.equal(r.relic.rolledRarity, '희귀');
   assert.deepEqual(s.unidentifiedRelics, [r.relic]);
   assert.ok(event(s, 'evt_relic_roulette').choices[0].disabled);
@@ -395,9 +399,9 @@ test('T2 B2F armor moves 80 weight to uncommon and charges exactly once before a
   assert.equal(s.gold, 0);
 });
 
-test('T3 both endpoints of every positive bucket across 10 floors × 3 slots survive a save', () => {
+test('T3 both endpoints of every positive bucket across 11 floors × 3 slots survive a save', () => {
   const s = fresh();
-  assert.equal(Object.keys(FLOOR_MATERIAL_KEYS).length, 10);
+  assert.equal(Object.keys(FLOOR_MATERIAL_KEYS).length, 11);
   for (const floorId of Object.keys(FLOOR_MATERIAL_KEYS)) {
     for (const targetSlot of ['weapon', 'armor', 'acc']) {
       const meta = { floorId, targetSlot, kind: 'gear', source: 'event', label: 'test' };
@@ -567,13 +571,15 @@ test('C4 all 45 combat distributions sum to 10000 and the roll uses the same cut
 test('C5 victory pays once without intermediate rounding or a forbidden relic roll', () => {
   const s = expedition(['fortified', 'fury']);
   const wins = [];
-  const ctx = battle(s, { onWin: result => wins.push(result), rng: noRoll });
+  let draws=0;
+  const ctx = battle(s, { onWin: result => wins.push(result), rng: () => {draws++;return 0.99;} });
   Object.assign(ctx.combat.enemy, { hp: 0, gold: 31, shards: 12, noRelicDrop: true });
   const kills = [];
   ctx.bus.on('onKill', e => kills.push(e));
   s.activeContracts = [];
   checkCombatEnd(ctx);
   checkCombatEnd(ctx);
+  assert.equal(draws,1,'only the local skill book rolls');
   assert.equal(ctx.combat.log.filter(e => e.msg.includes('골드 +16, 파편 +6')).length, 1);
   for (const events of [wins, kills]) {
     assert.equal(events.length, 1);
@@ -636,6 +642,7 @@ test('S2 v8 features restore valid slots without applying them and keep broken t
   savePreset(s, 2, 'B');
   s.equipped.armor = null;
   s.proficiencies = { alchemy: 10, appraisal: 30, explore: 50 };
+  s.metal=1;
   const target = craftTargetedRelic(s, data, 'acc', 'B2F', () => 0).relic;
   switchFloor(s, 'EX', { contracts: ['fortified', 'famine'] });
   const loaded = roundTrip(s);

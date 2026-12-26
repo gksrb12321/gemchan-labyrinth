@@ -1,10 +1,15 @@
+import { openEngravingAlchemy } from './ui/engravingAlchemy.js';
 /**
  * Main entry point wiring Stage 6.0 layered views (B1F~B10F + EX),
  * floor unlocks, exit confirmation, random-seed loop, Inn blessings, Workshop enhancement,
  * 6-tier pre-rolled relics, reward popups, Ending modal, and v9 save manager.
  */
 
-import { openBookIndex } from './ui/bookTracking.js';
+import { useBookmark } from './engine/books.js';
+import { openTownInvestment } from './ui/townUpgrades.js';
+import { backpack, protectRelic, protectionLimit, pursuer } from './engine/expeditionRisk.js';
+import { openBookIndex, openPracticeArena } from './ui/bookTracking.js';
+import { startPractice } from './engine/practice.js';
 import { loadGameData, pickDialogue } from './engine/dataLoader.js';
 import { createInitialState, getFloorState, isCommonEngraving } from './engine/state.js';
 import { createSaveManager } from './engine/save.js';
@@ -14,6 +19,7 @@ import {
   endPlayerTurn,
   fleeCombat,
   useCombatSkill,
+  toggleBloodChant,
 } from './engine/combat.js';
 import {
   FLOOR_BASE_CHARS,
@@ -22,6 +28,7 @@ import {
   findPathAStar,
   getLinkState,
   regenerateFloor,
+  pursuitEncounter, pursuitTile,
   resolveFloorTileEvent,
   resolveTileStepIncident,
   resumePackedEvent,
@@ -42,14 +49,13 @@ import {
   restInTown,
   savePreset,
   socketEngraving,
-  synthesizeMutation,
   unsocketEngraving,
   useFieldManaPotion,
   useFieldPotion,
 } from './engine/workshop.js';
 import { equipSkillToSlot, learnSkill, useSkillBook } from './engine/library.js';
 import { getSkillTrainingQuote, selectSkillBranch, trainSkill } from './engine/skillMastery.js';
-import { RARITY_ORDER, appraiseBatch, appraiseRelic, dismantleBatch, dismantleGear, toggleGearLock } from './engine/appraiser.js';
+import { identifyRelic, getAppraisalCost, RARITY_ORDER, appraiseBatch, appraiseRelic, dismantleBatch, dismantleGear, toggleGearLock } from './engine/appraiser.js';
 import { claimAllCodexRewards, claimCodexReward } from './engine/codex.js';
 import { claimSurvey } from './engine/exploration.js';
 import { openGuide } from './ui/guide.js';
@@ -73,6 +79,7 @@ import { renderSystemView } from './ui/renderSystem.js';
 const STEP_WALK_INTERVAL_MS = 160;
 
 const FLOOR_MAT_NAMES = {
+  outer_rivet: 'B1F 외곽 회랑의 황동 리벳',
   spore_core: 'B2F 부식 포자핵',
   power_coil: 'B3F 폭주 동력 코일',
   frost_prism: 'B4F 영구동토 프리즘',
@@ -290,7 +297,10 @@ async function boot() {
     if (state.view !== 'system') simJob = null;
     const inCombat = Boolean(combatCtx);
     syncCombatMode(inCombat);
-    updateHeaderView(state, data, inCombat);
+    updateHeaderView(combatCtx?.state || state, data, inCombat);
+    if (combatCtx?.combat.practice) {
+      document.getElementById('ui-loc-badge').textContent = combatCtx.combat.floorId + ' 모의전';
+    }
     if (combatCtx) {
       renderCombatView(mainEl, combatCtx, combatUi);
       return;
@@ -424,20 +434,75 @@ async function boot() {
     ]);
   }
 
+  let lastReward = null;
+  // A noisy choice can itself start a battle. Finish that encounter before
+  // challenging the player. Escaping the hunter leaves the entrance open for a safe return.
+  function offerPursuit(step) {
+    if (combatCtx || state.view !== 'dungeon') return false;
+    const encounter = pursuitEncounter(state);
+    if (!encounter) return false;
+    const active = state.expedition.pursuitActive;
+    const arrival = !active && state.currentFloor !== 'EX';
+    if (arrival && (!step || state.expedition.noise !== 3 || !pursuitTile(state, step.x, step.y))) return false;
+    if (lastReward) {
+      // The reward controller resolves after the player closes the last card.
+      const card = lastReward;
+      lastReward = null;
+      card.then(() => offerPursuit(step));
+      return true;
+    }
+    cancelWalk();
+    const hunter = pursuer(state);
+    const { lost, protectedRelics } = backpack(state);
+    const choices = [{
+      label: '추격전에 맞선다', cls: 'btn-danger',
+      onSelect: () => {
+        if (!arrival) return handleEventOutcome(encounter);
+        const result = stepOneTile(state, state.currentFloor, step);
+        if (!result.moved || !resolveArrivedRoom(state.currentFloor, result)) render();
+      },
+    }];
+    if (lost.relic) choices.push({
+      label: (protectedRelics.length>=protectionLimit(state) ? '보호 교체' : '유물 보호') + ' · ' + lost.relic.label,
+      onSelect: () => {
+        protectRelic(state, lost.relic.uid);
+        persist();
+        render();
+        offerPursuit(step);
+      },
+    });
+    if (arrival) choices.push({ label:'이동 취소', onSelect: () => render() });
+    modal.open(hunter.floorId + ' 추격자 · ' + hunter.name, [
+      hunter.holdCounter ? (arrival ? '이 칸에 들어가면 추격전이 시작된다.' : '진행 중인 추격전에 다시 합류한다.') :
+        '소음이 3에 도달했다. ' + data.monstersById[hunter.mobId].name + '의 체력 강화형(+25%)이 길을 막는다.',
+      hunter.holdCounter && ('약점 ' + hunter.weaknesses.join('·') + ' · ' + hunter.pattern[0].label),
+      hunter.passiveDesc,
+      hunter.holdCounter ? ('승리 시 ' + hunter.highRiskLoot.guaranteedRelic.minRarity + ' 이상 장비 유물 · ' +
+        hunter.gold + 'G · 파편 ' + hunter.shards + '개 · 특별 전리품') :
+        '승리 시 미감정 장비 1개와 추가 ' + hunter.gold + 'G · 파편 ' + hunter.shards + '개를 얻는다.',
+      hunter.holdCounter ? '도주하면 소음 2로 돌아간다. 입구와 샘에서는 귀환할 수 있다.' :
+        '도주하면 입구에서 귀환할 수 있다. 계속 탐사하려면 추격자를 쓰러뜨려야 한다.',
+      ...protectedRelics.map(r=>'보호 중 · '+r.label),
+    ].filter(Boolean).join('\n'), choices);
+    return true;
+  }
+
   function checkPendingEnding() {
+    if (offerPursuit()) return;
     if (!combatCtx && state.pendingEndingModal) {
       openEndingModal();
     }
   }
 
-  function startCombat({ mobId, floorId = state.currentFloor, inToxicMist = false, onWin, winGem = null }) {
+  function startCombat({ mobId, floorId = state.currentFloor, inToxicMist = false, pursuit, eliteRoom, onWin, winGem = null }) {
     cancelWalk();
+    const initialBookCount = state.skillBooks?.length || 0;
     combatCtx = createCombatSession({
       state,
       data,
       mobId,
       floorId,
-      inToxicMist,
+      inToxicMist, pursuit, eliteRoom,
       onWin: (info) => {
         const beforeBonus = snapshotRewards(state);
         if (typeof onWin === 'function') onWin(info);
@@ -455,6 +520,8 @@ async function boot() {
         if (totalShards > 0) items.push({ type: 'shards', amount: totalShards });
         if (info.expGained > 0) items.push({ type: 'exp', amount: info.expGained });
         if (extraCatalysts > 0) items.push({ type: 'catalysts', amount: extraCatalysts });
+        if (info.stonesGained) items.push({type:'item',name:'강화석',desc:'장비 +6~+9 조율',amount:info.stonesGained});
+        for (const name of info.chaserExtras || []) items.push({ type:'item', name, desc:'추격 전리품' });
         if (info.materialGained) {
           items.push({
             type: 'item',
@@ -476,10 +543,10 @@ async function boot() {
         }
         items.push(...diffRewardItems(beforeBonus, state, data).filter(item =>
           ['item', 'gear', 'engraving', 'skillbook'].includes(item.type)));
-        if (info.droppedSkillBook) {
+        for (const id of (state.skillBooks || []).slice(initialBookCount, beforeBonus.bookLen)) {
           items.push({
             type: 'skillbook',
-            name: info.droppedSkillBook.name,
+            name: data.skillsById[id].name,
             desc: '도시에서 가방을 열어 바로 습득',
             amount: 1,
           });
@@ -488,10 +555,10 @@ async function boot() {
         const stNow = getEffectiveStats(state, data);
         const hpRatio = state.hp / Math.max(1, stNow.maxHp);
         const gemLine = winGem?.text || pickDialogue(data, hpRatio <= 0.4 ? 'win_close' : 'win_easy');
-        showRewardPopup({ source: 'combat', items, gemLine });
+        lastReward = showRewardPopup({ source: 'combat', items, gemLine });
 
         if (info.leveledUp) {
-          showLevelUpBanner({
+          lastReward = showLevelUpBanner({
             fromLv: info.fromLv,
             toLv: info.toLv,
             stats: info.levelUpStats || {},
@@ -502,6 +569,12 @@ async function boot() {
       },
       onGem: (mood, text) => setGem(mood, text),
     });
+    if (combatCtx.combat.resolved) {
+      combatCtx = null;
+      persist();
+      render();
+      return;
+    }
     if (['수문장', '최종 보스'].includes(combatCtx.combat.enemy.tier)) {
       setGem('overclock', pickDialogue(data, 'combat_start_boss_' + floorId));
     }
@@ -519,7 +592,7 @@ async function boot() {
       setGem(outcome.gem.mood, outcome.gem.text);
     }
     if (outcome.reward) {
-      showRewardPopup(outcome.reward);
+      lastReward = showRewardPopup(outcome.reward);
     }
     if (outcome.type === 'combat') {
       persist();
@@ -527,6 +600,7 @@ async function boot() {
         mobId: outcome.mobId,
         floorId: outcome.floorId || state.currentFloor,
         inToxicMist: Boolean(outcome.inToxicMist),
+        pursuit: outcome.pursuit, eliteRoom: outcome.eliteRoom,
         onWin: outcome.onWin,
         winGem: outcome.winGem || null,
       });
@@ -547,7 +621,7 @@ async function boot() {
               const items = diffRewardItems(before, state, data);
               if (items.length > 0) {
                 const source = /상자|금고|케이스/.test(outcome.title || '') ? 'chest' : 'event';
-                showRewardPopup({
+                lastReward = showRewardPopup({
                   source,
                   title: outcome.title,
                   items,
@@ -563,6 +637,7 @@ async function boot() {
     }
     persist();
     render();
+    offerPursuit();
   }
 
   function resolveArrivedRoom(floorId, res) {
@@ -629,6 +704,7 @@ async function boot() {
 
     const fState = ensureNodeFloor(state, floorId);
     const nextStep = walkQueue.shift();
+    if (offerPursuit(nextStep)) return;
     const res = stepOneTile(state, fState.layout, nextStep);
     if (!res.moved) {
       cancelWalk();
@@ -655,6 +731,7 @@ async function boot() {
   }
 
   function handleTapTile(tx, ty) {
+    if (offerPursuit()) return;
     if (!state.inDungeon || combatCtx) return;
     const floorId = state.currentFloor || 'B1F';
     const fState = ensureNodeFloor(state, floorId);
@@ -682,6 +759,7 @@ async function boot() {
   }
 
   function handleStepDir(dx, dy) {
+    if (offerPursuit()) return;
     if (!state.inDungeon || combatCtx) return;
     const floorId = state.currentFloor || 'B1F';
     const fState = ensureNodeFloor(state, floorId);
@@ -698,6 +776,7 @@ async function boot() {
       return;
     }
     cancelWalk();
+    if (offerPursuit({ x:nx, y:ny })) return;
     const res = stepOneTile(state, fState.layout, { x: nx, y: ny });
     if (!res.moved) {
       setGem('annoyed', '이 방의 적을 먼저 정리해야 새 방으로 나아갈 수 있어!');
@@ -758,6 +837,10 @@ async function boot() {
     const action = target.dataset.action;
 
     if (action === 'guide') return openGuide(modal);
+    if (action === 'glossary') {
+      const terms = Object.entries(data.glossary).map(([name, desc]) => `【${name}】 ${desc}`);
+      return modal.open('전투 용어', terms.join('\n\n'), [{ label: '닫기' }]);
+    }
     // Navigation & floor switching
     if (action === 'open-view') {
       openView(target.dataset.view);
@@ -1015,19 +1098,47 @@ async function boot() {
       render();
       return;
     }
-    if (action === 'book-index' && !state.inDungeon) {
-      openBookIndex(modal, state, data, (id) => {
-        state.trackedBook = id;
-        setGem('smug', id ? '[' + data.skillsById[id].name + '] 추적 시작! 찾은 책은 가방에서 읽으면 돼~' : '추적 해제! 지금까지 모은 기록은 남겨 뒀어.');
+    if (action === 'read-books' && !combatCtx && !state.inDungeon) {
+      const id = state.skillBooks.find(key => !state.unlockedSkills.includes(key));
+      if (!id) return;
+      state.inventoryTab = 'consumables';
+      const filter = state.inventoryLists?.consumables?.filter;
+      if (filter && filter !== 'book') setListControl(state, 'filter', 'all');
+      state.selectedInvItem = 'book:' + id;
+      openView('inventory');
+      return;
+    }
+    if (action==='town-invest' && !combatCtx && !state.inDungeon) {
+      openTownInvestment(modal,state,data,gem=>{setGem(gem.mood,gem.text); persist(); render();});
+      return;
+    }
+    if (action === 'practice-arena' && !combatCtx && !state.inDungeon) {
+      openPracticeArena(modal, state, data, id => {
+        if (combatCtx) return;
+        const result = startPractice(state, data, id, { onGem:setGem });
+        if (!result.ok) {
+          setGem('annoyed', '현재 입장할 수 없어. 파편과 도서관 단계를 확인해 봐.');
+          return;
+        }
+        combatCtx = result.ctx.combat.resolved ? null : result.ctx;
+        if (combatCtx) setGem('happy', `모의전 · ◆${result.cost} 지불! 소지품은 연습용이야. 언제든 종료해도 돼.`);
         persist();
         render();
       });
       return;
     }
-    if (action === 'set-tactics' && !state.inDungeon) {
-      state.tacticalMode = target.dataset.mode === 'tactical';
-      persist();
-      render();
+    if (action === 'book-index' && !state.inDungeon) {
+      openBookIndex(modal, state, data, (id,op) => {
+        if(op) {
+          const msg=useBookmark(state,data,id);
+          if(msg) {setGem('happy',msg); persist(); render();}
+          return;
+        }
+        state.trackedBook = id;
+        setGem('smug', id ? '[' + data.skillsById[id].name + '] 추적 시작! 찾은 책은 가방에서 읽으면 돼~' : '추적 해제! 지금까지 모은 기록은 남겨 뒀어.');
+        persist();
+        render();
+      });
       return;
     }
     if (action === 'confirm-sortie') {
@@ -1092,6 +1203,7 @@ async function boot() {
       return;
     }
     if (action === 'next-ex-depth') {
+      if (offerPursuit()) return;
       cancelWalk();
       const res = advanceExDepth(state, data);
       announceFloor(res);
@@ -1118,11 +1230,17 @@ async function boot() {
     }
 
     // Combat actions
+    if (action === 'toggle-blood-chant' && combatCtx) {
+      toggleBloodChant(combatCtx);
+      resetCombatUi();
+      render();
+      return;
+    }
     if (action === 'use-skill' && combatCtx) {
       const before = readVitals(combatCtx);
       const cast = useCombatSkill(combatCtx, target.dataset.skillId);
-      if (cast.ok && data.skillsById[cast.skillId] && !combatCtx.combat.resolved &&
-          combatCtx.combat.skillsCastThisTurn === 2 && state.mp >= 4) {
+      if (cast.ok && !cast.bloodChant && data.skillsById[cast.skillId] && !combatCtx.combat.resolved &&
+          combatCtx.combat.skillsCastThisTurn === 2 && combatCtx.state.mp >= 4) {
         setGem('happy', pickDialogue(data, 'combo_success'));
       }
       if (combatCtx.combat.resolved) combatCtx = null;
@@ -1145,12 +1263,35 @@ async function boot() {
       return;
     }
     if (action === 'flee-combat' && combatCtx) {
+      const hunterFled = combatCtx.combat.pursuit;
       const res = fleeCombat(combatCtx);
       if (res.fled) combatCtx = null;
       else if (res.reason === 'taboo_greed') setGem('panic', pickDialogue(data, 'flee_fail'));
       resetCombatUi();
       persist();
       render();
+      if (res.fled && !hunterFled) offerPursuit();
+      return;
+    }
+
+    if (action === 'expedition-pack' && !combatCtx && state.inDungeon) {
+      state.inventoryTab = 'relics';
+      if (state.inventoryLists?.relics) delete state.inventoryLists.relics.filter;
+      const { risky, protectedRelic } = backpack(state);
+      const latest = risky.at(-1) || protectedRelic;
+      state.selectedInvItem = latest ? 'relic:' + latest.uid : null;
+      openView('inventory');
+      return;
+    }
+    if (action === 'protect-relic' && !combatCtx && state.inDungeon) {
+      const uid = state.selectedInvItem?.startsWith('relic:') && state.selectedInvItem.slice(6);
+      if (protectRelic(state, uid)) {
+        setGem('smug', backpack(state).protectedRelics.some(r=>r.uid===uid)
+          ? '이 유물은 패배해도 안전해! 보호 가능 '+protectionLimit(state)+'개.'
+          : '보호 해제! 패배하면 위험 표시가 있는 가장 최근 유물을 잃어.');
+        persist();
+        render();
+      }
       return;
     }
 
@@ -1195,6 +1336,7 @@ async function boot() {
     if (action === 'learn-skill' || action === 'use-skill-book') {
       const learn = action === 'use-skill-book' ? useSkillBook : learnSkill;
       const res = learn(state, data, target.dataset.skillId);
+      if (res.consumedBook) state.selectedInvItem = null;
       state.librarySkillDetail = false;
       if (res.gem) setGem(res.gem.mood, res.gem.text);
       persist();
@@ -1246,11 +1388,11 @@ async function boot() {
       openFusion(modal, state, data, (result, q) => {
         if (result.ok) {
           delete stabilizerChoices[q.used];
-          setGem('happy', '가공 완료! ' + q.description + ' · 각인 ' + result.returned + '개 반환');
+          setGem('happy', '가공 완료! ' + q.description + (result.returned?' · 각인 ' + result.returned + '개 반환':''));
           persist();
         } else setGem('annoyed', '재료나 비용이 달라졌어. 다시 확인해 줘!');
         render();
-      });
+      },()=>{setFacilitySubView('workshop','craft');persist();render();});
       return;
     }
     if (action === 'enhance-gear') {
@@ -1300,11 +1442,12 @@ async function boot() {
       render();
       return;
     }
-    if (action === 'synthesize-mut') {
-      const res = synthesizeMutation(state, data, Number(target.dataset.recipeIdx));
-      if (res.gem) setGem(res.gem.mood, res.gem.text);
-      persist();
-      render();
+    if (['promote-eng','fuse-forbidden','lock-eng','synthesize-mut'].includes(action)) {
+      openEngravingAlchemy(modal,state,data,action,target.dataset,res=>{
+        if (res.gem) setGem(res.gem.mood,res.gem.text);
+        persist();
+        render();
+      });
       return;
     }
     if (action === 'toggle-gear-lock') {
@@ -1360,7 +1503,7 @@ async function boot() {
             : `프리셋 ${index + 1}번 장착 완료! 이 천재는 옷 갈아입는 것도 빠르다구~`
         );
       } else {
-        setGem('annoyed', '그 프리셋은 지금 쓸 수 없어!');
+        setGem('annoyed', res.gem?.text || '그 프리셋은 지금 쓸 수 없어!');
       }
       persist();
       render();
@@ -1391,7 +1534,7 @@ async function boot() {
           gemLine,
         });
       } else {
-        setGem(res.gem?.mood || 'annoyed', res.gem?.text || '재료가 모자라잖아! 소재랑 파편, 골드부터 챙겨 와~');
+        setGem(res.gem?.mood || 'annoyed', res.gem?.text || '재료가 모자라잖아! 분해금속과 파편, 골드부터 챙겨 와~');
       }
       persist();
       render();
@@ -1445,6 +1588,8 @@ async function boot() {
             items: [
               { type: 'gold', amount: res.totalGold },
               { type: 'shards', amount: res.totalShards },
+              { type:'item', name:'강화석 · 분해금속 각', amount:res.count },
+              ...(res.totalDust?[{type:'item',name:'수식어 가루',amount:res.totalDust}]:[]),
             ],
           });
         }
@@ -1455,7 +1600,18 @@ async function boot() {
       return;
     }
     if (action === 'appraise-relic') {
-      const res = appraiseRelic(state, data, target.dataset.relicUid);
+      const uid=target.dataset.relicUid;
+      const relic=state.unidentifiedRelics.find(r=>r.uid===uid);
+      const lens=identifyRelic(state,data,relic);
+      if (lens?.dual) {
+        modal.open('선택 감정 · '+relic.rolledRarity, '같은 부위의 후보 중 하나를 선택해. 취소해도 후보는 그대로야. 감정료 '+getAppraisalCost(relic,state)+'G',[
+          ...lens.rows.map((o,i)=>({label:data.gearsById[o.itemId].name+' · '+o.info,onSelect:()=>finishAppraisal(i)})),
+          {label:'나중에 선택'},
+        ]);
+      } else finishAppraisal();
+      return;
+      function finishAppraisal(choice) {
+      const res = appraiseRelic(state, data, uid, Math.random,choice);
       if (res.gem) setGem(res.gem.mood, res.gem.text);
       if (res.ok) {
         const items = [];
@@ -1482,7 +1638,7 @@ async function boot() {
       }
       persist();
       render();
-      return;
+      }
     }
     if (action === 'dismantle-gear') {
       const uid = target.dataset.gearUid;
@@ -1498,6 +1654,8 @@ async function boot() {
             items: [
               { type: 'gold', amount: res.gold },
               { type: 'shards', amount: res.shards },
+              { type: 'item', name: '강화석 · 분해금속 각', amount: 1 },
+              ...(res.affixDust ? [{type:'item',name:'수식어 가루',amount:res.affixDust}] : []),
             ],
           });
         }
@@ -1509,11 +1667,11 @@ async function boot() {
       const db = gear ? data.gearsById?.[gear.id] : null;
       const isEquipped = Object.values(state.equipped || {}).includes(uid);
       const inPreset = state.presets.some(p => p && Object.values(p.equipped).includes(uid));
-      if (!state.inDungeon && gear && !isEquipped && (gear.enhance > 0 || db?.rarity === '신화' || inPreset || gear.inscription || gear.quality === 100)) {
+      if (!state.inDungeon && gear && !isEquipped && (gear.enhance > 0 || db?.rarity === '신화' || inPreset || gear.inscription || gear.affixes || gear.quality === 120)) {
         const tags = [];
         if (inPreset) tags.push('프리셋에 사용 중');
-        if (gear.inscription) tags.push('수식어 이식');
-        if (gear.quality === 100) tags.push('품질 100');
+        if (gear.inscription || gear.affixes) tags.push('수식어 가공');
+        if (gear.quality === 120) tags.push('품질 120');
         if ((gear.enhance || 0) > 0) tags.push(`+${gear.enhance} 조율`);
         if (db?.rarity === '신화') tags.push('신화 등급');
         modal.open(

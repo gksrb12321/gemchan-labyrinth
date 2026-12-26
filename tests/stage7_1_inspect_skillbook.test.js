@@ -55,7 +55,7 @@ test('All 56 skills expose per-hit, combined shield or utility values and condit
   for (const skill of data.skills) {
     const result = scale(skill.id);
     const [label, base, ...expected] = cases[skill.id] || [];
-    if (skill.mastery) {
+    if (skill.combo) {
       assert.ok(result.shortLabel, skill.id);
       assert.ok(result.detailLines.some((line) => line.includes(skill.combo.desc)));
     } else {
@@ -86,7 +86,7 @@ test('All 56 skills expose per-hit, combined shield or utility values and condit
 test('Dynamic terms use the unrounded attack and match live onHit values before mitigation', () => {
   assert.deepEqual(scale('burst', { ...stats, calc: 999 }), scale('burst'));
   const s = fresh();
-  s.inventoryGear[0].enhance = 4;
+  Object.assign(s.inventoryGear[0], { quality: 120, enhance: 10 }); // 18 + round(4 × 1.90)
   assert.equal(getDetailedStatsBreakdown(s, data).final.atk, 26);
   for (const [id, gauge, expected] of [
     ['burst', 50, 68.25], ['burst', 100, 102.375], ['burst', 120, 102.375],
@@ -221,7 +221,8 @@ test('Inspection preserves all 7 stats and 11 metrics across gear, enhancements,
       assert.equal(overclock_dodge.overclockMultiplier.value, multiplier);
       const parts = incoming_ratio.defIncomingRatio.sources[0].parts;
       assert.equal(parts.find((row) => row.kind === 'fracture').value, -3);
-      assert.equal(parts.find((row) => row.kind === 'enhance').value, 7);
+      const armorDef = data.gearsById[armor].stats.def;
+      assert.equal(parts.find((row) => row.kind === 'enhance').value, Math.round(armorDef * 1.7) - armorDef);
       assert.equal(parts.find((row) => row.kind === 'passive').value, 6);
     }
   }
@@ -279,7 +280,8 @@ test('Book failures follow guard precedence and never modify state', () => {
     [{ unlockedSkills: null }, 'unknown', 'unknown_skill'],
     [{ unlockedSkills: {} }, 'bolt', 'invalid_state'],
     [{}, 'bolt', 'already_unlocked'],
-    [{}, 'spark_tap', 'not_skill_book'],
+    [{}, 'spark_tap', 'missing_skill_book'],
+    [{}, 'sk_cinder_wick', 'not_skill_book'],
     [{}, 'triple_dart', 'missing_skill_book'],
     [{ skillBooks: undefined }, 'flare_nova', 'missing_skill_book'],
     [{ skillBooks: 'triple_dart' }, 'triple_dart', 'missing_skill_book'],
@@ -312,26 +314,26 @@ test('Library never charges for books and retains ordinary level, shard and dupl
   useSkillBook(s, data, 'flare_nova');
   assert.equal(learnSkill(s, data, 'flare_nova').reason, 'already_unlocked');
   s.lv = 1;
-  assert.equal(learnSkill(s, data, 'spark_tap').reason, 'level_too_low');
+  assert.equal(learnSkill(s, data, 'sk_cinder_wick').reason, 'level_too_low');
   s.lv = 2;
-  s.shards = 15;
-  assert.equal(learnSkill(s, data, 'spark_tap').reason, 'insufficient_shards');
-  s.shards = 16;
-  const result = learnSkill(s, data, 'spark_tap');
+  s.shards = 13;
+  assert.equal(learnSkill(s, data, 'sk_cinder_wick').reason, 'insufficient_shards');
+  s.shards = 14;
+  const result = learnSkill(s, data, 'sk_cinder_wick');
   assert.equal(result.ok, true);
   assert.equal(result.consumedBook, false);
   assert.equal(s.shards, 0);
   assert.deepEqual(s.skillBooks, ['triple_dart']);
 });
 
-test('Decode list retains older rows and exposes every new level together in catalog order', () => {
+test('Decode list remains limited to the same four common lessons from level two onward', () => {
   const s = fresh();
   s.shards = 0;
   s.skillBooks = ['flare_nova'];
   assert.equal(s.unlockedSkills.length, 5);
   for (const [lv, count, next] of [
-    [1, 0, 2], [2, 6, 3], [3, 12, 4], [4, 13, 5], [5, 19, 6], [6, 25, 7],
-    [7, 27, 8], [8, 34, 10], [10, 39, 13], [13, 44, 16], [16, 49, null],
+    [1, 0, 2], [2, 4, null], [3, 4, null], [4, 4, null], [5, 4, null], [6, 4, null],
+    [7, 4, null], [8, 4, null], [10, 4, null], [13, 4, null], [16, 4, null],
   ]) {
     s.lv = lv;
     const { skills, nextUnlockLv } = getVisibleDecodeSkills(s, data);
@@ -358,16 +360,17 @@ test('Decode tab hides books and future names, inventory enables reading only in
   const box = {};
   renderTownView(box, s, data);
   assert.ok(box.innerHTML.includes(`${icon('lock')} Lv.2 달성 시`));
-  assert.ok(box.innerHTML.includes(`${icon('skillbook')} 스킬북은 도시에서 가방 → 소모·재료`));
+  assert.match(box.innerHTML, /data-action="read-books"/);
+  assert.ok(box.innerHTML.includes(`${icon('skillbook')} 가방 → 소모·재료 · 스킬북 1권 무료 습득`));
   assert.doesNotMatch(box.innerHTML, /learn-skill|스파크 탭|플레어 노바|해독 완료/);
   s.lv = 2;
-  s.selectedLibrarySkillId = 'spark_tap';
+  s.selectedLibrarySkillId = 'sk_cinder_wick';
   renderTownView(box, s, data);
-  assert.match(box.innerHTML, /data-skill-id="spark_tap" disabled/);
+  assert.match(box.innerHTML, /data-skill-id="sk_cinder_wick" disabled/);
   assert.doesNotMatch(box.innerHTML, /파쇄의 창|플레어 노바/);
   s.unlockedSkills = data.skills.filter((sk) => !sk.requiresSkillBook).map((sk) => sk.id);
   renderTownView(box, s, data);
-  assert.match(box.innerHTML, /일반 스킬 해독 완료/);
+  assert.match(box.innerHTML, /남은 스킬은 스킬북/);
   assert.doesNotMatch(box.innerHTML, /ico-lock|플레어 노바/);
   s.selectedInvItem = 'book:flare_nova';
   renderInventoryView(box, s, data);
@@ -379,16 +382,14 @@ test('Decode tab hides books and future names, inventory enables reading only in
 
 test('Level-up notification names only newly visible ordinary skills, even with a book in the bag', () => {
   const s = fresh();
-  Object.assign(s, { lv: 4, exp: 199, skillBooks: ['triple_dart'] });
+  Object.assign(s, { lv: 1, exp: 49, skillBooks: ['triple_dart'] });
   let win;
   const ctx = createCombatSession({
     state: s, data, mobId: 'goblin_raider', rng: () => 0.99, onWin: (info) => { win = info; },
   });
   ctx.combat.enemy.hp = 1;
   useCombatSkill(ctx, 'bolt');
-  assert.equal(s.lv, 5);
-  assert.deepEqual(win.newSkills, [
-    data.skillsById.venom_needle.name, '잿값', '빙하 절단', '도약 전류', '늪지 여과막', '궤도 깃펜',
-  ]);
+  assert.equal(s.lv, 2);
+  assert.deepEqual(win.newSkills, ['도화선', '싸락눈', '이끼 포자', '종이 결계']);
   assert.deepEqual(s.skillBooks, ['triple_dart']);
 });

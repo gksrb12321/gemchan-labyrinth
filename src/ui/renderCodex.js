@@ -8,11 +8,13 @@
 import { FLOOR_IDS, getFloorUnlockRequirementText, isFloorUnlocked } from '../engine/state.js';
 import { getCodexExplorationSummary, canClaimSurvey } from '../engine/exploration.js';
 import {
+  codexWeakness,
   getClaimableCodexRewards,
   getCodexMasteryBonus,
   getMobMilestones,
   isCodexMilestoneClaimed,
 } from '../engine/codex.js';
+import { RESPONSE_NAMES } from '../engine/tactics.js';
 import { hydrateMobArt, renderMobArtHtml } from './assets.js';
 import { icon } from './icons.js';
 
@@ -24,7 +26,7 @@ export function renderCodexView(container, state, data) {
     ...(state.codex?.discoveredMutations || []),
   ]);
 
-  const { floors, avgPct } = getCodexExplorationSummary(state);
+  const { floors, avgPct, mainTasks, exTasks } = getCodexExplorationSummary(state);
   const floorStats = floors.map(({ fId, ...exp }) => {
     const cleared = fId === 'EX' ? Boolean(state.exMaxDepth > 1) : Boolean(state[`${fId.toLowerCase()}Cleared`]);
     return { fId, meta: data.floors[fId], cleared, ...exp };
@@ -46,7 +48,7 @@ export function renderCodexView(container, state, data) {
 
   const tabsHtml = `
     <div class="sub-tabs" style="--tabs: 3;" role="tablist">
-      <button type="button" class="sub-tab-btn ${tab === 'floors' ? 'active' : ''}" id="codex-tab-floors" data-action="codex-tab" data-codex-tab="floors">${icon('map')} 탐사 (${avgPct}%)</button>
+      <button type="button" class="sub-tab-btn ${tab === 'floors' ? 'active' : ''}" id="codex-tab-floors" data-action="codex-tab" data-codex-tab="floors">${icon('map')} 조사 ${mainTasks}/100 · EX ${exTasks}/10</button>
       <button type="button" class="sub-tab-btn ${tab === 'monsters' ? 'active' : ''}" id="codex-tab-monsters" data-action="codex-tab" data-codex-tab="monsters">${icon('monster')} 몬스터${claimable.length > 0 ? ` ${icon('gift')} ${claimable.length}` : ` (${seenMobCount}/${allMobs.length})`}</button>
       <button type="button" class="sub-tab-btn ${tab === 'recipes' ? 'active' : ''}" id="codex-tab-recipes" data-action="codex-tab" data-codex-tab="recipes">${icon('gene')} 변이 (${mutCount}/${totalMut})</button>
     </div>
@@ -75,9 +77,13 @@ export function renderCodexView(container, state, data) {
               </div>
               <button type="button" class="btn btn-sm" data-action="codex-jump-floor" data-floor="${f.fId}" ${unlocked ? '' : 'disabled'}>${unlocked ? '출정 →' : `${icon('lock')} ${reqText}`}</button>
             </div>
+            <details class="survey-list">
+              <summary>층 조사도 ${f.surveyPct}% · 과제 ${f.completed}/10</summary>
+              <div class="survey-grid">${f.tasks.map(t=>`<span class="${t.complete?'done':''}">${t.complete?'✓':'○'} ${t.label}${t.id==='events'?' ('+f.eventCount+'/2)':t.id==='finds'?' ('+f.findCount+'/3)':''}</span>`).join('')}</div>
+            </details>
             <div class="bar-box">
               <div class="bar-head">
-                <span>최고 탐사율 (${f.visited}/${f.total}방)</span>
+                <span>역대 최고 (${f.visited}/${f.total}방)</span>
                 <span class="bar-val">${f.pct}%</span>
               </div>
               <div class="bar-track"><div class="bar-fill fill-exp" style="width: ${f.pct}%"></div></div>
@@ -86,8 +92,8 @@ export function renderCodexView(container, state, data) {
             ${unlocked ? `<div class="row-between survey-record">
               <span>누적 ${total?.rooms || 0}방 · 지도 ${total?.runs || 0}개</span>
               ${canClaimSurvey(state, f.fId)
-                ? `<button type="button" class="btn btn-sm btn-gold" data-action="claim-survey" data-floor="${f.fId}">완전 탐사 · 촉매 1개 수령</button>`
-                : `<span>${state.codex?.claimedRewards?.['survey:' + f.fId] ? '✓ 완전 탐사 보상 수령' : '첫 100% · 촉매 1개'}</span>`}
+                ? `<button type="button" class="btn btn-sm btn-gold" data-action="claim-survey" data-floor="${f.fId}">조사 완료 · 촉매 1개 수령</button>`
+                : `<span>${state.codex?.claimedRewards?.['survey:' + f.fId] ? '✓ 조사 완료 보상 수령' : '조사도 100% · 촉매 1개'}</span>`}
             </div>` : ''}
           </div>
         `;
@@ -100,7 +106,7 @@ export function renderCodexView(container, state, data) {
       <section class="card">
         <div class="card-head">
           <span>${icon('map')} B1F~B10F + EX 탐사 현황</span>
-          <span class="badge b-overclock mono">수문장 ${mainClearedCount}/10 · 평균 ${avgPct}%</span>
+          <span class="badge b-overclock mono">수문장 ${mainClearedCount}/10 · 본편 최고 평균 ${avgPct}%</span>
         </div>
         ${
           state.endingCleared
@@ -139,12 +145,16 @@ export function renderCodexView(container, state, data) {
                       <strong class="muted">??? (${m.tier})</strong>
                       <span class="badge">미조우</span>
                     </div>
-                    <div class="muted" style="margin-top: 3px;">${m.baseId ? `${grp} · 전술 전투에서 조우 가능` : `출현 구역: ${grp} — 처치 누적 시 유물·피해 +20% 해금`}</div>
+                    <div class="muted" style="margin-top: 3px;">${m.baseId ? `${grp} · 변종 조우 가능` : `출현 구역: ${grp} — 처치 누적 시 유물·피해 +20% 해금`}</div>
                   </div>
                 </div>
               `;
             }
 
+            const weakness = codexWeakness(state, m);
+            const weaknessText = weakness.answers.length
+              ? '약점 · 기본 예고 순서 ' + weakness.answers.map(answer => RESPONSE_NAMES[answer]).join(' → ')
+              : `약점 공개까지 ${weakness.required - kills}회 처치`;
             const msHtml = milestones
               .map((ms) => {
                 const claimed = isCodexMilestoneClaimed(state, m.id, ms.tierIdx);
@@ -179,7 +189,8 @@ export function renderCodexView(container, state, data) {
                       ${mastery > 0 ? `<span class="badge b-overclock">${icon('crit')} 피해 +${Math.round(mastery * 100)}%</span>` : ''}
                     </div>
                     <div class="muted" style="margin-top: 4px;">${m.passiveDesc || '특수 기믹 없음'}</div>
-                    ${m.tactic ? `<div class="ck-note">전술 전투 · ${m.tactic}</div>` : ''}
+                    <div class="ck-note">${weaknessText}</div>
+                    ${m.tactic ? `<div class="ck-note">대응 · ${m.tactic}</div>` : ''}
                   </div>
                 </div>
                 <div class="codex-milestones">${msHtml}</div>

@@ -5,7 +5,8 @@ import { readFile } from 'node:fs/promises';
 import { loadGameData } from '../src/engine/dataLoader.js';
 import { createInitialState } from '../src/engine/state.js';
 import { describeSkillStatScaling, getDetailedStatsBreakdown } from '../src/engine/stats.js';
-import { createCombatSession } from '../src/engine/combat.js';
+import { resolveSkill } from '../src/engine/skillMastery.js';
+import { createCombatSession, previewPlayerSkillEffect } from '../src/engine/combat.js';
 import { applyCombatPanelState, renderCombatView } from '../src/ui/renderCombat.js';
 
 const data = await loadGameData();
@@ -47,7 +48,7 @@ function createMockCockpit(panelIds, toggleIds) {
   return { cockpit, panels, buttons, backdrop };
 }
 
-test('Stage 7-2 cockpit renders describeSkillStatScaling for all 56 skills on buttons and sheets', () => {
+test('Cockpit shows current responses and posture on buttons, complete scaling on all 56 skill sheets', () => {
   const allSkillIds = data.skills.map((s) => s.id);
   assert.equal(allSkillIds.length, 56);
 
@@ -77,7 +78,8 @@ test('Stage 7-2 cockpit renders describeSkillStatScaling for all 56 skills on bu
     assert.equal(scaleMatches.length, batch.length, 'Each equipped skill button must show .skill-scale');
 
     for (let j = 0; j < batch.length; j += 1) {
-      const sk = data.skillsById[batch[j]];
+      const sk = resolveSkill(state, data.skillsById[batch[j]], ctx.combat, data);
+      const preview = previewPlayerSkillEffect(state, ctx.combat, sk, data);
       const scaling = describeSkillStatScaling(sk, stats, data);
       assert.ok(scaling, `Expected scaling for ${sk.id}`);
 
@@ -91,7 +93,9 @@ test('Stage 7-2 cockpit renders describeSkillStatScaling for all 56 skills on bu
         .replaceAll(' + ', '+')
         .replace('치명 +', '치명+')
         .replace('마법 +', '마법+');
-      assert.ok(
+      if (preview.tactic?.responds) assert.match(plainScale, /대응/);
+      if (preview.tactic?.points) assert.ok(plainScale.includes('자세+' + preview.tactic.points));
+      else assert.ok(
         plainScale.includes(expectedBtnFrag),
         `${sk.id} button scale "${plainScale}" should include "${expectedBtnFrag}"`
       );
@@ -101,6 +105,7 @@ test('Stage 7-2 cockpit renders describeSkillStatScaling for all 56 skills on bu
       );
       const sheetMatch = html.match(sheetRe);
       assert.ok(sheetMatch, `Detail sheet for skill-${sk.id} must render`);
+      assert.match(sheetMatch[1], /숙련 Lv.1/);
       assert.ok(
         sheetMatch[1].includes(`스탯 반영 · ${scaling.shortLabel}`),
         `${sk.id} detail sheet must show full shortLabel`
@@ -180,6 +185,9 @@ test('Stage 7-2 applyCombatPanelState toggles panels, aria-expanded, and backdro
 
 test('Stage 7-2 styles and entry wiring use #app.in-combat consistently', async () => {
   const mainCss = await readFile(new URL('styles/main.css', rootDir), 'utf8');
+  const expansionCss = await readFile(new URL('styles/expansion.css', rootDir), 'utf8');
+  assert.match(mainCss, /#app\.in-combat \.gem-strip\s*\{[^}]*height:\s*34px;/);
+  assert.doesNotMatch(expansionCss, /\.gem-strip\s*\{[^}]*display:\s*none/);
   const compCss = await readFile(new URL('styles/components.css', rootDir), 'utf8');
   const mainJs = await readFile(new URL('src/main.js', rootDir), 'utf8');
   const headerJs = await readFile(new URL('src/ui/renderHeader.js', rootDir), 'utf8');

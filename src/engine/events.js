@@ -1,3 +1,5 @@
+import { recoveryRate, describeEngraving, isForbidden } from './engravingEffects.js';
+import { recordSurvey } from './exploration.js';
 /**
  * Random Event Resolver — 40 interactive dungeon events
  * (Risk-Return, Engraving/Relic, Traps/Quizzes, NPCs, Gem-chan exclusives, Pack 2).
@@ -9,7 +11,6 @@ import {
   proficiencyPrice,
   getAllEquippedEngravings,
   getAllEquippedGear,
-  hasActiveCursePenalty,
   hasGear,
   isActiveCurse,
   nextUid,
@@ -24,7 +25,7 @@ import {
 } from './appraiser.js';
 import { SKILL_BOOK_DROP_RULES } from './library.js';
 import { bookInfo, missingBook, takeBook } from './books.js';
-import { ENHANCE_TABLE } from './workshop.js';
+import { makeNoise, noiseCost, noiseRewardsClosed, settleSpending } from './expeditionRisk.js';
 import { createGear } from './gear.js';
 
 /* ── Event pack 2 helpers (events 26-40) ── */
@@ -55,19 +56,6 @@ const EVENT_ELITE_MOB = Object.freeze({
   B9F: 'gold_automaton',
   B10F: 'gold_automaton',
   EX: 'ex_rift_stalker',
-});
-
-const EVENT_FLOOR_MATERIAL = Object.freeze({
-  B2F: { key: 'spore_core', name: 'B2F 부식 포자핵' },
-  B3F: { key: 'power_coil', name: 'B3F 폭주 동력 코일' },
-  B4F: { key: 'frost_prism', name: 'B4F 영구동토 프리즘' },
-  B5F: { key: 'gravity_lens', name: 'B5F 뒤틀린 중력 렌즈' },
-  B6F: { key: 'memory_drop', name: 'B6F 침수 기억의 물방울' },
-  B7F: { key: 'ash_ember', name: 'B7F 소각로 잔불핵' },
-  B8F: { key: 'silent_chime', name: 'B8F 무음의 결계 종편' },
-  B9F: { key: 'golden_scale', name: 'B9F 황금 심판 천칭' },
-  B10F: { key: 'debug_fragment', name: 'B10F 디버그 코어 조각' },
-  EX: { key: 'eternal_shard', name: 'EX 영원 균열 파편' },
 });
 
 const RELIQUARY_CURSES = Object.freeze(['glass_cannon', 'counter_barrier', 'wraith_step', 'mana_siphon']);
@@ -144,12 +132,14 @@ export function resolveDungeonEvent(args) {
       outcome.onWin = (...params) => {
         if (granted) return;
         granted = true;
-        return grant(...params);
+        const receipt = grant(...params);
+        recordSurvey(state,floorState.floorId,'events',args.eventId);
+        return receipt;
       };
     }
     if (outcome?.type !== 'modal') return outcome;
-    if (outcome.allowSkip) outcome.choices.push({
-      label: '그냥 지나간다',
+    if (outcome.allowSkip || (noiseRewardsClosed(state) && outcome.choices.some(c => c.greedy))) outcome.choices.push({
+      label: '그냥 지나간다', skip:true,
       action: () => {
         floorState.flags.clearedTiles[tileKey] = true;
         return { type: 'none' };
@@ -162,11 +152,21 @@ export function resolveDungeonEvent(args) {
         if (state.mp < payMp) choice.disabled = true;
       }
       if (enemyShield) choice.label += ` · 다음 적 보호막 +${enemyShield}`;
+      if (choice.greedy && noiseRewardsClosed(state)) {
+        choice.disabled = true;
+        choice.label += ' · 추격자 격파로 봉쇄';
+      }
+      const noisy = choice.greedy && noiseCost(state);
+      if (noisy) choice.label += ' · 욕심! 소음 +1';
       choice.action = () => {
-        if (finished() || choice.disabled || state.mp < payMp) return { type: 'none' };
+        if (finished() || choice.disabled || (choice.greedy && noiseRewardsClosed(state)) || state.mp < payMp) return { type: 'none' };
         if (payMp) state.mp -= payMp;
         if (enemyShield) state.carryEnemyShield = (state.carryEnemyShield || 0) + enemyShield;
-        return prepare(action());
+        const result = action();
+        settleSpending(state);
+        if (finished() && !choice.skip && result?.type !== 'combat') recordSurvey(state,floorState.floorId,'events',args.eventId);
+        if (noisy && finished()) makeNoise(state);
+        return prepare(result);
       };
     }
     return outcome;
@@ -211,6 +211,7 @@ function buildDungeonEvent({
         },
         {
           disabled: state.hp <= 6,
+          greedy: true,
           label: '⚡ 마력 코어 억지로 뜯기 (파편 +15 / HP -6)',
           cls: 'btn-gold',
           action: () => {
@@ -443,6 +444,7 @@ function buildDungeonEvent({
       body: '덜컹거리는 고대 변환로. MP를 밀어 넣으면 골드와 미감정 유물로 연성할 수 있지만, 과부하 위험이 있다.',
       choices: [
         {
+          greedy: true,
           label: '⚡ MP 18 주입 — 대박 연성 시도 (75% 대성공)',
           cls: 'btn-primary',
           disabled: state.mp < 18,
@@ -507,6 +509,8 @@ function buildDungeonEvent({
           },
         },
         {
+          greedy: true,
+          payMp: 4,
           label: '💜 보랏빛 탐욕 상자 개봉 (45% 장비와 파편 20 / 55% 미믹 기습)',
           cls: 'btn-danger',
           action: () => {
@@ -585,7 +589,7 @@ function buildDungeonEvent({
   // 10. Purifying Holy Water Pool
   if (eventId === 'evt_purify_pool') {
     const heal = Math.round(30 * healingMultiplier(state));
-    const activeEquipped = getAllEquippedEngravings(state).find((e) => isActiveCurse(e, data));
+    const activeEquipped = getAllEquippedEngravings(state).find((e) => isActiveCurse(e, data) && !data.engravingsById[e.id].forbidden);
     return {
       allowSkip: true,
       type: 'modal',
@@ -595,7 +599,7 @@ function buildDungeonEvent({
         {
           payMp: 10,
           label: activeEquipped
-            ? `💧 [${data.engravingsById[activeEquipped.id].name}] 정화 (효과 50%, 저주 제거)`
+            ? `💧 [${describeEngraving(data,activeEquipped).name}] 정화 (효과 50%, 저주 제거)`
             : '💧 정화할 활성 저주 각인 없음',
           cls: 'btn-primary',
           disabled: !activeEquipped,
@@ -635,6 +639,8 @@ function buildDungeonEvent({
       body: '먼지 쌓인 유리 진열장 안에 정체불명의 고대 장비가 빛나고 있다. 옆에서 부스럭거리는 소리가 들린다...',
       choices: [
         {
+          greedy: true,
+          payMp: 4,
           label: '🖐️ 유리 깨고 미감정 장비 챙기기 (35% 그렘린 난입 시 승리해야 획득)',
           cls: 'btn-gold',
           action: () => {
@@ -711,7 +717,7 @@ function buildDungeonEvent({
             state.hp = Math.max(1, state.hp - 10);
             return {
               type: 'message',
-              gem: { mood: 'panic', text: '으악!! 왜 오답을 눌러?! 자해 저주로는 집중이 안 끊긴다고 했잖아!!' },
+              gem: { mood: 'panic', text: '으악!! 왜 오답을 눌러?! 자해 저주는 집중 유지라고 했잖아!!' },
             };
           },
         },
@@ -985,12 +991,12 @@ function buildDungeonEvent({
         },
         {
           payMp: 8,
-          label: '🧯 잔불만 채집한다 (파편 +18, 소각 잔불핵 +1)',
+          label: '🧯 잔불만 채집한다 (파편 +18, 강화석 +1)',
           action: () => {
             markDone();
             state.shards += 18;
-            if (state.materials) state.materials.ash_ember = (state.materials.ash_ember || 0) + 1;
-            return { type: 'message', gem: { mood: 'happy', text: '소각 잔불이랑 파편 18개 챙겼어!' } };
+            state.stones = (state.stones || 0) + 1;
+            return { type: 'message', gem: { mood: 'happy', text: '잔불 속에서 강화석 하나랑 파편 18개 챙겼어!' } };
           },
         },
       ],
@@ -1258,6 +1264,8 @@ function buildDungeonEvent({
       body: '일그러진 아공간 틈새에서 고대 촉매와 보물 상자의 기운이 흘러나온다... 동시에 차원 사냥개의 으르렁거림도 들린다.',
       choices: [
         {
+          greedy: true,
+          payMp: 4,
           label: '🖐️ 균열 속으로 손을 뻗는다! (55% 촉매+보따리 대박 / 45% 차원 사냥개 기습)',
           cls: 'btn-danger',
           action: () => {
@@ -1337,74 +1345,39 @@ function buildDungeonEvent({
 
   /* ── Event pack 2 (26-40) ── */
 
-  // 26. Field Anvil: +1~+5 enhancement at 60% cost, but it can fail and hurt
-  if (eventId === 'evt_field_anvil') {
+  // 26–27. Field tools process stones without bypassing workshop costs, caps or failure rules.
+  if (eventId === 'evt_field_anvil' || eventId === 'evt_heat_press') {
+    const press = eventId === 'evt_heat_press';
     const st = getEffectiveStats(state, data);
-    const chance = clampChance(0.6 + (st.calc - 20) * 0.004, 0.6, 0.85);
     const failDmg = Math.max(1, Math.round(st.maxHp * 0.12));
-    const targets = getAllEquippedGear(state).filter(
-      (g) => data.gearsById?.[g.id] && !g.fractured && (g.enhance || 0) < 5
-    );
-    const quoteOf = (gear) => {
-      const row = ENHANCE_TABLE[(gear.enhance || 0) + 1];
-      return { gold: proficiencyPrice(state, 'alchemy', Math.ceil(row.gold * 0.6)), shards: Math.ceil(row.shards * 0.6) };
-    };
-    const forgeGear = (gear) => {
-      const cost = quoteOf(gear);
-      if (state.gold < cost.gold) return { ok: false, reason: 'insufficient_gold' };
-      if (state.shards < cost.shards) return { ok: false, reason: 'insufficient_shards' };
-      if ((state.catalysts || 0) < (cost.catalysts || 0)) return { ok: false, reason: 'insufficient_catalysts' };
-      const name = data.gearsById[gear.id]?.name || gear.id;
-      markDone();
-      state.gold -= cost.gold;
-      state.shards -= cost.shards;
-      addProficiencyXp(state, 'alchemy', 5);
-      if (rng() < chance) {
-        gear.enhance = (gear.enhance || 0) + 1;
-        clampVitals(state, data);
-        return {
-          type: 'message',
-          gem: { mood: 'overclock', text: `깡! 깡! [${name}] +${gear.enhance} 조율 성공♡ 공방 아저씨, 내일부터 나한테 출근하면 되겠는데~?` },
-        };
-      }
-      state.hp = Math.max(1, state.hp - failDmg);
-      return {
-        type: 'message',
-        gem: { mood: 'panic', text: `아야야!! 모루 밑에 폭발 룬을 왜 깔아 놔?! [${name}]은 멀쩡한데 재료랑 HP ${failDmg}만 날렸잖아... 바, 방금 건 연습이거든?!` },
-      };
-    };
+    const repairHp = Math.max(1, Math.round(st.maxHp * 0.15));
+    const broken = getAllEquippedGear(state).find(g => data.gearsById?.[g.id] && g.fractured);
+    const stones = press ? 3 : 1;
+    const gold = proficiencyPrice(state, 'alchemy', 15 * stones);
+    const shards = 5 * stones;
     return {
       type: 'modal',
-      title: '🔨 버려진 야외 간이 모루',
-      body: `누군가 쓰다 버린 휴대용 모루. 공방보다 40% 싸지만, 받침대에서 수상한 룬이 깜빡인다.\n조율 성공률 ${pctText(chance)} (연산력 비례) · 실패 시 재료 소멸 + HP -${failDmg} · +5까지만 가능`,
+      title: press ? '🌋 과열된 고대 단조 프레스' : '🔨 버려진 야외 간이 모루',
+      body: '흩어진 광석을 모아 강화석을 만든다. 장비 강화는 귀환 후 공방에서 진행할 수 있다.',
       choices: [
         {
-          label: targets.length > 0 ? '⚒️ 정식 조율: 장착 장비 +1 (장비 선택)' : '⚒️ 조율할 장착 장비 없음 (+5 미만·균열 없음)',
+          label: `강화석 ${stones}개 가공 (${gold}G + 파편 ${shards})`,
           cls: 'btn-primary',
-          disabled: targets.length === 0,
-          action: () => ({
-            type: 'modal',
-            title: '🔨 어느 장비를 두드릴까?',
-            body: `성공률 ${pctText(chance)} · 실패 시 재료 소멸 + HP -${failDmg}`,
-            choices: [
-              ...targets.map((gear) => {
-                const cost = quoteOf(gear);
-                const name = data.gearsById[gear.id]?.name || gear.id;
-                return {
-                  label: `[${name}] +${gear.enhance || 0} → +${(gear.enhance || 0) + 1} (${cost.gold}G + 파편 ${cost.shards})`,
-                  cls: 'btn-primary',
-                  disabled: state.gold < cost.gold || state.shards < cost.shards,
-                  action: () => forgeGear(gear),
-                };
-              }),
-              { label: '역시 그만둔다', action: () => ({ type: 'none' }) },
-            ],
-          }),
+          disabled: state.gold < gold || state.shards < shards,
+          action: () => {
+            if (state.gold < gold || state.shards < shards) return { type: 'none' };
+            markDone();
+            state.gold -= gold;
+            state.shards -= shards;
+            state.stones = (state.stones || 0) + stones;
+            addProficiencyXp(state, 'alchemy', 5);
+            return { type: 'message', gem: { mood: 'happy', text: `강화석 ${stones}개 완성! 공방에서 쓸 수 있어♡` } };
+          },
         },
-        {
-          label: '🔥 임시 담금질 (파편 8 → 80%로 다음 전투 연산 +25 & 보호막 +18)',
+        !press ? {
+          label: '🔥 임시 담금질 (파편 8 → 80%로 다음 전투 연산 +25 & 보호막 +18, 실패 시 HP −' + failDmg + ')',
           cls: 'btn-gold',
-          disabled: state.shards < 8,
+          disabled: state.shards < 8 || state.hp <= failDmg || (state.carryShield >= 60 && state.carryCalcGauge >= 100),
           action: () => {
             markDone();
             state.shards -= 8;
@@ -1422,86 +1395,7 @@ function buildDungeonEvent({
               gem: { mood: 'panic', text: `앗 뜨거!! 불똥이 리본에 튀었잖아! HP ${failDmg}보다 이 리본이 더 비싸다고!!` },
             };
           },
-        },
-        { label: '그냥 지나간다', action: () => ({ type: 'none' }) },
-      ],
-    };
-  }
-
-  // 27. Heat Press: +6~+8 without floor materials (failure = fracture), or fracture repair
-  if (eventId === 'evt_heat_press') {
-    const st = getEffectiveStats(state, data);
-    const burnDmg = Math.max(1, Math.round(st.maxHp * 0.2));
-    const repairHp = Math.max(1, Math.round(st.maxHp * 0.15));
-    const equippedGear = getAllEquippedGear(state).filter((g) => data.gearsById?.[g.id]);
-    const targets = equippedGear.filter((g) => !g.fractured && (g.enhance || 0) >= 5 && (g.enhance || 0) < 8);
-    const broken = equippedGear.find((g) => g.fractured);
-    const quoteOf = (gear) => {
-      const row = ENHANCE_TABLE[(gear.enhance || 0) + 1];
-      return {
-        gold: proficiencyPrice(state, 'alchemy', Math.ceil(row.gold * 0.6)),
-        shards: Math.ceil(row.shards * 0.6),
-        catalysts: row.catalysts,
-        chance: (row.success - 10) / 100,
-      };
-    };
-    const pressGear = (gear) => {
-      const cost = quoteOf(gear);
-      if (state.gold < cost.gold) return { ok: false, reason: 'insufficient_gold' };
-      if (state.shards < cost.shards) return { ok: false, reason: 'insufficient_shards' };
-      if ((state.catalysts || 0) < (cost.catalysts || 0)) return { ok: false, reason: 'insufficient_catalysts' };
-      const name = data.gearsById[gear.id]?.name || gear.id;
-      markDone();
-      state.gold -= cost.gold;
-      state.shards -= cost.shards;
-      addProficiencyXp(state, 'alchemy', 5);
-      state.catalysts = (state.catalysts || 0) - cost.catalysts;
-      if (rng() < cost.chance) {
-        gear.enhance = (gear.enhance || 0) + 1;
-        clampVitals(state, data);
-        return {
-          type: 'message',
-          gem: { mood: 'overclock', text: `푸하핫!! [${name}] +${gear.enhance}!! 층 소재도 없이 눌러 붙였어! 이게 바로 천재의 야매 단조라는 거야♡` },
-        };
-      }
-      gear.fractured = true;
-      state.hp = Math.max(1, state.hp - burnDmg);
-      clampVitals(state, data);
-      return {
-        type: 'message',
-        gem: { mood: 'panic', text: `쩌적... 어, 방금 쩌적 소리 났지?! [${name}]에 균열 갔어!! HP도 ${burnDmg} 데였고... 이, 이건 프레스가 불량인 거야!` },
-      };
-    };
-    return {
-      type: 'modal',
-      title: '🌋 과열된 고대 단조 프레스',
-      body: `시뻘겋게 달아오른 대형 프레스가 쿵쿵 내리찍고 있다. 층 소재 없이 +6~+8 조율이 가능하지만, 성공률이 공방보다 10%p 낮다.\n실패 시 재료 소멸 + 장비 균열(DEF -3) + HP -${burnDmg}`,
-      choices: [
-        {
-          label: targets.length > 0 ? '🌋 +5~+7 장착 장비 강제 압착 (장비 선택)' : '🌋 압착할 장착 장비 없음 (+5~+7 필요)',
-          cls: 'btn-danger',
-          disabled: targets.length === 0,
-          action: () => ({
-            type: 'modal',
-            title: '🌋 프레스에 뭘 넣을까?',
-            body: `실패 시 재료 소멸 + 장비 균열(DEF -3) + HP -${burnDmg}`,
-            choices: [
-              ...targets.map((gear) => {
-                const cost = quoteOf(gear);
-                const name = data.gearsById[gear.id]?.name || gear.id;
-                return {
-                  label: `[${name}] +${gear.enhance} → +${gear.enhance + 1} · ${pctText(cost.chance)} (${cost.gold}G + 파편 ${cost.shards} + 촉매 ${cost.catalysts})`,
-                  cls: 'btn-danger',
-                  disabled:
-                    state.gold < cost.gold || state.shards < cost.shards || (state.catalysts || 0) < cost.catalysts,
-                  action: () => pressGear(gear),
-                };
-              }),
-              { label: '역시 그만둔다', action: () => ({ type: 'none' }) },
-            ],
-          }),
-        },
-        {
+        } : {
           label: broken
             ? `🩹 [${data.gearsById[broken.id]?.name || broken.id}] 균열 용접 (HP -${repairHp} + 파편 20)`
             : '🩹 균열 난 장착 장비 없음',
@@ -1515,7 +1409,7 @@ function buildDungeonEvent({
             clampVitals(state, data);
             return {
               type: 'message',
-              gem: { mood: 'smug', text: '억제제 값 45골드 굳었네~ 손끝 좀 익은 건 비밀이야. 호, 호 해 주든가.' },
+              gem: { mood: 'smug', text: '용접 끝! 장비는 멀쩡해졌어. 내 손끝은 좀 따갑지만~' },
             };
           },
         },
@@ -1528,19 +1422,20 @@ function buildDungeonEvent({
   if (eventId === 'evt_engraving_broker') {
     const curses = [];
     for (const eng of state.engravingsBag || []) {
-      if (isActiveCurse(eng, data) && !curses.some((c) => c.id === eng.id)) curses.push(eng);
+      if (isActiveCurse(eng, data) && !isForbidden(eng) && !eng.locked) curses.push(eng);
     }
     const pickCurse = (title, onTrade) => ({
       type: 'modal',
       title,
-      body: '가방 속 활성 저주 각인 중 하나를 넘긴다. 넘긴 각인은 돌아오지 않는다.',
+      body: '금기와 잠긴 각인을 제외한 활성 저주 각인 중 하나를 넘긴다. 넘긴 각인은 돌아오지 않는다.',
       choices: [
         ...curses.map((eng) => ({
-          label: `🟣 [${data.engravingsById[eng.id]?.name || eng.id}] 넘기기`,
+          label: `🟣 [${describeEngraving(data,eng).name}] #${eng.uid} 넘기기`,
           cls: 'btn-danger',
           action: () => {
+            if (eng.locked || !state.engravingsBag.includes(eng)) return {type:'none'};
             markDone();
-            state.engravingsBag = (state.engravingsBag || []).filter((e) => e.uid !== eng.uid);
+            state.engravingsBag = state.engravingsBag.filter(e => e !== eng);
             return onTrade(data.engravingsById[eng.id]?.name || eng.id);
           },
         })),
@@ -1551,7 +1446,7 @@ function buildDungeonEvent({
     return {
       type: 'modal',
       title: '🕶️ 수상한 각인 브로커',
-      body: `선글라스를 두 겹 낀 남자가 코트를 펼친다.\n"저주 각인, 산다. 출처, 안 묻는다. 환불, 없다."${hasCurse ? '' : '\n(가방에 활성 저주 각인이 없다. 장착 중인 각인은 던전에서 뺄 수 없다.)'}`,
+      body: `선글라스를 두 겹 낀 남자가 코트를 펼친다.\n"저주 각인, 산다. 출처, 안 묻는다. 환불, 없다."${hasCurse ? '' : '\n(거래할 활성 저주 각인이 없다. 장착·금기·잠금 각인은 제외된다.)'}`,
       choices: [
         {
           label: `🏺 저주 1개 → 미감정 장비 (2회 추첨 중 최고, ${eventRareText('gear', floorId, 2)})`,
@@ -1601,11 +1496,12 @@ function buildDungeonEvent({
       body: `"젬쨩!! 졸업 석차 1점 차, 난 아직 인정 못 해! 오늘이야말로 결판을 내자!"\n6년 내내 2등이던 동창 루비나가 분필을 겨눈다.${hasRibbon ? '\n(🎀 예비 리본을 본 루비나가 벌써 울먹인다. 연산 대결 필승!)' : ''}`,
       choices: [
         {
-          label: `🧠 암산 대결, 판돈 30G (연산력 ${st.calc} · 승률 ${pctText(chance)} → 미감정 장비 + 다음 전투 연산 +20)`,
+          label: `🧠 암산 대결, 참가비 30G (연산력 ${st.calc} · 승률 ${pctText(chance)} → 미감정 장비 + 다음 전투 연산 +20)`,
           cls: 'btn-primary',
           disabled: state.gold < 30,
           action: () => {
             markDone();
+            state.gold -= 30;
             if (rng() < chance) {
               addCarryCalc(state, 20);
               grantEventRelic(state, { kind: 'gear', floorId, label: '루비나가 던지고 간 장비' }, rng);
@@ -1614,7 +1510,6 @@ function buildDungeonEvent({
                 gem: { mood: 'smug', text: '답 3.7초 컷~ 어라라, 아직도 받아올림 하고 있었어? 7년째 차석 축하해, 루비나♡ 장비는 위로금으로 받아 갈게~' },
               };
             }
-            state.gold -= 30;
             return {
               type: 'message',
               gem: { mood: 'panic', text: '뭐?! 부호를 틀렸다고?! 아, 아니거든! 던전 습도 때문에 분필이 번진 거야!! 30골드 도로 내놔!!' },
@@ -1694,6 +1589,8 @@ function buildDungeonEvent({
           },
         },
         {
+          greedy: true,
+          payMp: 4,
           label: `👀 답안지 뒷면 훔쳐보기 (민첩 ${st.agi} · 성공 ${pctText(cheatChance)} → 미감정 각인 / 실패 시 그렘린 감독관)`,
           cls: 'btn-danger',
           action: () => {
@@ -1794,6 +1691,7 @@ function buildDungeonEvent({
           action: charge(lowCost, 50, '찌릿찌릿해! 머릿속 회로가 벌써 반쯤 달아올랐어~ 식기 전에 다음 방 가자, 빨리!'),
         },
         {
+          greedy: true,
           label: `💥 한가운데서 풀충전 (HP -${highCost} → 첫 턴부터 오버클럭)`,
           cls: 'btn-danger',
           disabled: state.hp <= highCost || cur >= 100,
@@ -1807,16 +1705,16 @@ function buildDungeonEvent({
   // 33. Elite Alarm Bell: summon the floor elite for a best-of-4 gear relic, or steal the clapper
   if (eventId === 'evt_alarm_bell') {
     const st = getEffectiveStats(state, data);
-    const mat = EVENT_FLOOR_MATERIAL[floorId];
     const stealChance = clampChance(0.45 + (st.agi - (10 + floorIndexOf(floorId) * 2)) * 0.015);
     const eliteId = EVENT_ELITE_MOB[floorId] || 'rust_sentinel';
     const eliteName = data.monstersById?.[eliteId]?.name || eliteId;
     return {
       type: 'modal',
       title: '🔔 봉인된 정예 경보종',
-      body: `"절대 치지 마시오"라고 적힌 거대한 종. 치면 [${eliteName}]이(가) 보물을 들고 달려온다.\n종추에는 이 층의 강화 소재가 박혀 있다.`,
+      body: `"절대 치지 마시오"라고 적힌 거대한 종. 치면 [${eliteName}]이(가) 보물을 들고 달려온다.\n종추에 강화석이 박혀 있다.`,
       choices: [
         {
+          greedy: true,
           label: `🔔 있는 힘껏 친다! (강적 전투 → 미감정 장비, 4회 추첨 중 최고, ${eventRareText('gear', floorId, 4)})`,
           cls: 'btn-danger',
           action: () => {
@@ -1834,19 +1732,16 @@ function buildDungeonEvent({
           },
         },
         {
-          label: mat
-            ? `🤫 종추만 몰래 빼기 (민첩 ${st.agi} · 성공 ${pctText(stealChance)} → [${mat.name}] / 실패 시 기습)`
-            : '🤫 이 층의 종추에는 소재가 없다',
+          payMp: 4,
+          label: `🤫 종추만 몰래 빼기 (민첩 ${st.agi} · 성공 ${pctText(stealChance)} → 강화석 1개 / 실패 시 기습)`,
           cls: 'btn-primary',
-          disabled: !mat,
           action: () => {
             markDone();
             if (rng() < stealChance) {
-              if (!state.materials) state.materials = {};
-              state.materials[mat.key] = (state.materials[mat.key] || 0) + 1;
+              state.stones = (state.stones || 0) + 1;
               return {
                 type: 'message',
-                gem: { mood: 'smug', text: `쉿~ [${mat.name}] 1개 슬쩍 완료♡ 이제 이 종은 평생 "틱" 소리밖에 못 내ㅋㅋ` },
+                gem: { mood: 'smug', text: `쉿~ 강화석 1개 슬쩍 완료♡ 이제 이 종은 평생 "틱" 소리밖에 못 내ㅋㅋ` },
               };
             }
             return {
@@ -1910,7 +1805,6 @@ function buildDungeonEvent({
 
   // 35. Wandering Material Peddler (gold/shard sink)
   if (eventId === 'evt_wandering_peddler') {
-    const mat = EVENT_FLOOR_MATERIAL[floorId] || EVENT_FLOOR_MATERIAL.B2F;
     const hasBlessing = Boolean(state.runBlessing && state.runBlessing.remaining > 0);
     return {
       type: 'modal',
@@ -1918,18 +1812,17 @@ function buildDungeonEvent({
       body: '"던전 한복판까지 배달 왔수다! 위험수당 포함이라 좀 비싼 건 양해하시고~"\n자기 몸보다 큰 배낭을 멘 두더지 수인이 좌판을 편다.',
       choices: [
         {
-          label: `⛏️ 강화 소재 [${mat.name}] 1개 (70G + 파편 15)`,
+          label: `⛏️ 강화석 4개 (70G + 파편 15)`,
           cls: 'btn-gold',
           disabled: state.gold < 70 || state.shards < 15,
           action: () => {
             markDone();
             state.gold -= 70;
             state.shards -= 15;
-            if (!state.materials) state.materials = {};
-            state.materials[mat.key] = (state.materials[mat.key] || 0) + 1;
+            state.stones = (state.stones || 0) + 4;
             return {
               type: 'message',
-              gem: { mood: 'annoyed', text: `[${mat.name}] 샀어. 정예 때려잡으면 공짜인 걸 70골드에... 아니, 이건 시간을 산 거야. 천재의 시간은 비싸거든!` },
+              gem: { mood: 'annoyed', text: `강화석 네 개 샀어. 70골드에 파편까지... 아니, 이건 시간을 산 거야. 천재의 시간은 비싸거든!` },
             };
           },
         },
@@ -2019,8 +1912,7 @@ function buildDungeonEvent({
   if (eventId === 'evt_tithe_altar') {
     const st = getEffectiveStats(state, data);
     let healMult = 1;
-    if (hasActiveCursePenalty(state, data, 'pain_circuit')) healMult *= 0.5;
-    if (hasActiveCursePenalty(state, data, 'deaths_edge')) healMult *= 0.5;
+    healMult *= recoveryRate(state,data);
     const heal = Math.round(st.maxHp * 0.35 * healMult * healingMultiplier(state));
     return {
       type: 'modal',
@@ -2098,6 +1990,7 @@ function buildDungeonEvent({
           action: openVault(smallCost, 3),
         },
         {
+          greedy: true,
           label: `💀 한 바가지 (HP -${bigCost} → 7회 추첨 중 최고, ${eventRareText('gear', floorId, 7)})`,
           cls: 'btn-danger',
           disabled: state.hp <= bigCost,
@@ -2171,7 +2064,7 @@ function buildDungeonEvent({
   // 40. Relic Roulette: feed the lowest-rarity unidentified gear relic for a best-of-5 reroll
   if (eventId === 'evt_relic_roulette') {
     const stake = (state.unidentifiedRelics || [])
-      .filter((r) => r?.kind === 'gear' && !Object.hasOwn(r, 'targetSlot') && rarityRank(r) >= 0)
+      .filter((r) => r?.uid !== state.expedition?.protectedUid && r?.kind === 'gear' && !Object.hasOwn(r, 'targetSlot') && rarityRank(r) >= 0)
       .sort((a, b) => rarityRank(a) - rarityRank(b))[0];
     const hasDice = hasGear(state, 'dice_gambler');
     const chance = hasDice ? 0.65 : 0.55;

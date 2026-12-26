@@ -3,6 +3,8 @@ import { getAppraisalPoolForBucket, RARITY_ORDER } from './appraiser.js';
 import { createGear, rollGearTraits } from './gear.js';
 import { bookInfo, missingBook, takeBook } from './books.js';
 import { createSeededRng } from './mapGenerator.js';
+import { grantExtras } from './town.js';
+import { skillElement } from './elements.js';
 import { FLOOR_IDS, nextUid } from './state.js';
 
 // Columns correspond to B1–3, B4–6, B7–9, B10+ in the six-colour design.
@@ -33,11 +35,47 @@ function availableBooks(state, data, floorId) {
     FLOOR_IDS.indexOf(bookInfo(skill).floor) <= idx);
 }
 
-export function resolveGradedChest({ state, data, floorState, tileKey, id, pending, finish, report, inToxicMist }) {
-  const { floorId, layout } = floorState;
+const SLOTS = { weapon:'무기', armor:'방어구', acc:'장신구' };
+
+export function resolveGradedChest(args) {
+  const { state, id, pending } = args;
   const grade = Number(id.at(-1));
+  const options = [];
+  const back = () => pending() ? resolveGradedChest(args) : { type:'none' };
+  if (state.slotVouchers > 0) {
+    options.push({ label:'부위 지정권 사용 · 장비 1개 확정', action:() => !pending() ? {type:'none'} : ({
+      type:'modal', title:'보상 부위 선택',
+      body:'부위를 고르면 최종 비용과 전투 위험을 확인할 수 있다. 해당 등급의 장비가 없으면 가장 가까운 낮은 등급으로 지급된다.',
+      choices:[...Object.entries(SLOTS).map(([slot,label]) => ({
+        label, action:() => chestPlan(args, { ticket:'slotVouchers', slot }),
+      })), { label:'취소', action:back }],
+    }) });
+  }
+  if (state.poisonVouchers > 0) {
+    options.push({ label:'맹독 스킬북 지정권 사용', action:() => chestPlan(args, { ticket:'poisonVouchers' }) });
+  }
+  if (state.upgradeVouchers > 0) {
+    options.push({
+      label:grade < 4 ? '상자 승급권 사용 · ' + RARITY_ORDER[grade + 1] + ' 등급' : '승급권은 전설 등급까지만 사용 가능',
+      disabled:grade >= 4,
+      action:() => grade >= 4 ? { type:'none' } : chestPlan(args, { ticket:'upgradeVouchers' }),
+    });
+  }
+  const chest = chestPlan(args);
+  if (chest.choices) chest.choices.push(...options);
+  return chest;
+}
+
+function chestPlan(args, { ticket, slot } = {}) {
+  const { state, data, floorState, tileKey, id, pending, finish, report, inToxicMist } = args;
+  const canPay = () => !ticket || state[ticket] > 0;
+  if (!pending() || !canPay()) return { type:'none' };
+  const { floorId, layout } = floorState;
+  const grade = Number(id.at(-1)) + Number(ticket === 'upgradeVouchers');
   const row = CHESTS[grade];
-  const title = chestRarity(id) + ' 등급 상자';
+  const title = RARITY_ORDER[grade] + ' 등급 상자';
+  const poison = ticket === 'poisonVouchers';
+  const poisonPool = () => availableBooks(state, data, floorId).filter(sk => skillElement(sk) === 'poison');
   const mythic = floorId === 'B10F' || (floorId === 'EX' && state.exDepth >= 3);
   const guards = data.floors[floorId].monsters;
   const guardian = grade >= 4 ? guards.find((mob) => mob.tier === '정예') || guards[0] : null;
@@ -49,14 +87,18 @@ export function resolveGradedChest({ state, data, floorState, tileKey, id, pendi
     '고급 장비 35%',
     '희귀 장비 70%',
     '희귀 장비 1개 확정',
-    '장비 1개 확정 · 영웅 40%, 희귀 60%',
+    floorId === 'B1F' ? '희귀 장비 1개 확정' : '장비 1개 확정 · 영웅 40%, 희귀 60%',
     mythic ? '장비 1개 확정 · 신화 1%, 전설 25%, 영웅 74%' : '장비 1개 확정 · 전설 25%, 영웅 75%',
   ][grade];
   const risk = [
     row.mimic && `미믹 ${row.mimic}%`,
     guardian && `${guardian.name} ${100 - row.mimic}%`,
   ].filter(Boolean).join(' · ');
+  const voucher = slot ? '부위 지정권' : poison ? '맹독 스킬북 지정권' : '상자 승급권';
   const body = [
+    ticket && ('개봉을 확정하면 ' + voucher + ' 1장을 사용한다. 전투에서 도주해도 사용한 지정권·승급권은 돌아오지 않는다.'),
+    slot && (SLOTS[slot] + ' 장비 1개 확정 · 아래 장비 확률 대신 적용'),
+    poison && (poisonPool().length ? '미습득 맹독 스킬북 1권 추가 · 받을 책이 없으면 책갈피 3개' : '이 층에 받을 맹독 책이 없어 책갈피 3개 추가'),
     `${cost} · ${risk}`,
     `파편 ${row.shards}개 · ${prize}`,
     chanceBook && `미습득 스킬북 추가 확률 ${chanceBook}%`,
@@ -64,11 +106,12 @@ export function resolveGradedChest({ state, data, floorState, tileKey, id, pendi
   ].filter(Boolean).join('\n');
 
   function open() {
-    if (!pending() || limit()) return { type: 'none' };
+    if (!pending() || limit() || !canPay()) return { type: 'none' };
     // A reload cannot turn a mimic into a safe opening. The seed is independent
     // of the position/grade draw and of RNG consumed by the battle.
     const rng = createSeededRng(layout.seed ^ 0x63686573);
     const mobId = rng() * 100 < row.mimic ? 'mimic_greed' : guardian?.id;
+    if (ticket) state[ticket]--;
     if (row.hp) state.hp -= row.hp;
     if (row.mp) state.mp -= row.mp;
     finish();
@@ -84,17 +127,26 @@ export function resolveGradedChest({ state, data, floorState, tileKey, id, pendi
         state.potions += 1;
         notes.push('골드 +16', '포션 +1');
       }
-      if (rng() * 100 < row.gear) {
+      if (rng() * 100 < row.gear || slot) {
         let rank = Math.min(grade, 2);
         const roll = rng() * 100;
         if (grade === 4 && roll < 40) rank = 3;
         if (grade === 5) rank = roll < 25 ? 4 : mythic && roll < 26 ? 5 : 3;
-        const pool = getAppraisalPoolForBucket(BUCKETS[rank], floorId, data);
+        const candidates = () => getAppraisalPoolForBucket(BUCKETS[rank], floorId, data)
+          .filter(id => !slot || data.gearsById[id].slot === slot);
+        while (rank > 0 && !candidates().length) rank--;
+        const pool = candidates();
         const gearId = pool[Math.floor(rng() * pool.length)];
-        const traits = rollGearTraits(FLOOR_IDS.indexOf(floorId) + 1, rng());
+        const traits = rollGearTraits(FLOOR_IDS.indexOf(floorId) + 1, rng(), state.lv, state.exDepth);
         const gear = createGear(nextUid(state, 'g'), gearId, traits);
         state.inventoryGear.push(gear);
         notes.push(`[${RARITY_ORDER[rank]}] ${data.gearsById[gear.id].name}`);
+      }
+      if (poison) {
+        const pool = poisonPool();
+        const skill = pool[Math.floor(rng() * pool.length)];
+        if (skill && takeBook(state, skill)) notes.push('맹독 스킬북 ' + skill.name);
+        else notes.push(...grantExtras(state, { bookmarks:3 }));
       }
       // A guardian can itself drop a book. Do not award a second copy.
       if (chanceBook && rng() * 100 < chanceBook) {
@@ -117,7 +169,8 @@ export function resolveGradedChest({ state, data, floorState, tileKey, id, pendi
   return {
     type: 'modal', title, body,
     choices: [
-      { label: `개봉한다 · ${cost}`, cls: 'btn-gold', disabled: limit(), action: open },
+      { label: (ticket ? voucher + ' 1장 사용 확정' : '개봉한다') + ' · ' + cost, cls: 'btn-gold', disabled: limit(), action: open },
+      ticket ? { label:'취소 · 원래 상자로', action:() => resolveGradedChest(args) } :
       { label: '지나간다', action: () => {
         if (pending()) { finish(); report(title + ' · 지나감'); }
         return { type: 'none' };

@@ -18,6 +18,39 @@ const hood = (color, glow) =>
 const legs = color => mirror(line('M18 26L9 23 7 17M19 33L9 35 6 40M18 40L12 48 13 53',color,3));
 
 const art = {
+  chaser_b1f_warden_hound: () =>
+    mirror(path('M32 20L11 7 13 35 8 42 26 53 32 52','#98564d','#fbbe86')+
+      path('M15 16L19 29 25 23Z',dark)+line('M17 32L26 35','#ffeca3',3))+
+    path('M20 41H44L39 55H25Z',dark)+mirror(path('M20 40H27L24 50Z',white))+dot(32,40,4,'#ff916e'),
+  chaser_b2f_spore_stalker: () =>
+    hood('#35614f','#8ee882')+mirror(path('M12 44L4 12 20 38 23 54Z','#80bda1',white)+
+      dot(15,41,4,'#ec966c')+dot(22,18,6,'#ff8d83'))+dot(32,11,8,'#f2d082'),
+  chaser_b3f_breaker_knight: () =>
+    hood('#334760','#73caed')+mirror(path('M22 26L7 11 9 32 19 36Z','#406c9c','#a6daf5'))+
+    path('M32 4L24 18 32 17 29 31 43 12 35 13 40 4Z','#ffe078')+line('M8 40L14 45 10 49 19 55','#ffe078',3),
+  chaser_b4f_overdue_hunter: () =>
+    mirror(gem(15,22,16,'#4778b1','#cdfaff'))+hood('#7786b1','#cbf8ff')+
+    mirror(path('M32 46Q21 38 10 41L12 54Q23 52 32 58Z','#496a87','#adf2ff'))+gem(32,47,5,'#89f8ff'),
+  chaser_b5f_orbit_reaper: () =>
+    radial(gem(32,9,6,'#bc7dff'),5)+hood('#372d67','#ccb4ff')+
+    line('M8 46Q24 60 54 24M7 24Q30 57 55 46','#9d7cf4',3)+gem(32,18,9,'#632799'),
+  chaser_b6f_drowned_shadow: () =>
+    mirror(path('M31 16Q10 5 7 44L17 39 12 54 26 41Z','#294760','#66cec7'))+
+    hood('#264559','#75bdde')+line('M5 48Q14 43 25 49T57 47','#9dfafa',3)+dot(49,12,5,'#7be3ed')+dot(55,23,3,'#6e9ef0'),
+  chaser_b7f_slag_executioner: () =>
+    mirror(path('M31 36L17 10 16 28 5 13Q4 46 20 51L32 47Z','#b44333','#f49343'))+
+    hood('#663333','#fd824a')+gem(32,15,10,'#ffae46')+line('M13 42L24 54H41L51 43','#ffde7e',4),
+  chaser_b8f_silent_inquisitor: () =>
+    hood('#4f537b','#d2c9ed')+mirror(path('M23 28L15 8Q9 30 4 34L17 38Z','#806c9e','#dfbc8f'))+
+    line('M23 42L42 37M25 37L39 43','#ff967f',2.5)+gem(32,17,10,'#bba3f5'),
+  chaser_b9f_gilded_bailiff: () =>
+    hood('#745333','#edca74')+mirror(line('M28 16H11L5 36H17L11 16','#ffd86d')+
+      path('M3 36H19Q11 49 3 36Z','#ffc454'))+gem(32,16,11,'#bd8945')+line('M20 52L32 57 44 52','#f2b24c',3),
+  chaser_b10f_kernel_reaper: () =>
+    mirror(path('M32 17L11 5 14 23 7 32 18 50 32 57Z','#412648','#fb5b99'))+
+    hood('#261734','#ff5b95')+gem(32,17,12,'#b43262','#7cf4fa')+
+    line('M7 25H20M44 45H57M11 50H17M45 14H51','#68dfea',3),
+
   shard_mole: () =>
     path('M9 48Q15 19 32 17Q49 19 55 48Z','#ae7757','#ebb971') +
     mirror(path('M8 52Q9 32 22 39L22 50 18 44 14 52 13 44Z',white)) +

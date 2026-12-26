@@ -5,7 +5,7 @@
  */
 
 import {
-  DISMANTLE_REWARDS,
+  dismantleReward, identifyRelic,
   RELIC_KINDS,
   appraiseBatch,
   dismantleBatch,
@@ -21,6 +21,7 @@ import {
   renderKeepingScroll,
   renderRelicMainHtml,
 } from './gearSlots.js';
+import { townEffects } from '../engine/town.js';
 import { icon } from './icons.js';
 
 const KIND_LABELS = { gear: '장비 유물', engraving: '각인 결정', relic_box: '유물 보따리' };
@@ -47,7 +48,9 @@ export function previewDismantle(state, data, maxRarity = '고급') {
 
 /** "−9%" for the proficiencies that lower a gold price. */
 export function getDiscountText(state, key) {
-  const percent = 100 - proficiencyPrice(state, key, 100);
+  const prof=proficiencyPrice(state,key,100);
+  const pct=key==='appraisal' ? townEffects(state,'appraiser').appraisalGoldDiscountPct || 0 : 0;
+  const percent = 100-Math.round(prof*(100-pct)/100);
   return percent > 0 ? `−${percent}%` : '할인 없음';
 }
 
@@ -56,14 +59,16 @@ function renderRelicRow(relic, state, data) {
   const hasPool =
     RELIC_KINDS.includes(relic.kind) && validRarity && getRelicCandidates(relic, data).length > 0;
   const cost = getAppraisalCost(relic, state);
+  const info=identifyRelic(state,data,relic);
+  const slot=({weapon:'무기',armor:'방어구',acc:'장신구'})[info?.slot];
   const canOpen = hasPool && cost !== null;
   const canAppraise = canOpen && (state.gold || 0) >= cost;
   const rarityCls = validRarity ? `rarity-card ${getRarityBadgeClass(relic.rolledRarity)}` : '';
   return `
     <div class="item-row row-between ${rarityCls}">
-      ${renderRelicMainHtml(relic, `${relic.floorId} · ${KIND_LABELS[relic.kind] || '알 수 없음'}`)}
+      ${renderRelicMainHtml(relic, `${relic.floorId} · ${KIND_LABELS[relic.kind] || '알 수 없음'}${slot?' · '+slot:''}`)}
       <button type="button" class="btn btn-sm btn-gold" data-action="appraise-relic" data-relic-uid="${relic.uid}" ${canAppraise ? '' : 'disabled'}>
-        ${canOpen ? `${icon('appraiser')} 감정 (${cost}G)` : '손상/감정불가'}
+        ${canOpen ? `${icon('appraiser')} ${info?.dual?'선택 감정':'감정'} (${cost}G)` : '손상/감정불가'}
       </button>
     </div>
   `;
@@ -86,16 +91,16 @@ function renderAppraiseSection(relics, state, data) {
   `;
 }
 
-function renderDismantleRow(gear, data) {
+function renderDismantleRow(gear, data, state) {
   const db = data.gearsById[gear.id];
-  const reward = DISMANTLE_REWARDS[db.rarity];
+  const reward = dismantleReward(state,db.rarity);
   const rCls = getRarityBadgeClass(db.rarity);
   const engCount = (gear.engravings || []).length;
   return `
     <div class="item-row row-between rarity-card ${rCls}">
       <div style="flex: 1; min-width: 150px;">
-        ${formatGearTitleHtml(db, gear)} <span class="badge ${rCls}">${db.rarity}</span>
-        <div class="muted">분해 시 골드 +${reward.gold}, 파편 +${reward.shards}${engCount > 0 ? ` (장착 각인 ${engCount}개 안전 회수)` : ''}</div>
+        ${formatGearTitleHtml(db, gear, data)} <span class="badge ${rCls}">${db.rarity}</span>
+        <div class="muted">분해 시 골드 +${reward.gold}, 파편 +${reward.shards}, 강화석·분해금속 각 +1${reward.dust?' · 수식어 가루 +1':''}${engCount > 0 ? ` (장착 각인 ${engCount}개 안전 회수)` : ''}</div>
       </div>
       <button type="button" class="btn btn-sm btn-danger" data-action="dismantle-gear" data-gear-uid="${gear.uid}" ${gear.locked === true ? 'disabled' : ''}>
         ${gear.locked === true ? `${icon('lock')} 잠김` : `${icon('dismantle')} 분해`}
@@ -109,7 +114,7 @@ function renderBatchDismantleBtn(state, data, maxRarity, label) {
   return `
     <button type="button" class="btn btn-danger batch-btn" data-action="dismantle-batch" data-max-rarity="${maxRarity}" ${count > 0 ? '' : 'disabled'}>
       <span>${icon('dismantle')} ${label} (${count})</span>
-      <small>${count > 0 ? `+${totalGold}G · ◆+${totalShards}` : '대상 없음'}</small>
+      <small>${count > 0 ? `+${totalGold}G · ◆+${totalShards} · 강화석·금속 각 +${count}` : '대상 없음'}</small>
     </button>
   `;
 }
@@ -124,7 +129,7 @@ function renderDismantleSection(spareGear, state, data) {
             <span>${meta.icon} ${meta.label}</span>
             <span class="muted mono">${items.length}개</span>
           </div>
-          ${items.map((g) => renderDismantleRow(g, data)).join('')}
+          ${items.map((g) => renderDismantleRow(g, data, state)).join('')}
         </div>
       `
     )
@@ -134,7 +139,7 @@ function renderDismantleSection(spareGear, state, data) {
       ${renderBatchDismantleBtn(state, data, '일반', '일반 일괄 분해')}
       ${renderBatchDismantleBtn(state, data, '고급', '일반+고급 일괄 분해')}
     </div>
-    <div class="batch-note">${icon('shield')} 장착·잠금·강화·프리셋·품질 100·이식 장비 자동 보호</div>
+    <div class="batch-note">${icon('shield')} 장착·잠금·강화·프리셋·품질 120·이식 장비 자동 보호</div>
     <div class="inv-scroll" data-scroll-key="dismantle">
       ${groupsHtml || '<div class="muted">분해할 여분 장비가 없어. (장착 중인 장비는 보호돼!)</div>'}
     </div>

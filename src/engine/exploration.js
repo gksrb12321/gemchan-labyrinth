@@ -2,6 +2,7 @@
  * A map belongs to a single expedition. The codex keeps the best visited/total
  * pair per floor, since two seeds can have different rooms and different totals.
  */
+import { floorTasks } from './codex.js';
 import { FLOOR_IDS, isFloorUnlocked } from './state.js';
 
 function stats(visited, total) {
@@ -55,6 +56,7 @@ export function recordFloorExploration(state, floorId) {
   state.codex.floorExploration ??= {};
   const current = getFloorExplorationStats(state, floorId);
   keepBest(state.codex.floorExploration, floorId, current);
+  recordSurvey(state,floorId);
   // Remember how much of this exact layout was counted, including the entrance.
   // Repeated visits, returns and save round trips must not add rooms twice.
   const flags = state.floorStates[floorId].flags;
@@ -88,10 +90,13 @@ export function restoreFloorExploration(state, saved, sourceVersion) {
 export function getCodexExplorationSummary(state) {
   const floors = FLOOR_IDS.map((fId) => {
     const best = validRecord(state.codex?.floorExploration?.[fId]);
-    return { fId, ...(best || countRooms(state.floorStates?.[fId], null)) };
+    return { fId, ...getFloorSurvey(state,fId), ...(best || countRooms(state.floorStates?.[fId], null)) };
   });
-  const avgPct = Math.round(floors.reduce((sum, f) => sum + f.pct, 0) / floors.length);
-  return { floors, avgPct };
+  const main = floors.filter(f=>f.fId !== 'EX');
+  const mainTasks = main.reduce((sum,f)=>sum+f.completed,0);
+  const exTasks = floors.find(f=>f.fId === 'EX').completed;
+  const avgPct = Math.round(main.reduce((sum,f)=>sum+f.bestPct,0)/main.length);
+  return {floors,avgPct,mainTasks,exTasks};
 }
 
 export function restoreFloorTotals(saved) {
@@ -107,7 +112,7 @@ export function restoreFloorTotals(saved) {
 
 export function canClaimSurvey(state, id) {
   const best = validRecord(state.codex?.floorExploration?.[id]);
-  return !state.inDungeon && isFloorUnlocked(state,id) && !!best && best.visited === best.total &&
+  return !state.inDungeon && isFloorUnlocked(state,id) && !!best && getFloorSurvey(state,id).completed === 10 &&
     !state.codex.claimedRewards?.['survey:' + id];
 }
 
@@ -117,4 +122,46 @@ export function claimSurvey(state, id) {
   state.codex.claimedRewards['survey:' + id] = true;
   state.catalysts++;
   return true;
+}
+
+const FIND_KINDS = ['loot','buff','hazard','relic','ambush','lore'];
+function surveyEvidence(state,id,previous) {
+  const best = validRecord(state.codex?.floorExploration?.[id]);
+  const {flags = {},layout} = state.floorStates?.[id] || {};
+  const visitedSpring = Array.isArray(layout?.map) && layout.map.some((row,y) => Array.from(row || []).some((c,x)=>
+    c === 'H' && flags.roomsEntered?.[x+','+y] === true));
+  const unique = (list,valid,max) => [...new Set(Array.isArray(list) ? list.filter(valid) : [])].slice(0,max);
+  const events = unique(previous?.events,v=>typeof v === 'string' && /^[a-zA-Z0-9_-]{1,90}$/.test(v),2);
+  const finds = unique(previous?.finds,v=>FIND_KINDS.includes(v),3);
+  const done = key => previous?.tasks?.[key] === true;
+  const pct = best?.pct || 0;
+  return { bestPct:pct, events, finds, tasks:{
+    entered:(best?.visited || 0)>1, half:pct>=50, deep:pct>=80,
+    lever:done('lever') || flags.gateOpen === true,
+    spring:done('spring') || flags.springUsed === true || !!visitedSpring,
+    events:events.length >= 2, finds:finds.length >= 3,
+    elite:done('elite') || flags.eliteDead === true,
+    chest:done('chest') || flags.chestOpen === true,
+    boss:done('boss') || flags.bossDead === true ||
+      (id === 'EX' ? state.exMaxDepth > 1 : state[id.toLowerCase()+'Cleared'] === true),
+  }};
+}
+
+export function restoreSurveys(state, saved = {}) {
+  state.codex.surveys = Object.fromEntries(FLOOR_IDS.map(id=>[id,surveyEvidence(state,id,saved?.[id])]));
+}
+export function recordSurvey(state,id,category,value) {
+  if (!FLOOR_IDS.includes(id) || !isActive(state,id)) return;
+  state.codex.surveys ??= {};
+  const prior = state.codex.surveys[id] || {};
+  if (category === 'events' || category === 'finds') prior[category] = [...(prior[category] || []),value];
+  state.codex.surveys[id] = surveyEvidence(state,id,prior);
+}
+
+export function getFloorSurvey(state,id) {
+  const evidence = surveyEvidence(state,id,state.codex?.surveys?.[id]);
+  const tasks = floorTasks(evidence);
+  const completed = tasks.filter(t=>t.complete).length;
+  return {bestPct:evidence.bestPct, tasks, completed, surveyPct:10*completed,
+    eventCount:evidence.events.length, findCount:evidence.finds.length};
 }

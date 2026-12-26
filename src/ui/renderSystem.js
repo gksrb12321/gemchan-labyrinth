@@ -44,7 +44,7 @@ export function renderSystemView(container, state, saveManager, simReport = null
       <div class="card-head">
         <span>${icon('save')} 세이브 관리</span>
         <button type="button" class="btn btn-sm" data-action="guide">길잡이</button>
-        <span class="badge mono">세이브 v${status.saveVersion}</span>
+        <span class="badge mono">세이브 v${status.saveVersion} · Final</span>
       </div>
       <div class="status-row" style="margin-bottom: 9px;">${storageBadge}</div>
       <p class="muted" style="margin: 0 0 9px;">

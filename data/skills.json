@@ -13,7 +13,9 @@
       "learnCostShards": 0,
       "desc": "마법 기본기 · 연산 +20 (오버클럭 시 1.6배)",
       "reqLv": 1,
-      "requiresSkillBook": false
+      "requiresSkillBook": false,
+      "rarity": "일반",
+      "element": "arcane"
     },
     {
       "id": "shield",
@@ -30,7 +32,8 @@
       "learnCostShards": 0,
       "desc": "보호막 생성 + 집중 보호 · 연산 +12",
       "reqLv": 1,
-      "requiresSkillBook": false
+      "requiresSkillBook": false,
+      "rarity": "일반"
     },
     {
       "id": "blade",
@@ -46,7 +49,9 @@
       "learnCostShards": 0,
       "desc": "물리(반사 관통) · 치명타 시 AP +1 · 연산 +15",
       "reqLv": 1,
-      "requiresSkillBook": false
+      "requiresSkillBook": false,
+      "rarity": "일반",
+      "element": "physical"
     },
     {
       "id": "burst",
@@ -63,7 +68,9 @@
       "learnCostShards": 0,
       "desc": "연산 비례 폭딜 마법 (오버클럭 시 1.6배 + 추가 파열)",
       "reqLv": 1,
-      "requiresSkillBook": false
+      "requiresSkillBook": false,
+      "rarity": "일반",
+      "element": "arcane"
     },
     {
       "id": "focus_pulse",
@@ -78,7 +85,8 @@
       "learnCostShards": 0,
       "desc": "연산 +35 · 다음 공격 치명타율 +25%",
       "reqLv": 1,
-      "requiresSkillBook": false
+      "requiresSkillBook": false,
+      "rarity": "일반"
     },
     {
       "id": "spark_tap",
@@ -91,10 +99,12 @@
       "calcGain": 18,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 16,
+      "learnCostShards": 0,
       "desc": "MP 0 마법 · MP +10 회복 + 연산 +18 (B3F 증발 카운터)",
       "reqLv": 2,
-      "requiresSkillBook": false
+      "requiresSkillBook": true,
+      "rarity": "고급",
+      "element": "arcane"
     },
     {
       "id": "shatter_lance",
@@ -107,10 +117,12 @@
       "calcGain": 14,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 18,
+      "learnCostShards": 0,
       "desc": "물리(반사 관통) · 적 보호막·결계 피해 2.0배",
       "reqLv": 3,
-      "requiresSkillBook": false
+      "requiresSkillBook": true,
+      "rarity": "희귀",
+      "element": "physical"
     },
     {
       "id": "purge_veil",
@@ -125,10 +137,11 @@
       "calcGain": 14,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 20,
+      "learnCostShards": 0,
       "desc": "보호막 + 본인 독 2중첩 정화 + 집중 보호 · 연산 +14",
       "reqLv": 4,
-      "requiresSkillBook": false
+      "requiresSkillBook": true,
+      "rarity": "고급"
     },
     {
       "id": "venom_needle",
@@ -141,10 +154,12 @@
       "calcGain": 15,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 22,
+      "learnCostShards": 0,
       "desc": "마법 · 적에게 독 3중첩 부여 (턴 종료 지속피해)",
       "reqLv": 5,
-      "requiresSkillBook": false
+      "requiresSkillBook": true,
+      "rarity": "고급",
+      "element": "poison"
     },
     {
       "id": "triple_dart",
@@ -157,10 +172,12 @@
       "calcGain": 16,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 22,
+      "learnCostShards": 0,
       "desc": "물리 3연타 (빙결 갑각 1방 해제 & 치명 트리거 폭발!)",
       "reqLv": 5,
-      "requiresSkillBook": true
+      "requiresSkillBook": true,
+      "rarity": "희귀",
+      "element": "physical"
     },
     {
       "id": "cryo_reserve",
@@ -176,10 +193,11 @@
       "calcGain": 12,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 24,
+      "learnCostShards": 0,
       "desc": "보호막 + 냉기 2 해동 + 집중 보호 · 다음 턴 AP +1 예약",
       "reqLv": 6,
-      "requiresSkillBook": false
+      "requiresSkillBook": true,
+      "rarity": "고급"
     },
     {
       "id": "blight_burst",
@@ -192,10 +210,12 @@
       "calcGain": 15,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 26,
+      "learnCostShards": 0,
       "desc": "마법 · 기본 130% + 적 독 중첩당 출력 45% 폭발 추가 피해 (독 미소모)",
       "reqLv": 7,
-      "requiresSkillBook": false
+      "requiresSkillBook": true,
+      "rarity": "희귀",
+      "element": "poison"
     },
     {
       "id": "mana_overdrive",
@@ -207,10 +227,11 @@
       "nextMagicBonus": 0.25,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 26,
+      "learnCostShards": 0,
       "desc": "연산 +45 급속 충전 + 다음 마법 위력 +25%",
       "reqLv": 7,
-      "requiresSkillBook": false
+      "requiresSkillBook": true,
+      "rarity": "희귀"
     },
     {
       "id": "phase_drain",
@@ -224,10 +245,12 @@
       "calcGain": 10,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 28,
+      "learnCostShards": 0,
       "desc": "마법 · 현재 보호막의 45% 추가 피해 + MP 7 회복",
       "reqLv": 8,
-      "requiresSkillBook": false
+      "requiresSkillBook": true,
+      "rarity": "영웅",
+      "element": "arcane"
     },
     {
       "id": "disrupt_ray",
@@ -240,10 +263,12 @@
       "calcGain": 12,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 28,
+      "learnCostShards": 0,
       "desc": "마법 · 적 연산 게이지 -30 교란 (턴당 첫 유효 적중 1회, 프로토타입-03 차단!)",
       "reqLv": 8,
-      "requiresSkillBook": false
+      "requiresSkillBook": true,
+      "rarity": "희귀",
+      "element": "arcane"
     },
     {
       "id": "flare_nova",
@@ -256,10 +281,12 @@
       "calcGain": 15,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 32,
+      "learnCostShards": 0,
       "desc": "마법 · 고화력 + 적 화상 4중첩 (턴당 5×중첩 지속피해)",
       "reqLv": 10,
-      "requiresSkillBook": true
+      "requiresSkillBook": true,
+      "rarity": "영웅",
+      "element": "fire"
     }
   ],
   "defaultEquipped": [

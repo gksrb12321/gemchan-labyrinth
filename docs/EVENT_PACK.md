@@ -1,3 +1,5 @@
+> **이전 Stage 9 기록** · R1에 적용한 규칙과 검증은 [R1 검증서](VERIFICATION_R1.ko.md)에서 확인할 수 있습니다.
+
 > 첨부 팩의 원문 설명입니다. 현재 통합판은 data/dialogues.json과 data/dialogues.addon.json을 게임 시작 때 합칩니다. 최신 실행법은 [플레이 안내](../README.md)를 참고하세요.
 
 # 젬쨩의 미궁도시 · 탐사 사건 100종과 대사 250줄

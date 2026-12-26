@@ -28,6 +28,23 @@ function renderVentMap({ rows, sides, key }) {
   return preview;
 }
 
+/** Investment steps read as a list: what is owned, what comes next, what is still locked. */
+function renderLevels(levels) {
+  const list = document.createElement('ol');
+  list.className = 'level-list';
+  for (const { state, head, price, text } of levels) {
+    const row = document.createElement('li');
+    row.className = state;
+    for (const [tag, value] of [['strong', head], ['small', price], ['span', text]]) {
+      const part = document.createElement(tag);
+      part.textContent = value;
+      row.appendChild(part);
+    }
+    list.appendChild(row);
+  }
+  return list;
+}
+
 export function createModalController() {
   const bg = document.getElementById('event-modal');
   const titleEl = document.getElementById('modal-title');
@@ -41,14 +58,15 @@ export function createModalController() {
 
   function open(title, body, choices = []) {
     titleEl.textContent = title;
-    bodyEl.textContent = body?.text ?? body;
+    bodyEl.textContent = body?.levels ? '' : body?.text ?? body;
+    if (body?.levels) bodyEl.appendChild(renderLevels(body.levels));
     if (body?.ventMap) bodyEl.appendChild(renderVentMap(body.ventMap));
     choicesEl.innerHTML = '';
 
     for (const choice of choices) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `btn ${choice.cls || ''}`.trim();
+      btn.className = ['btn', choice.cls, choice.tone].filter(Boolean).join(' ');
       if (choice.cls === 'pack-choice') {
         const lines = choice.label.split('\n');
         for (const [i, line] of lines.entries()) {
@@ -68,6 +86,10 @@ export function createModalController() {
     }
 
     bg.classList.add('open');
+    // A new recipe or facility should always start at the heading.
+    // The next investment step is what the button below refers to, so bring it into view first.
+    bodyEl.querySelector?.('.is-next')?.scrollIntoView?.({ block: 'nearest' });
+    bg.querySelector?.('.modal-panel')?.scrollTo?.(0,0);
   }
 
   return { open, close };

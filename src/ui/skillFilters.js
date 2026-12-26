@@ -1,8 +1,11 @@
 import { RARITY_ORDER } from '../engine/appraiser.js';
 
+import { ELEMENT_NAMES, skillElement, skillCombo } from '../engine/elements.js';
+
+const elementLabel = sk => ELEMENT_NAMES[skillElement(sk)];
 const TYPES = { magic: '마법', physical: '물리', defense: '방어', utility: '보조' };
 const FILTERS = {
-  elementName: { label: '속성', choices: ['화염', '냉기', '번개', '맹독', '비전', '무속성'] },
+  elementName: { label: '속성', choices: Object.values(ELEMENT_NAMES) },
   ap: { label: 'AP', choices: ['1', '2'] },
   rarity: { label: '등급', choices: RARITY_ORDER },
   role: { label: '종류', choices: [...Object.values(TYPES), '미장착', '연계 가능'] },
@@ -80,7 +83,7 @@ function renderControls(settings, tab, count, total) {
 
 const ORDER = {
   등급순: (a, b) => RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity),
-  속성순: (a, b) => (a.elementName || '무속성').localeCompare(b.elementName || '무속성', 'ko'),
+  속성순: (a, b) => elementLabel(a).localeCompare(elementLabel(b), 'ko'),
   AP순: (a, b) => a.ap - b.ap,
   MP순: (a, b) => a.mp - b.mp,
   이름순: (a, b) => a.name.localeCompare(b.name, 'ko'),
@@ -92,11 +95,12 @@ export function filterSkills(state, tab, all, data) {
   const { role, tag, sort } = settings;
   const equipped = state.equippedSkills.map((id) => data.skillsById[id]).filter(Boolean);
   const skills = all.filter((sk) => {
-    if (BASIC.some((key) => settings[key] && String(sk[key] ?? '무속성') !== settings[key])) return false;
+    if (BASIC.some((key) => settings[key] && String(key === 'elementName' ? elementLabel(sk) : sk[key]) !== settings[key])) return false;
     if (tag && !sk.comboTags?.includes(tag)) return false;
     if (role === '연계 가능') {
       return equipped.some((other) => other.id !== sk.id &&
-        (other.comboTags?.includes(sk.combo?.requiresTag) || sk.comboTags?.includes(other.combo?.requiresTag)));
+        (skillCombo(other, sk) || skillCombo(sk, other) ||
+         other.comboTags?.includes(sk.combo?.requiresTag) || sk.comboTags?.includes(other.combo?.requiresTag)));
     }
     if (role === '미장착') return !state.equippedSkills.includes(sk.id);
     return !role || TYPES[sk.kind] === role;

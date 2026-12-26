@@ -16,9 +16,9 @@ const data = await loadGameData();
 
 // Progression fixture, not a balance benchmark. A returning high-level character
 // starts with strengthened starter gear but no floor unlocks or clears.
-function veteran(tacticalMode) {
+function veteran() {
   const state = createInitialState(data, { seedB1F: 14 });
-  state.tacticalMode = tacticalMode;
+
   state.lv = 60;
   state.inventoryGear.forEach(item => { item.enhance = 20; });
   const stats = getEffectiveStats(state, data);
@@ -40,7 +40,7 @@ function fight(state, event, rng) {
   assert.equal(combat.outcome, 'victory', event.mobId);
 }
 
-function walkTo(state, target, rng) {
+function walkTo(state, target, rng, variant) {
   const f = state.floorStates[state.currentFloor];
   const {x, y} = f.playerPos;
   // The test knows the map, but every movement must obey links, gates and hostile rooms.
@@ -55,7 +55,7 @@ function walkTo(state, target, rng) {
       const choices = event.choices.filter(choice => !choice.disabled);
       const isBoss = result.tile === 'B';
       const choice = isBoss || result.tile === 'E'
-        ? choices[Number(isBoss && state.tacticalMode && state.currentFloor !== 'EX')]
+        ? choices[Number(isBoss && variant && state.currentFloor !== 'EX')]
         : choices.find(c => c.cls === 'pack-skip') || choices.at(-1);
       assert.ok(choice, 'must have a legal choice · ' + event.title);
       event = choice.action();
@@ -65,9 +65,9 @@ function walkTo(state, target, rng) {
   }
 }
 
-for (const tacticalMode of [false, true]) {
-  test(`Campaign · ${tacticalMode ? 'variant' : 'original'} bosses, event rooms, gates, EX and save round trips`, () => {
-    let state = veteran(tacticalMode);
+for (const variant of [false, true]) {
+  test(`Campaign · ${variant ? 'variant' : 'original'} bosses, event rooms, gates, EX and save round trips`, () => {
+    let state = veteran();
     const rng = createSeededRng(9711);
     for (const [index, floorId] of data.floorOrder.entries()) {
       assert.ok(isFloorUnlocked(state, floorId));
@@ -82,13 +82,13 @@ for (const tacticalMode of [false, true]) {
       const packed = Object.entries(f.layout.packedMap);
       for (const type of ['room_', 'tile_']) {
         const [key] = packed.find(([, id]) => id.startsWith(type));
-        walkTo(state, key.split(',').map(Number), rng);
+        walkTo(state, key.split(',').map(Number), rng, variant);
         assert.ok(f.flags.clearedTiles[key], floorId + ' · ' + key);
       }
-      walkTo(state, pos('L'), rng);
+      walkTo(state, pos('L'), rng, variant);
       assert.ok(f.flags.gateOpen);
       if (floorId === 'EX') assert.equal(advanceExDepth(state, data).reason, 'boss_alive');
-      walkTo(state, pos('B'), rng);
+      walkTo(state, pos('B'), rng, variant);
       assert.ok(f.flags.bossDead);
       if (next) {
         assert.ok(isFloorUnlocked(state, next));
@@ -99,13 +99,13 @@ for (const tacticalMode of [false, true]) {
         assert.ok(Object.keys(state.floorStates.EX.layout.packedMap).length >= 5);
       }
       state = decodeSaveCode(encodeSaveCode(state), data);
-      assert.equal(state.tacticalMode, tacticalMode);
+      assert.equal('tacticalMode' in state,false);
       assert.ok(state.codex.floorExploration[floorId].pct > 0);
     }
     assert.equal(state.endingCleared, true);
     assert.equal(state.exDepth, 2);
     assert.equal(state.exMaxDepth, 2);
     assert.equal(state.currentFloor, 'EX');
-    assert.equal(state.codex.seenMobs[tacticalMode ? 'boss_null_crown' : 'boss_omega_bug'].kills, 1);
+    assert.equal(state.codex.seenMobs[variant ? 'boss_null_crown' : 'boss_omega_bug'].kills, 1);
   });
 }

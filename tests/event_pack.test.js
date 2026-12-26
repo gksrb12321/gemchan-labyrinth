@@ -337,7 +337,7 @@ test('A graded chest charges only once, a guardian pays on victory only, and nei
       assert.equal(state.inventoryGear.length, 3);
       const gear = state.inventoryGear.at(-1);
       assert.ok(data.gearsById[gear.id]);
-      assert.equal(gear.level, 10);
+      assert.equal(gear.itemLv, state.lv + 3);
       assert.deepEqual(reload(state).inventoryGear.at(-1), gear);
     }
   }

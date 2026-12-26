@@ -1,3 +1,6 @@
+import { usableEngravings } from './engravingCraft.js';
+import { isForbidden, forbiddenCount, forbiddenLimit, MAX_FORBIDDEN, rankOf, recoveryRate } from './engravingEffects.js';
+export { promoteEngraving, fuseForbidden, quoteEngravingCraft, applyEngravingCraft } from './engravingCraft.js';
 /**
  * Town shop, Inn rest & blessings, field consumables, Equipment equipping, Engraving socketing,
  * Purification, Catalyst slot expansion, Enhancement (술식 조율) / Fracture repair, and Hidden Mutation synthesis logic.
@@ -5,22 +8,20 @@
 
 import {
   FLOOR_IDS,
-  FLOOR_MATERIAL_KEYS,
   EQUIP_SLOT_ORDER,
-  addProficiencyXp,
   healingMultiplier,
-  proficiencyPrice,
   validId,
   validPresetName,
-  hasActiveCursePenalty,
   isActiveCurse,
   isCommonEngraving,
   isFloorUnlocked,
   nextUid,
+  addProficiencyXp,
 } from './state.js';
+import { awardAlchemyXp, townEffects, presetCount, workshopPrice, discounted } from './town.js';
 import { clampVitals, getEffectiveStats, getEnhanceBonus } from './stats.js';
 import { grantUnidentifiedRelic } from './appraiser.js';
-import { createGear, getEnhanceLevel } from './gear.js';
+import { canWear, normalizeGearTraits, createGear, getEnhanceLevel } from './gear.js';
 import { pickDialogue } from './dataLoader.js';
 
 function inDungeonFail() {
@@ -52,18 +53,23 @@ export const INN_BLESSINGS = Object.freeze({
   }),
 });
 
-export const ENHANCE_TABLE = Object.freeze({
-  1: Object.freeze({ gold: 20, shards: 8, materials: Object.freeze([]), catalysts: 0, success: 100, downgrade: 0, fracture: 0 }),
-  2: Object.freeze({ gold: 35, shards: 14, materials: Object.freeze([]), catalysts: 0, success: 100, downgrade: 0, fracture: 0 }),
-  3: Object.freeze({ gold: 55, shards: 22, materials: Object.freeze([]), catalysts: 0, success: 100, downgrade: 0, fracture: 0 }),
-  4: Object.freeze({ gold: 80, shards: 32, materials: Object.freeze([]), catalysts: 0, success: 100, downgrade: 0, fracture: 0 }),
-  5: Object.freeze({ gold: 110, shards: 44, materials: Object.freeze([]), catalysts: 0, success: 100, downgrade: 0, fracture: 0 }),
-  6: Object.freeze({ gold: 150, shards: 60, materials: Object.freeze(['spore_core', 'power_coil']), catalysts: 1, success: 80, downgrade: 0, fracture: 20 }),
-  7: Object.freeze({ gold: 200, shards: 80, materials: Object.freeze(['frost_prism', 'gravity_lens']), catalysts: 1, success: 70, downgrade: 15, fracture: 15 }),
-  8: Object.freeze({ gold: 260, shards: 104, materials: Object.freeze(['memory_drop', 'ash_ember']), catalysts: 1, success: 55, downgrade: 25, fracture: 20 }),
-  9: Object.freeze({ gold: 340, shards: 136, materials: Object.freeze(['silent_chime', 'golden_scale']), catalysts: 1, success: 40, downgrade: 35, fracture: 25 }),
-  10: Object.freeze({ gold: 450, shards: 180, materials: Object.freeze(['debug_fragment', 'eternal_shard']), catalysts: 2, success: 30, downgrade: 40, fracture: 30 }),
-});
+const breakthroughs = {
+  10: ['outer_rivet','spore_core','power_coil'],
+  15: ['frost_prism','gravity_lens','memory_drop','ash_ember'],
+  20: ['silent_chime','golden_scale','debug_fragment','eternal_shard'],
+};
+export function enhancementStep(n) {
+  const stones = n >= 6 && n <= 9 ? n - 5 : 0;
+  return Object.freeze({
+    gold: stones ? 0 : 36 + 8*n + 4*n*n,
+    shards: stones ? 0 : 20 + 4*n + 3*n*n,
+    stones, catalysts: 0, materials: Object.freeze(breakthroughs[n] || []),
+    success: n <= 5 ? 100 : n <= 10 ? 145 - 10*n : Math.max(10,45-2*(n-10)),
+  });
+}
+// Common milestones for inventory tooltips. Quotes can go beyond this list.
+export const ENHANCE_TABLE = Object.freeze(Object.fromEntries(
+  Array.from({length:20},(_,i)=>[i+1,enhancementStep(i+1)])));
 
 const VALID_SHOP_KINDS = new Set([
   'potion',
@@ -88,7 +94,7 @@ export function getRestCost(state) {
     }
   }
   const n = highestIdx + 1; // B1F=1 .. B10F=10, EX=11
-  return 3 * (n - 1);
+  return discounted(3*(n-1),townEffects(state,'inn').restCostDiscountPct);
 }
 
 export function restInTown(state, data) {
@@ -115,6 +121,7 @@ export function restInTown(state, data) {
   state.hp = st.maxHp;
   state.mp = st.maxMp;
   state.winStreak = 0;
+  if (townEffects(state,'inn').postRestFirstCombatShield) state.postRestShield=true;
   return {
     ok: true,
     cost,
@@ -127,17 +134,33 @@ export function restInTown(state, data) {
   };
 }
 
+export function innMenu(state) {
+  const e=townEffects(state,'inn');
+  const menu={};
+  for (const b of Object.values(INN_BLESSINGS)) {
+    const strength=1+(e.blessingPowerPct || 0)/100;
+    const shield=Math.round(b.shield*strength), calc=Math.round(b.calc*strength);
+    const uses=b.uses+(e.blessingUsesBonus || 0);
+    const desc='출정 후 '+uses+'전투 동안 전투 시작 '+(shield?'보호막 +'+shield:'연산 +'+calc);
+    menu[b.id]={...b,uses,shield,calc,desc};
+  }
+  if (e.unlockBlessing) menu[e.unlockBlessing.id]=e.unlockBlessing;
+  return menu;
+}
+
 export function buyInnBlessing(state, id) {
   if (state.inDungeon) return inDungeonFail();
-  const cfg = INN_BLESSINGS[id];
+  const menu=innMenu(state);
+  const cfg = Object.hasOwn(menu,id) && menu[id];
   if (!cfg) return { ok: false, reason: 'unknown_blessing' };
-  if (state.pendingBlessing) {
+  const booked=[state.pendingBlessing,state.extraBooking].filter(Boolean);
+  if (booked.includes(id) || booked.length >= (townEffects(state,'inn').maxBookedBlessings || 1)) {
     return {
       ok: false,
       reason: 'already_booked',
       gem: {
         mood: 'smug',
-        text: `이미 [${INN_BLESSINGS[state.pendingBlessing]?.name || state.pendingBlessing}] 축복이 예약돼 있어! 한 번에 하나만 가능해~`,
+        text: `이미 예약한 축복이거나 예약 칸이 가득 찼어!`,
       },
     };
   }
@@ -149,7 +172,8 @@ export function buyInnBlessing(state, id) {
     };
   }
   state.gold -= cfg.cost;
-  state.pendingBlessing = id;
+  if (state.pendingBlessing) state.extraBooking=id;
+  else state.pendingBlessing = id;
   return {
     ok: true,
     blessingId: id,
@@ -179,8 +203,7 @@ export function useFieldPotion(state, data) {
   }
   state.potions -= 1;
   let mult = 1.0;
-  if (hasActiveCursePenalty(state, data, 'pain_circuit')) mult *= 0.5;
-  if (hasActiveCursePenalty(state, data, 'deaths_edge')) mult *= 0.5;
+  mult *= recoveryRate(state,data);
   const heal = Math.round(35 * mult * healingMultiplier(state));
   state.hp = Math.min(st.maxHp, state.hp + heal);
   return {
@@ -352,7 +375,7 @@ export function buyShopItem(state, data, shopItemId) {
       ok: true,
       gem: {
         mood: 'happy',
-        text: `강화 안정제 1개 확보! (보유 ${state.stabilizers}개) +7 이상 조율 시 단계 하락만 막아 줘♡`,
+        text: `강화 안정제 1개 확보! (보유 ${state.stabilizers}개) +6부터 균열 1회를 막아 줘♡`,
       },
     };
   }
@@ -403,17 +426,21 @@ export function equipGear(state, data, gearUid, preferredSlot = null) {
 
   const db = data.gearsById[gear.id];
   if (!db) return { ok: false, reason: 'invalid_gear' };
+  if (!canWear(state,gear)) return {ok:false,reason:'level_requirement',gem:{mood:'annoyed',text:'장착하려면 Lv.'+normalizeGearTraits(gear).reqLv+'이 필요해.'}};
 
+  const next = { ...state.equipped };
   if (db.slot === 'acc') {
-    if (state.equipped.acc1 === gearUid) state.equipped.acc1 = null;
-    else if (state.equipped.acc2 === gearUid) state.equipped.acc2 = null;
-    else if (preferredSlot === 'acc1' || preferredSlot === 'acc2') state.equipped[preferredSlot] = gearUid;
-    else if (!state.equipped.acc1) state.equipped.acc1 = gearUid;
-    else state.equipped.acc2 = gearUid;
+    if (next.acc1 === gearUid) next.acc1 = null;
+    else if (next.acc2 === gearUid) next.acc2 = null;
+    else if (preferredSlot === 'acc1' || preferredSlot === 'acc2') next[preferredSlot] = gearUid;
+    else if (!next.acc1) next.acc1 = gearUid;
+    else next.acc2 = gearUid;
   } else {
-    state.equipped[db.slot] = gearUid;
+    next[db.slot] = gearUid;
   }
 
+  if (forbiddenCount(state,next)>MAX_FORBIDDEN) return forbiddenLimit();
+  state.equipped = next;
   clampVitals(state, data);
   return { ok: true };
 }
@@ -437,6 +464,10 @@ export function socketEngraving(state, data, gearUid, engUid) {
     };
   }
 
+  if (isForbidden(state.engravingsBag[idx])) {
+    const count = Object.values(state.equipped).includes(gearUid) ? forbiddenCount(state) : gear.engravings.filter(isForbidden).length;
+    if (count >= MAX_FORBIDDEN) return forbiddenLimit();
+  }
   const [eng] = state.engravingsBag.splice(idx, 1);
   gear.engravings.push(eng);
   clampVitals(state, data);
@@ -472,11 +503,12 @@ export function unsocketEngraving(state, data, gearUid, engUid) {
 
 export function purifyEngraving(state, data, engUid) {
   if (state.inDungeon) return inDungeonFail();
-  if (state.gold < 20 || state.shards < 10) {
+  const cost = workshopPrice(state,20,10,'purify');
+  if (state.gold < cost.gold || state.shards < cost.shards) {
     return {
       ok: false,
       reason: 'insufficient_funds',
-      gem: { mood: 'annoyed', text: '강제 정화엔 골드 20 + 파편 10이 필요해!' },
+      gem: { mood: 'annoyed', text: `강제 정화엔 골드 ${cost.gold} + 파편 ${cost.shards}이 필요해!` },
     };
   }
 
@@ -491,13 +523,13 @@ export function purifyEngraving(state, data, engUid) {
     }
   }
 
-  if (!target || target.state !== 'active') return { ok: false, reason: 'not_purifiable' };
+  if (!target || isForbidden(target) || target.state !== 'active') return { ok: false, reason: 'not_purifiable' };
   const edb = data.engravingsById[target.id];
   if (edb?.mutated) return { ok: false, reason: 'mutated' };
   if (!isActiveCurse(target, data)) return { ok: false, reason: 'not_purifiable' };
 
-  state.gold -= 20;
-  state.shards -= 10;
+  state.gold -= cost.gold;
+  state.shards -= cost.shards;
   target.state = 'purified';
   clampVitals(state, data);
 
@@ -569,7 +601,7 @@ export function getEnhanceQuote(state, data, uid, options = {}) {
       rates: null,
       canUseStabilizer: false,
       useStabilizer: false,
-      currentBonus: getEnhanceBonus(db.slot, currentLevel),
+      currentBonus: getEnhanceBonus(db, gear),
       nextBonus: null,
     };
   }
@@ -577,17 +609,23 @@ export function getEnhanceQuote(state, data, uid, options = {}) {
   if (!Number.isSafeInteger(targetLevel)) {
     return { ok: false, canEnhance: false, reason: 'invalid_level', currentLevel };
   }
-  // Each step after +10 uses the same material costs and odds as the +10 attempt.
-  const row = ENHANCE_TABLE[targetLevel] ?? ENHANCE_TABLE[10];
-  const gold = proficiencyPrice(state, 'alchemy', row.gold);
-  const canUseStabilizer = targetLevel >= 7;
+  const row = enhancementStep(targetLevel);
+  const {stones} = row;
+  const {gold} = workshopPrice(state,row.gold,row.shards,'enhance');
+  const e=townEffects(state,'workshop');
+  const crackPct=30-(e.enhanceFractureChanceReducePct || 0);
+  const failGain=5+(e.enhanceFailStabilityBonusPct || 0);
+  if (![gold,row.shards].every(Number.isSafeInteger)) return { ok:false, canEnhance:false, reason:'invalid_level' };
+  const stability = normalizeGearTraits(gear).stability;
+  const success = Math.min(100,row.success+stability);
+  const canUseStabilizer = targetLevel >= 6 && success < 100;
   const useStabilizer = Boolean(canUseStabilizer && options.useStabilizer);
   const missingMaterials = row.materials.filter((mKey) => (state.materials?.[mKey] || 0) < 1);
 
   let reason = null;
   if ((state.gold || 0) < gold) reason = 'insufficient_gold';
   else if ((state.shards || 0) < row.shards) reason = 'insufficient_shards';
-  else if ((state.catalysts || 0) < row.catalysts) reason = 'insufficient_catalysts';
+  else if ((state.stones || 0) < stones) reason = 'insufficient_stones';
   else if (missingMaterials.length > 0) reason = 'insufficient_materials';
   else if (useStabilizer && (state.stabilizers || 0) < 1) reason = 'no_stabilizer';
 
@@ -602,23 +640,20 @@ export function getEnhanceQuote(state, data, uid, options = {}) {
     targetLevel,
     fractured: false,
     cost: {
-      gold,
+      gold, stones,
       shards: row.shards,
       catalysts: row.catalysts,
       materials: [...row.materials],
       stabilizer: useStabilizer ? 1 : 0,
     },
     missingMaterials,
-    rates: {
-      success: row.success,
-      downgrade: useStabilizer ? 0 : row.downgrade,
-      protected: useStabilizer ? row.downgrade : 0,
-      fracture: row.fracture,
-    },
+    stability,crackPct,failGain,
+    rates: { success, fracture: useStabilizer ? 0 : (100-success)*crackPct/100,
+      protected: useStabilizer ? (100-success)*crackPct/100 : 0, unchanged:(100-success)*(100-crackPct)/100 },
     canUseStabilizer,
     useStabilizer,
-    currentBonus: getEnhanceBonus(db.slot, currentLevel),
-    nextBonus: getEnhanceBonus(db.slot, targetLevel),
+    currentBonus: getEnhanceBonus(db, gear),
+    nextBonus: getEnhanceBonus(db, {...gear,enhance:targetLevel}),
   };
 }
 
@@ -632,7 +667,7 @@ export function enhanceGear(state, data, uid, options = {}, rng = Math.random) {
       invalid_level: '강화 단계가 숫자로 정확히 표현할 수 있는 범위를 벗어났어.',
       insufficient_gold: `술식 조율에 골드 ${quote.cost?.gold || 0}G가 필요해!`,
       insufficient_shards: `술식 조율에 마력 파편 ${quote.cost?.shards || 0}개가 필요해!`,
-      insufficient_catalysts: `술식 조율에 심연의 촉매 ${quote.cost?.catalysts || 0}개가 필요해!`,
+      insufficient_stones: '강화석이 부족해! 전투에서 이기거나 장비를 분해해 봐.',
       insufficient_materials: '필요한 층별 핵심 소재가 부족해!',
       no_stabilizer: '강화 안정제가 없어! 상점에서 사거나 체크를 해제하고 시도해 줘.',
     };
@@ -652,78 +687,25 @@ export function enhanceGear(state, data, uid, options = {}, rng = Math.random) {
   state.gold -= cost.gold;
   addProficiencyXp(state, 'alchemy', 5);
   state.shards -= cost.shards;
-  state.catalysts -= cost.catalysts;
-  state.materials = state.materials || {};
-  for (const mKey of cost.materials) {
-    state.materials[mKey] = (state.materials[mKey] || 0) - 1;
-  }
-  if (useStabilizer) {
-    state.stabilizers -= 1;
-  }
-
-  let outcome = 'success';
-  if (targetLevel <= 5) {
-    // Safe range: zero RNG calls
+  state.stones = (state.stones || 0) - cost.stones;
+  const won = rates.success >= 100 || rng()*100 < rates.success;
+  const crack = !won && rng() < quote.crackPct/100;
+  const usedStabilizer = crack && useStabilizer;
+  if (usedStabilizer) state.stabilizers--;
+  gear.fractured = crack && !usedStabilizer;
+  gear.stability = won ? 0 : quote.stability + quote.failGain;
+  if (won) {
     gear.enhance = targetLevel;
-  } else {
-    const raw = rng();
-    const roll = Number.isFinite(raw) ? Math.max(0, Math.min(9999, Math.floor(raw * 10000))) : 0;
-    const successBound = rates.success * 100;
-    const downgradeBound = (rates.success + rates.downgrade + rates.protected) * 100;
-
-    if (roll < successBound) {
-      gear.enhance = targetLevel;
-      outcome = 'success';
-    } else if (roll < downgradeBound) {
-      if (useStabilizer) {
-        gear.enhance = currentLevel;
-        outcome = 'protected';
-      } else {
-        gear.enhance = Math.max(5, currentLevel - 1);
-        outcome = 'downgrade';
-      }
-    } else {
-      gear.enhance = currentLevel;
-      gear.fractured = true;
-      outcome = 'fracture';
-    }
+    for (const key of cost.materials) state.materials[key]--;
   }
-
+  const outcome = won ? 'success' : gear.fractured ? 'fracture' : usedStabilizer ? 'protected' : 'failure';
+  const result = won ? '조율 성공! +' + targetLevel :
+    (gear.fractured ? '균열 발생! 수리 후 재시도해.' : usedStabilizer ? '안정제가 균열을 막았어!' : '조율 실패!') +
+    ' +' + currentLevel + ' 유지 · 안정도 +' + gear.stability + '%p';
   clampVitals(state, data);
-
-  const gemByOutcome = {
-    success: {
-      mood: targetLevel >= 6 ? 'overclock' : 'happy',
-      text: pickDialogue(data, 'enhance_ok', {
-        fallback: `[${db.name}] +${gear.enhance} 술식 조율 성공♡`,
-      }),
-    },
-    protected: {
-      mood: 'smug',
-      text: `휴우~ [${db.name}] 하락할 뻔했는데 강화 안정제가 +${gear.enhance} 단계를 딱 지켜 줬어!`,
-    },
-    downgrade: {
-      mood: 'panic',
-      text: `으악! [${db.name}] 조율 실패로 +${currentLevel} → +${gear.enhance} 하락했잖아...`,
-    },
-    fracture: {
-      mood: 'panic',
-      text: pickDialogue(data, 'enhance_overload', {
-        fallback: `앗!! [${db.name}]에 과부하 균열이 생겼어! (장착 DEF -3) 과부하 억제제로 수리해 줘!`,
-      }),
-    },
-  };
-
-  return {
-    ok: true,
-    outcome,
-    fromLevel: currentLevel,
-    toLevel: gear.enhance,
-    fractured: Boolean(gear.fractured),
-    usedStabilizer: useStabilizer,
-    cost,
-    gem: gemByOutcome[outcome],
-  };
+  return {ok:true, outcome, fromLevel:currentLevel, toLevel:gear.enhance, fractured:gear.fractured,
+    usedStabilizer, cost:{...cost,materials:won ? cost.materials : [],stabilizer:Number(usedStabilizer)},
+    gem:{mood:won ? 'happy':'annoyed',text:'[' + db.name + '] ' + result}};
 }
 
 export function clearFracture(state, data, uid) {
@@ -758,7 +740,7 @@ export function clearFracture(state, data, uid) {
   };
 }
 
-export function synthesizeMutation(state, data, recipeIdx) {
+export function synthesizeMutation(state, data, recipeIdx, ingredientUids=null) {
   if (state.inDungeon) return inDungeonFail();
   const rec = data.mutationRecipes[recipeIdx];
   if (!rec) return { ok: false, reason: 'unknown_recipe' };
@@ -766,8 +748,10 @@ export function synthesizeMutation(state, data, recipeIdx) {
     return { ok: false, reason: 'invalid_recipe' };
   }
 
-  const iA = state.engravingsBag.findIndex((x) => x.id === rec.a);
-  const iB = state.engravingsBag.findIndex((x) => x.id === rec.b);
+  const usable = usableEngravings(state).sort((a,b)=>rankOf(a)-rankOf(b));
+  const locate = (id,index) => state.engravingsBag.indexOf(usable.find(e => e.id === id &&
+    (!ingredientUids || e.uid === ingredientUids[index])));
+  const iA = locate(rec.a,0), iB = locate(rec.b,1);
   if (iA === -1 || iB === -1) {
     return {
       ok: false,
@@ -776,12 +760,17 @@ export function synthesizeMutation(state, data, recipeIdx) {
     };
   }
 
+  const price = workshopPrice(state,rec.cost?.gold || 0,rec.cost?.shards || 0,'mutation');
+  if (state.gold < price.gold || state.shards < price.shards) return {ok:false,reason:'insufficient_funds'};
+  state.gold -= price.gold;
+  state.shards -= price.shards;
   const [hi, lo] = iA > iB ? [iA, iB] : [iB, iA];
   state.engravingsBag.splice(hi, 1);
   state.engravingsBag.splice(lo, 1);
   state.engravingsBag.push({
     uid: nextUid(state, 'e'),
     id: rec.result,
+    rank: 1,
     state: 'overcome',
     progress: 1,
   });
@@ -797,7 +786,7 @@ export function synthesizeMutation(state, data, recipeIdx) {
   }
   clampVitals(state, data);
 
-  addProficiencyXp(state, 'alchemy', 10);
+  awardAlchemyXp(state,10);
   const resDb = data.engravingsById[rec.result];
   return {
     ok: true,
@@ -813,7 +802,7 @@ export function synthesizeMutation(state, data, recipeIdx) {
 
 function presetError(state, index) {
   if (state.inDungeon) return inDungeonFail();
-  if (!Number.isInteger(index) || index < 0 || index >= 3) return { ok: false, reason: 'invalid_index' };
+  if (!Number.isInteger(index) || index < 0 || index >= presetCount(state)) return { ok: false, reason: 'invalid_index' };
   return null;
 }
 
@@ -826,6 +815,7 @@ export function savePreset(state, index, name) {
       ![...skills].every((id) => validId(id) && state.unlockedSkills?.includes(id))) {
     return { ok: false, reason: 'invalid_loadout' };
   }
+  if (forbiddenCount(state)>MAX_FORBIDDEN) return forbiddenLimit();
   const preset = {
     name: name.trim(),
     equipped: Object.fromEntries(EQUIP_SLOT_ORDER.map((slot) => [slot, state.equipped[slot] ?? null])),
@@ -857,6 +847,7 @@ export function applyPreset(state, data, index) {
     const gear = state.inventoryGear.find((g) => g?.uid === uid);
     const db = gear && data.gearsById[gear.id];
     if (!validId(uid) || !db) return 'missing_gear';
+    if (!canWear(state,gear)) return 'level_requirement';
     if (db.slot !== (slot.startsWith('acc') ? 'acc' : slot)) return 'slot_mismatch';
     return usedGear.has(uid) ? 'duplicate' : null;
   }
@@ -900,28 +891,29 @@ export function applyPreset(state, data, index) {
     usedSkills.add(id);
   }
 
+  if (forbiddenCount(state,equipped)>MAX_FORBIDDEN) return forbiddenLimit();
   state.equipped = equipped;
   state.equippedSkills = equippedSkills;
   clampVitals(state, data);
   return { ok: true, index, equipped: { ...equipped }, equippedSkills: [...equippedSkills], skippedGear, skippedSkills };
 }
 
+export const CRAFT_COST = Object.freeze({metal:1,shards:15,gold:40});
+
 export function craftTargetedRelic(state, data, slot, floorId, rng = Math.random) {
   if (state.inDungeon) return inDungeonFail();
   if (!['weapon', 'armor', 'acc'].includes(slot)) return { ok: false, reason: 'invalid_slot' };
   if (!FLOOR_IDS.includes(floorId)) return { ok: false, reason: 'invalid_floor' };
   if (!isFloorUnlocked(state, floorId)) return { ok: false, reason: 'floor_locked' };
-  const materialKey = FLOOR_MATERIAL_KEYS[floorId];
-  if (!materialKey) return { ok: false, reason: 'no_floor_material' };
-  const cost = { materialKey, materialCount: 1, shards: 15, gold: 40 };
-  if (!(state.materials?.[materialKey] >= cost.materialCount)) return { ok: false, reason: 'insufficient_materials' };
+  const cost = {...CRAFT_COST,...workshopPrice(state,CRAFT_COST.gold,CRAFT_COST.shards,'craft')};
+  if (!(state.metal >= cost.metal)) return {ok:false,reason:'insufficient_metal'};
   if (!(state.shards >= cost.shards)) return { ok: false, reason: 'insufficient_shards' };
   if (!(state.gold >= cost.gold)) return { ok: false, reason: 'insufficient_gold' };
 
   const label = `${floorId} 연성 ${({ weapon: '무기', armor: '방어구', acc: '장신구' })[slot]} 유물`;
   const relic = grantUnidentifiedRelic(state, { kind: 'gear', source: 'event', floorId, targetSlot: slot, label }, rng, data);
   if (!relic) return { ok: false, reason: 'empty_pool' };
-  state.materials[materialKey] -= cost.materialCount;
+  state.metal -= cost.metal;
   state.shards -= cost.shards;
   state.gold -= cost.gold;
   return { ok: true, relic, cost };

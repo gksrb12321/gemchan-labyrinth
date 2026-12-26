@@ -2976,3 +2976,29 @@ textarea.save-area {
   .workshop-lobby .menu-text .muted { display: none; }
   .workshop-lobby .menu-card { min-height: 44px; }
 }
+
+/* A long gear name needs the remaining width beside the lock and rank actions. */
+#engrave-preview .inspect-actions {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-columns: max-content;
+}
+#engrave-preview .inspect-actions .btn {
+  min-width: 46px;
+  padding-inline: 6px;
+  white-space: normal;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.workshop-screen[data-sub='engrave'] .socket-panel {
+  max-height: 58%;
+  overflow-y: auto;
+}
+.workshop-screen:is([data-sub='engrave'], [data-sub='mutate']) { overflow-y: auto; }
+.workshop-screen[data-sub='mutate'] > .inspect-actions { margin: 0 0 6px; }
+@media (max-height: 470px) {
+  .workshop-screen:is([data-sub='engrave'], [data-sub='mutate']) > .inspect-card {
+    max-height: none;
+    flex: none;
+  }
+  .workshop-screen[data-sub='engrave'] .socket-panel { max-height: none; }
+}

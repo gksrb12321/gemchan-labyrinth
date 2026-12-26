@@ -12,7 +12,7 @@ import {
   fleeCombat,
   useCombatSkill,
 } from '../src/engine/combat.js';
-import { equipSkillToSlot, learnSkill } from '../src/engine/library.js';
+import { equipSkillToSlot, learnSkill, useSkillBook } from '../src/engine/library.js';
 import { createSaveManager, decodeSaveCode, encodeSaveCode } from '../src/engine/save.js';
 import { findPathAStar, getLinkState, resolveFloorTileEvent, stepAlongPath } from '../src/engine/dungeon.js';
 import { purifyEngraving, restInTown, synthesizeMutation } from '../src/engine/workshop.js';
@@ -140,16 +140,16 @@ test('Town Library unlocks skills, swaps 4-slot deck without duplicates, and com
   const state = createInitialState(data);
   state.shards = 50;
 
-  // venom_needle requires Lv.5
+  // venom_needle is book-only even with sufficient funds.
   const blockedRes = learnSkill(state, data, 'venom_needle');
   assert.equal(blockedRes.ok, false);
-  assert.equal(blockedRes.reason, 'level_too_low');
+  assert.equal(blockedRes.reason, 'use_skill_book');
   assert.equal(state.shards, 50);
 
-  state.lv = 5;
-  const learnRes = learnSkill(state, data, 'venom_needle');
+  state.skillBooks.push('venom_needle');
+  const learnRes = useSkillBook(state, data, 'venom_needle');
   assert.equal(learnRes.ok, true);
-  assert.equal(state.shards, 28);
+  assert.equal(state.shards, 50);
   assert.ok(state.unlockedSkills.includes('venom_needle'));
 
   const eqRes = equipSkillToSlot(state, data, 0, 'venom_needle');

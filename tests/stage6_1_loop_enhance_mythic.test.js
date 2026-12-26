@@ -284,8 +284,8 @@ test('Stage 6-1 §1: 3 Mythic passives, duplicate acc non-stacking passive, rari
 
   const bd = getDetailedStatsBreakdown(s, data);
   assert.equal(bd.final.overclockMultiplier, 2.2);
-  // Base + enhance stats stack for both compasses (maxMp: 10+2 + 10+1 = 23 + staff 12)
-  assert.equal(bd.gearBonus.maxMp, 12 + 12 + 11);
+  // Base + enhance stats stack for both compasses (maxMp: 11+11 = 22 + staff 12)
+  assert.equal(bd.gearBonus.maxMp, 12 + 11 + 11);
 
   const ctx = createCombatSession({ state: s, data, mobId: 'goblin_raider', floorId: 'B1F', rng: () => 0.99 });
   assert.equal(ctx.combat.shield, 32, 'mantle_infinite grants +32 start shield');
@@ -459,7 +459,7 @@ test('Stage 6-1 §3: Enhancement +5/+10 cumulative costs, roll boundaries, stabi
   s.catalysts = 10;
   for (const mKey of Object.keys(s.materials)) s.materials[mKey] = 5;
 
-  // +1..+5 cumulative = 297G with alchemy / 120◆ / 0 cat, 0 RNG calls
+  // +1..+5 cumulative = 520G / 325◆ / 0 cat, 0 RNG calls
   const wUid = s.equipped.weapon;
   const zeroRng = countingRng([0.99]);
   for (let i = 0; i < 5; i += 1) {
@@ -468,22 +468,22 @@ test('Stage 6-1 §3: Enhancement +5/+10 cumulative costs, roll boundaries, stabi
     assert.equal(r.outcome, 'success');
   }
   assert.equal(zeroRng.getCalls(), 0, '+1..+5 must make zero RNG calls');
-  assert.equal(5000 - s.gold, 297);
-  assert.equal(2000 - s.shards, 120);
+  assert.equal(5000 - s.gold, 520);
+  assert.equal(2000 - s.shards, 325);
   assert.equal(10 - s.catalysts, 0);
 
-  // +6..+10 cumulative total = 1656G with alchemy / 680◆ / 6 cat
+  s.stones = 10;
   for (let i = 5; i < 10; i += 1) {
     const r = enhanceGear(s, data, wUid, { expectedLevel: i }, () => 0.0);
     assert.equal(r.ok, true);
     assert.equal(r.outcome, 'success');
   }
-  assert.equal(5000 - s.gold, 1656);
-  assert.equal(2000 - s.shards, 680);
-  assert.equal(10 - s.catalysts, 6);
-  assert.deepEqual(getEnhanceBonus('weapon', 10), { maxHp: 0, maxMp: 0, atk: 13, calc: 3, agi: 0, def: 0 });
-  assert.deepEqual(getEnhanceBonus('armor', 10), { maxHp: 30, maxMp: 0, atk: 0, calc: 0, agi: 0, def: 7 });
-  assert.deepEqual(getEnhanceBonus('acc', 10), { maxHp: 0, maxMp: 10, atk: 0, calc: 2, agi: 3, def: 0 });
+  assert.equal(5000 - s.gold, 1036);
+  assert.equal(2000 - s.shards, 685);
+  assert.equal(10 - s.catalysts, 0);
+  assert.deepEqual(getEnhanceBonus({stats:{atk:18,calc:4}},10), { maxHp: 0, maxMp: 0, atk: 13, calc: 3, agi: 0, def: 0 });
+  assert.deepEqual(getEnhanceBonus({stats:{maxHp:43,def:10}},10), { maxHp: 30, maxMp: 0, atk: 0, calc: 0, agi: 0, def: 7 });
+  assert.deepEqual(getEnhanceBonus({stats:{maxMp:14,calc:3,agi:4}},10), { maxHp: 0, maxMp: 10, atk: 0, calc: 2, agi: 3, def: 0 });
 
   // No free-heal on armor enhance raising maxHp
   s.hp = 20;
@@ -501,7 +501,7 @@ test('Stage 6-1 §3: Enhancement +5/+10 cumulative costs, roll boundaries, stabi
   assert.equal(s.gold, goldSnap);
   assert.equal(zeroRng.getCalls(), 0);
 
-  // +10 boundaries: 2999 success, 3000 downgrade, 6999 downgrade, 7000 fracture
+  // +10 boundaries: success at <45%, then fracture at <30% conditional on failure
   const setupNine = (stabilizers = 0) => {
     const st = createInitialState(data);
     st.gold = 2000;
@@ -515,31 +515,31 @@ test('Stage 6-1 §3: Enhancement +5/+10 cumulative costs, roll boundaries, stabi
   };
 
   const b1 = setupNine(0);
-  assert.equal(enhanceGear(b1, data, b1.equipped.weapon, { expectedLevel: 9 }, () => 0.2999).outcome, 'success');
+  assert.equal(enhanceGear(b1, data, b1.equipped.weapon, { expectedLevel: 9 }, () => 0.4499).outcome, 'success');
   assert.equal(b1.inventoryGear[0].enhance, 10);
 
   const b2 = setupNine(0);
-  assert.equal(enhanceGear(b2, data, b2.equipped.weapon, { expectedLevel: 9 }, () => 0.3000).outcome, 'downgrade');
-  assert.equal(b2.inventoryGear[0].enhance, 8);
+  assert.equal(enhanceGear(b2, data, b2.equipped.weapon, { expectedLevel: 9 }, seqRng([0.45,0.30])).outcome, 'failure');
+  assert.equal(b2.inventoryGear[0].enhance, 9);
 
   const b3 = setupNine(0);
-  assert.equal(enhanceGear(b3, data, b3.equipped.weapon, { expectedLevel: 9 }, () => 0.6999).outcome, 'downgrade');
-  assert.equal(b3.inventoryGear[0].enhance, 8);
+  assert.equal(enhanceGear(b3, data, b3.equipped.weapon, { expectedLevel: 9 }, seqRng([0.99,0.31])).outcome, 'failure');
+  assert.equal(b3.inventoryGear[0].enhance, 9);
 
-  // Stabilizer turns downgrade into protected (still consumes 1) and does NOT prevent fracture at 7000
+  // Stabilizer is consumed by a prevented fracture
   const b4 = setupNine(1);
-  const pRes = enhanceGear(b4, data, b4.equipped.weapon, { expectedLevel: 9, useStabilizer: true }, () => 0.6999);
+  const pRes = enhanceGear(b4, data, b4.equipped.weapon, { expectedLevel: 9, useStabilizer: true }, seqRng([0.70,0.2999]));
   assert.equal(pRes.outcome, 'protected');
   assert.equal(b4.inventoryGear[0].enhance, 9);
   assert.equal(b4.stabilizers, 0);
 
   const b5 = setupNine(1);
   const defBefore = getEffectiveStats(b5, data).def;
-  const fRes = enhanceGear(b5, data, b5.equipped.weapon, { expectedLevel: 9, useStabilizer: true }, () => 0.7000);
+  const fRes = enhanceGear(b5, data, b5.equipped.weapon, { expectedLevel: 9, useStabilizer: false }, seqRng([0.70,0.2999]));
   assert.equal(fRes.outcome, 'fracture');
   assert.equal(b5.inventoryGear[0].enhance, 9);
   assert.equal(b5.inventoryGear[0].fractured, true);
-  assert.equal(b5.stabilizers, 0, 'stabilizer is consumed regardless of fracture outcome');
+  assert.equal(b5.stabilizers, 1, 'unused stabilizer stays in inventory');
   assert.equal(getEffectiveStats(b5, data).def, defBefore - 3, 'fractured gear applies DEF -3');
 
   // Fractured blocks re-enhance; clearFracture repairs it and restores DEF
@@ -552,8 +552,8 @@ test('Stage 6-1 §3: Enhancement +5/+10 cumulative costs, roll boundaries, stabi
   assert.equal(b5.inventoryGear[0].fractured, false);
   assert.equal(getEffectiveStats(b5, data).def, defBefore);
 
-  // Downgrade floor is +5 (cannot drop below +5 if somehow attempting +6? Table +6 has downgrade 0)
-  assert.equal(ENHANCE_TABLE[6].downgrade, 0);
+  assert.equal(ENHANCE_TABLE[6].stones,1);
+  assert.equal(b5.inventoryGear[0].stability,5);
 
   // Shop kind validation before payment + buy stabilizer/suppressant
   const sh = createInitialState(data);

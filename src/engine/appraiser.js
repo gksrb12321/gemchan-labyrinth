@@ -1,3 +1,4 @@
+import { benefit, rankOf } from './engravingEffects.js';
 /**
  * Appraisal, targeted gear relics, locks and dismantling.
  * - Primary 10,000-slot drop tables by explicit source (combat / chest / purple / event).
@@ -11,7 +12,8 @@ import {
   FLOOR_MATERIAL_KEYS, addProficiencyXp, getAllEquippedEngravings, isCommonEngraving,
   nextUid, proficiencyPrice, validId,
 } from './state.js';
-import { createGear, getGearInfo, rollGearTraits } from './gear.js';
+import { townEffects, discounted } from './town.js';
+import { affixSlots, createGear, getGearInfo, rollGearTraits } from './gear.js';
 
 export const RELIC_KINDS = Object.freeze(['gear', 'engraving', 'relic_box']);
 const VALID_RELIC_KIND_SET = new Set(RELIC_KINDS);
@@ -33,7 +35,9 @@ export function isValidRarity(rarity) {
 
 export function getAppraisalCost(relicOrRarity, state = null) {
   const rarity = typeof relicOrRarity === 'string' ? relicOrRarity : relicOrRarity?.rolledRarity;
-  return isValidRarity(rarity) ? proficiencyPrice(state, 'appraisal', APPRAISAL_COSTS[rarity]) : null;
+  if (!isValidRarity(rarity)) return null;
+  const e=townEffects(state,'appraiser');
+  return Math.max(e.minAppraisalGold || 5, discounted(proficiencyPrice(state,'appraisal',APPRAISAL_COSTS[rarity]),e.appraisalGoldDiscountPct));
 }
 
 export const DISMANTLE_REWARDS = Object.freeze({
@@ -320,11 +324,14 @@ function getCumulativeCursedEngIds(floorId) {
   return list;
 }
 
-export function getRelicEyeMultiplier(state) {
-  const equipped = getAllEquippedEngravings(state).filter((e) => e.id === 'relic_eye');
-  if (equipped.length === 0) return 1.0;
-  if (equipped.some((e) => e.state !== 'purified')) return 1.4;
-  return 1.2;
+export function getRelicEyeMultiplier(state,data=null) {
+  let best = 0;
+  for (const e of getAllEquippedEngravings(state)) {
+    if (e.id !== 'relic_eye') continue;
+    const n = data ? benefit(data,e,'relicDropRelPct') : [40,50,62][rankOf(e)-1]*(e.state==='purified'?0.5:1);
+    best = Math.max(best,n);
+  }
+  return 1 + best/100;
 }
 
 export function getPrimaryDropDistribution(source, { relicEyeMult = 1, contractCount = 0 } = {}) {
@@ -456,11 +463,13 @@ export function grantUnidentifiedRelic(state, meta, rng = Math.random, data = nu
     label: meta.label,
     rolledRarity,
     catalog: 'expansion',
+    dropPlayerLv: state.lv,
   };
   if (Object.hasOwn(meta, 'targetSlot')) relic.targetSlot = meta.targetSlot;
   if (meta.mobId !== undefined && meta.mobId !== null) relic.mobId = meta.mobId;
   if (meta.dropDepth !== undefined && meta.dropDepth !== null) relic.dropDepth = meta.dropDepth;
 
+  if (state.inDungeon && state.expedition && meta.source !== 'codex' && !meta.targetSlot) relic.risky = true;
   state.unidentifiedRelics.push(relic);
   return relic;
 }
@@ -520,6 +529,14 @@ function basePool(bucket, floorId, data) {
 export function getRelicCandidates(relic, data) {
   if (!relic || !VALID_RELIC_KIND_SET.has(relic.kind) || !isValidRarity(relic.rolledRarity)) {
     return [];
+  }
+  const hunter = data?.chasersById?.[relic.mobId];
+  if (hunter && relic.kind==='gear' && hunter.floorId===relic.floorId && hunter.highRiskLoot.guaranteedRelic.rarityWeights[relic.rolledRarity]) {
+    const bucket = Object.keys(BUCKET_GEAR_RARITY).find(k=>BUCKET_GEAR_RARITY[k]===relic.rolledRarity);
+    for (const floor of LOOT_FLOOR_ORDER.slice(LOOT_FLOOR_ORDER.indexOf(relic.floorId))) {
+      const pool = getAppraisalPoolForBucket(bucket,floor,data);
+      if (pool.length) return pool.map(itemId=>({bucket,itemKind:'gear',itemId,weight:1}));
+    }
   }
   const weights = relicWeights(relic, data);
   if (!weights) return [];
@@ -650,7 +667,61 @@ export function toggleGearLock(state, gearUid) {
   return { ok: true, gearUid, locked: item.locked };
 }
 
-export function appraiseRelic(state, data, relicUid, rng = Math.random) {
+// A relic's UID and provenance bind its lens results, without touching the gameplay RNG.
+function lensFraction(relic,channel) {
+  const key=[relic.uid,relic.kind,relic.floorId,relic.source,relic.rolledRarity,channel].join('|');
+  let n=5381;
+  for (const ch of key) n=(Math.imul(n,33)^ch.charCodeAt(0))>>>0;
+  n=Math.imul(n^(n>>>16),0x45d9f3b);
+  return ((n^(n>>>16))>>>0)/4294967296;
+}
+export function identifyRelic(state,data,relic) {
+  const e=townEffects(state,'appraiser');
+  if (!e.previewRelicSlotBeforeAppraisal || !relic || relic.kind==='engraving') return null;
+  const rows=getRelicCandidates(relic,data);
+  if (!rows.length) return null;
+  let cursor=rows.reduce((sum,r)=>sum+r.weight,0)*lensFraction(relic,'identity');
+  const first=rows.find(r=>(cursor-=r.weight)<0) || rows.at(-1);
+  if (first.itemKind!=='gear') return {slot:null,rows:[first],dual:false};
+  const db=data.gearsById[first.itemId];
+  const slot=db.slot;
+  const dual=!!e.legendaryMythicDualChoiceAppraisal && ['전설','신화'].includes(db.rarity);
+  const same=rows.filter(r=>r.itemKind==='gear' && data.gearsById[r.itemId]?.slot===slot);
+  if (!dual) return {slot,rows:same,dual};
+  const others=same.filter(r=>r.itemId!==first.itemId);
+  // Some mythic slots have a single base design. Offer two fixed, distinct trait rolls.
+  const second=others[Math.floor(lensFraction(relic,'second')*others.length)] || first;
+  const options=[first,second].map((r,i)=>{
+    const roll=lensFraction(relic,'traits-'+i);
+    const gear=appraisedGear(state,data,relic,r.itemId,roll);
+    return {...r,roll,info:getGearInfo(gear,data)};
+  });
+  if (options[0].info===options[1].info && first.itemId===second.itemId) {
+    options[1].roll=options[0].roll<0.5 ? 0.9 : 0.1;
+    options[1].info=getGearInfo(appraisedGear(state,data,relic,second.itemId,options[1].roll),data);
+  }
+  return {slot,dual,rows:options};
+}
+
+function appraisedGear(state,data,relic,itemId,roll) {
+  const n=LOOT_FLOOR_ORDER.indexOf(relic.floorId)+1;
+  const traits=rollGearTraits(n,roll,Math.min(state.lv,relic.dropPlayerLv ?? state.lv),relic.dropDepth);
+  const e=townEffects(state,'appraiser');
+  traits.quality=Math.max(85+(e.appraisalQualityFloorBonusPct || 0),traits.quality);
+  const gear=createGear('',itemId,traits);
+  if (relic.guaranteedAffixCount===2) {
+    const slots=affixSlots(gear,data);
+    const slot=data.gearsById[itemId].slot;
+    for(const key of ['prefix','suffix']) if (!slots[key]) {
+      const pool=data.affixes.filter(m=>m.type===key && m.slots.includes(slot));
+      const mod=pool[Math.floor(lensFraction(relic,key)*pool.length)];
+      if (mod) slots[key]={id:mod.id,tier:1};
+    }
+    gear.affixes=slots;
+  }
+  return gear;
+}
+export function appraiseRelic(state, data, relicUid, rng = Math.random, choice = null) {
   if (state?.inDungeon) {
     return {
       ok: false,
@@ -687,7 +758,9 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
     };
   }
 
-  const candidates = getRelicCandidates(relic, data);
+  const lens=identifyRelic(state,data,relic);
+  if (lens?.dual && ![0,1].includes(choice)) return {ok:false,reason:'choice_required',options:lens.rows};
+  const candidates=lens?.dual ? [lens.rows[choice]] : (lens?.rows ?? getRelicCandidates(relic,data));
   if (candidates.length === 0) {
     return {
       ok: false,
@@ -697,7 +770,7 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
   }
 
   const totalWeight = candidates.reduce((acc, c) => acc + c.weight, 0);
-  const rawRoll = rng();
+  const rawRoll = lens?.dual ? candidates[0].roll : rng();
   const safeRoll = Number.isFinite(rawRoll) ? Math.max(0, Math.min(0.999999999999, rawRoll)) : 0;
   const target = safeRoll * totalWeight;
   let chosen = candidates[candidates.length - 1];
@@ -717,15 +790,16 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
   state.gold -= cost;
   list.splice(idx, 1);
   if (state.selectedInvItem === `relic:${relicUid}`) state.selectedInvItem = null;
-  addProficiencyXp(state, 'appraisal', 3);
+  const xp=300+3*(townEffects(state,'appraiser').appraisalXpBonusPct || 0)+(state.appraisalCredit || 0);
+  state.appraisalCredit=xp%100;
+  addProficiencyXp(state,'appraisal',Math.floor(xp/100));
   const receipt = { ok: true, relicUid, goldSpent: cost, itemKind, bucket, itemId, rolledRarity: relic.rolledRarity };
 
   if (isGearBucket) {
-    const level = LOOT_FLOOR_ORDER.indexOf(relic.floorId) + 1;
-    const traits = rollGearTraits(level, (target - cursor) / chosen.weight);
-    const gear = createGear(nextUid(state, 'g'), itemId, traits);
+    const gear=appraisedGear(state,data,relic,itemId,lens?.dual ? chosen.roll : (target-cursor)/chosen.weight);
+    gear.uid=nextUid(state,'g');
     state.inventoryGear.push(gear);
-    receipt.gearInfo = getGearInfo(gear);
+    receipt.gearInfo = getGearInfo(gear,data);
   } else {
     state.engravingsBag.push({ uid: nextUid(state, 'e'), id: itemId, state: 'active', progress: 0 });
   }
@@ -822,13 +896,19 @@ function gearBlock(state, data, gear, maxRank = null) {
   if (!isValidRarity(db?.rarity)) return 'invalid_gear';
   if (maxRank !== null) {
     if (state.presets?.some(p => p && Object.values(p.equipped).includes(gear.uid))) return 'preset';
-    if (gear.inscription || gear.quality === 100) return 'precious';
+    if (gear.inscription || gear.affixes || gear.quality === 120) return 'precious';
     if (!Number.isInteger(gear.enhance) || gear.enhance < 0) return 'invalid_gear';
     if (RARITY_ORDER.indexOf(db.rarity) > maxRank) return 'above_max_rarity';
   }
   return null;
 }
 
+export function dismantleReward(state,rarity) {
+  const reward=DISMANTLE_REWARDS[rarity];
+  const e=townEffects(state,'appraiser');
+  return {...reward,shards:Math.round(reward.shards*(100+(e.dismantleShardBonusPct || 0))/100),
+    dust:RARITY_ORDER.indexOf(rarity)>=2 ? e.rarePlusDismantleAffixDustAdd || 0 : 0};
+}
 export function dismantleGear(state, data, gearUid) {
   if (state?.inDungeon) {
     return {
@@ -849,7 +929,8 @@ export function dismantleGear(state, data, gearUid) {
     return { ok: false, reason: 'invalid_engravings' };
   }
   const db = data.gearsById[gear.id];
-  const reward = DISMANTLE_REWARDS[db.rarity];
+  const reward=dismantleReward(state,db.rarity);
+  if (reward.dust) state.affixDust+=reward.dust;
   const returnedCount = gear.engravings.length;
   state.engravingsBag.push(...gear.engravings);
   if (state.selectedWorkshopGearUid === gearUid) state.selectedWorkshopGearUid = null;
@@ -857,15 +938,18 @@ export function dismantleGear(state, data, gearUid) {
   state.inventoryGear.splice(idx, 1);
   state.gold += reward.gold;
   state.shards += reward.shards;
+  state.stones++;
+  state.metal++;
 
   return {
     ok: true,
     gold: reward.gold,
     shards: reward.shards,
+    affixDust:reward.dust,
     returnedEngravings: returnedCount,
     gem: {
       mood: 'happy',
-      text: `[${db?.name || gear.id}] 분해 완료! 골드 +${reward.gold}, 파편 +${reward.shards}${
+      text: `[${db?.name || gear.id}] 분해 완료! 골드 +${reward.gold}, 파편 +${reward.shards}, 강화석 +1, 분해금속 +1${reward.dust ? ", 수식어 가루 +1" : ""}${
         returnedCount > 0 ? ` (장착 각인 ${returnedCount}개 안전 회수!)` : ''
       }`,
     },
@@ -916,6 +1000,7 @@ export function dismantleBatch(state, data, { maxRarity = '고급' } = {}) {
   const dismantledUids = [];
   const skipped = [];
   let totalGold = 0;
+  let totalDust = 0;
   let totalShards = 0;
   let returnedEngravings = 0;
   for (const { item, index, uid, invalid } of batchEntries(state.inventoryGear)) {
@@ -928,7 +1013,8 @@ export function dismantleBatch(state, data, { maxRarity = '고급' } = {}) {
     dismantledUids.push(uid);
     totalGold += result.gold;
     totalShards += result.shards;
+    totalDust+=result.affixDust || 0;
     returnedEngravings += result.returnedEngravings;
   }
-  return { ok: true, count: dismantledUids.length, totalGold, totalShards, returnedEngravings, dismantledUids, skipped };
+  return { ok: true, count: dismantledUids.length, totalGold, totalShards, ...(totalDust?{totalDust}:{}), returnedEngravings, dismantledUids, skipped };
 }

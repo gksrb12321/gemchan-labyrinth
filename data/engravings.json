@@ -5,14 +5,19 @@
       "name": "과부하 마력",
       "mutated": false,
       "optDesc": "주문 위력 +35%",
-      "curseDesc": "턴 종료 시 최대 HP 6% 자해 (집중 끊김 없음)",
+      "curseDesc": "턴 종료 시 최대 HP 6% 자해 (집중 유지)",
       "overcomeDesc": "자해 15회 누적 달성",
       "target": 15,
       "hooks": [
         "onHit",
         "onTurnEnd"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "주문 위력 +{spellDmgPct}%",
+        "curseDesc": "턴 종료 시 최대 HP {endTurnSelfHpPct}% 자해 (집중 유지)",
+        "overcomeDesc": "자해 {target}회 누적 달성"
+      }
     },
     {
       "id": "runaway_chant",
@@ -27,7 +32,11 @@
         "onTurnStart",
         "onKill"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "오버클럭 위력 +{overclockDmgPct}%",
+        "overcomeDesc": "오버클럭 마무리 처치 {target}회"
+      }
     },
     {
       "id": "glass_cannon",
@@ -41,7 +50,12 @@
         "onHit",
         "onKill"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "모든 피해 +{allDmgPct}%",
+        "curseDesc": "받는 공격 피해 +{incomingDmgPct}%",
+        "overcomeDesc": "무피해 전투 승리 {target}회"
+      }
     },
     {
       "id": "mana_compress",
@@ -55,7 +69,12 @@
         "onSkillCast",
         "onKill"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "AP 2 이상 스킬 위력 +{ap2SkillDmgPct}%",
+        "curseDesc": "모든 스킬 MP 소모 +{skillMpAdd}",
+        "overcomeDesc": "한 전투에서 MP 40 이상 쓰고 승리 {target}회"
+      }
     },
     {
       "id": "executioner_verdict",
@@ -69,7 +88,12 @@
         "onHit",
         "onKill"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "HP 40% 이하 적 피해 +{lowHpEnemyDmgPct}%",
+        "curseDesc": "HP 80% 이상 적 피해 −{highHpEnemyDmgPenaltyPct}%",
+        "overcomeDesc": "정예 또는 수문장 {target}회 격파"
+      }
     },
     {
       "id": "unstable_amp",
@@ -83,7 +107,12 @@
         "onHit",
         "onCrit"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "치명타 피해 +{critDmgPct}%p",
+        "curseDesc": "비치명타 적중 시 MP −{nonCritMpLoss}",
+        "overcomeDesc": "한 전투에서 치명타 {target}회 달성"
+      }
     },
     {
       "id": "pain_circuit",
@@ -98,7 +127,12 @@
         "onSelfDamage",
         "onKill"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "HP 감소 시 MP +{mpGain}, 연산 +{calcGain}",
+        "curseDesc": "회복·포션 효율 −{healPenaltyPct}%",
+        "overcomeDesc": "HP 30 이하 상태로 전투 {target}회 승리"
+      }
     },
     {
       "id": "blade_flash",
@@ -112,7 +146,12 @@
         "onTurnStart",
         "onCrit"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "치명타 시 출력 {critLightningAtkPct}% 번개 추가타",
+        "curseDesc": "매 턴 시작 시 MP −{startTurnMpLoss}",
+        "overcomeDesc": "번개 추가타·치명타 {target}회 누적"
+      }
     },
     {
       "id": "counter_barrier",
@@ -125,7 +164,12 @@
       "hooks": [
         "onShieldBreak"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "내 보호막 파괴 시 출력 {breakCounterAtkPct}% 반격 · 연산 +{calcGain}",
+        "curseDesc": "내구 −{defPenalty}",
+        "overcomeDesc": "보호막 파괴 반격 {target}회 발동"
+      }
     },
     {
       "id": "mana_siphon",
@@ -139,7 +183,11 @@
         "onTurnStart",
         "onKill"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "처치 시 MP +{killMpGain}, HP +{killHpGain}",
+        "overcomeDesc": "휴식 없이 {target}연전 승리"
+      }
     },
     {
       "id": "status_converter",
@@ -154,7 +202,12 @@
         "onHit",
         "onTurnEnd"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "디버프 중첩당 피해 +{dmgPctPerDebuff}% (최대 +{maxDmgPct}%)",
+        "curseDesc": "전투 시작 시 독 +{startSelfPoison}",
+        "overcomeDesc": "독 상태로 {target}턴 생존 후 전투 승리"
+      }
     },
     {
       "id": "mad_chain",
@@ -168,7 +221,12 @@
         "onSkillCast",
         "onTurnEnd"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "유료 시전 2회 후 다음 AP 1 스킬 무료 · 피해 +{thirdSkillDmgBonusPct}% (턴당 1회)",
+        "curseDesc": "턴 종료 시 MP 12 미만이면 자해 {lowMpEndTurnSelfHp} (집중 유지)",
+        "overcomeDesc": "한 턴에 3회 이상 시전한 횟수 {target}회"
+      }
     },
     {
       "id": "breaker_wedge",
@@ -182,7 +240,12 @@
         "onHit",
         "onShieldBreak"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "적 보호막·반사 결계 피해 {barrierDmgMult}배",
+        "curseDesc": "받는 공격 피해 +{incomingDmgPct}%",
+        "overcomeDesc": "적 결계/보호막 {target}회 파괴"
+      }
     },
     {
       "id": "phys_convert",
@@ -196,7 +259,12 @@
         "onHit",
         "onKill"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "마법을 물리로 전환 · 방어 관통 {armorPenPct}%",
+        "curseDesc": "연산 획득량 −{calcGainPenaltyPct}%",
+        "overcomeDesc": "반사·무음 구역 몹 {target}회 처치"
+      }
     },
     {
       "id": "weakness_sight",
@@ -209,7 +277,12 @@
       "hooks": [
         "onHit"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "강공 예고에 확정 치명타 · 자세 피해 +{telegraphedPoiseBonusPct}%",
+        "curseDesc": "일반 턴 공격 피해 −{normalTurnDmgPenaltyPct}%",
+        "overcomeDesc": "강타 예고 적중 {target}회"
+      }
     },
     {
       "id": "toxin_inject",
@@ -223,7 +296,12 @@
         "onHit",
         "onKill"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "직접 공격 시 독 +{enemyPoisonAdd} · 독 피해 +{poisonTickBonusPct}%",
+        "curseDesc": "즉시 타격 피해 −{directHitPenaltyPct}%",
+        "overcomeDesc": "독 지속 피해로 적 처치 {target}회"
+      }
     },
     {
       "id": "flame_engrave",
@@ -238,7 +316,12 @@
         "onTurnEnd",
         "onKill"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "치명타 시 화상 +{critEnemyBurnAdd} · 화상 피해 +{burnTickBonusPct}%",
+        "curseDesc": "2턴마다 본인 화상 +{selfBurnEvery2Turns} (집중 유지)",
+        "overcomeDesc": "화상 5중첩 이상 적 격파 {target}회"
+      }
     },
     {
       "id": "frost_shackle",
@@ -251,7 +334,12 @@
       "hooks": [
         "onHit"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "적중 시 {weakenChancePct}% 확률로 적의 다음 공격력 −{enemyAtkReducePct}%",
+        "curseDesc": "민첩 −{agiPenalty}",
+        "overcomeDesc": "약화된 적 공격 방어 {target}회"
+      }
     },
     {
       "id": "wraith_step",
@@ -264,7 +352,12 @@
       "hooks": [
         "onDodge"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "회피율 +{dodgeRatePct}%p · 회피 시 출력 {dodgeCounterAtkPct}% 반격",
+        "curseDesc": "최대 HP −{maxHpPenaltyPct}%",
+        "overcomeDesc": "회피 반격 {target}회 달성"
+      }
     },
     {
       "id": "iron_price",
@@ -278,7 +371,12 @@
         "onSkillCast",
         "onTakeDamage"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "보호막 생성량 +{shieldGainPct}%",
+        "curseDesc": "출력 −{atkPenaltyPct}%",
+        "overcomeDesc": "한 전투에서 보호막으로 80 이상 방어 {target}회"
+      }
     },
     {
       "id": "taboo_greed",
@@ -292,7 +390,12 @@
         "onHit",
         "onKill"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "활성 저주당 피해 +{dmgPctPerCurse}%, 골드 +{goldPctPerCurse}%",
+        "curseDesc": "도주 불가 · 피격 치명타율 +{incomingCritPct}%p",
+        "overcomeDesc": "활성 저주 2개+ 상태로 전투 {target}회 승리"
+      }
     },
     {
       "id": "blitz_tempo",
@@ -307,7 +410,12 @@
         "onHit",
         "onKill"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "1~2턴 피해 +{turn1to2DmgPct}% · 첫 턴 AP +1",
+        "curseDesc": "4턴부터 외부 피격 +{turn4PlusIncomingPctPerTurn}%씩 누적 (최대 +{maxIncomingPct}%)",
+        "overcomeDesc": "2턴 이내 승리 {target}회"
+      }
     },
     {
       "id": "deaths_edge",
@@ -321,7 +429,12 @@
         "onHit",
         "onKill"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "HP {thresholdHpPct}% 이하 시 MP 0 · 최종 위력 {finalDmgMult}배",
+        "curseDesc": "포션·회복 샘 효율 −{healPenaltyPct}%",
+        "overcomeDesc": "HP 25% 이하 정예/보스 격파 {target}회"
+      }
     },
     {
       "id": "relic_eye",
@@ -334,7 +447,12 @@
       "hooks": [
         "onKill"
       ],
-      "tier": "rare"
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "유물·촉매 드롭률 상대 +{relicDropRelPct}% · 일반·난입 각인 상한 5%",
+        "curseDesc": "최대 MP −{maxMpPenalty}",
+        "overcomeDesc": "미감정 유물 {target}회 획득"
+      }
     },
     {
       "id": "mut_perpetual",
@@ -347,7 +465,15 @@
       "hooks": [
         "onHit",
         "onTurnEnd"
-      ]
+      ],
+      "promotionBenefits": {
+        "spellDmgPct": 45,
+        "mpGain": 12,
+        "calcGain": 25
+      },
+      "rankText": {
+        "optDesc": "주문 위력 +{spellDmgPct}% · 매 턴 HP 4% 소모 → MP +{mpGain}, 연산 +{calcGain}"
+      }
     },
     {
       "id": "mut_flash_break",
@@ -360,7 +486,14 @@
       "hooks": [
         "onHit",
         "onShieldBreak"
-      ]
+      ],
+      "promotionBenefits": {
+        "barrierDmgMult": 2.5,
+        "lightningAtkPct": 60
+      },
+      "rankText": {
+        "optDesc": "결계 피해 {barrierDmgMult}배 · 파괴 시 출력 {lightningAtkPct}% 치명 번개 2타, AP +1"
+      }
     },
     {
       "id": "mut_abyss_phantom",
@@ -372,7 +505,14 @@
       "target": 1,
       "hooks": [
         "onDodge"
-      ]
+      ],
+      "promotionBenefits": {
+        "dodgeRatePct": 28,
+        "dodgeCounterAtkPct": 45
+      },
+      "rankText": {
+        "optDesc": "회피 +{dodgeRatePct}%p · 회피 시 활성 저주 수 × 출력 {dodgeCounterAtkPct}% 반격"
+      }
     },
     {
       "id": "mut_plague_alchemist",
@@ -384,7 +524,13 @@
       "target": 1,
       "hooks": [
         "onTurnEnd"
-      ]
+      ],
+      "promotionBenefits": {
+        "poisonCopyPct": 100
+      },
+      "rankText": {
+        "optDesc": "본인 독 피해 1 고정 · 턴 종료 시 본인 독 중첩의 {poisonCopyPct}% 전염"
+      }
     },
     {
       "id": "mut_infinite_core",
@@ -397,7 +543,14 @@
       "hooks": [
         "onSkillCast",
         "onKill"
-      ]
+      ],
+      "promotionBenefits": {
+        "overclockDmgPct": 40,
+        "carryCalc": 50
+      },
+      "rankText": {
+        "optDesc": "오버클럭 위력 +{overclockDmgPct}% · 탈진 소멸 · 마무리 시 MP 완충과 다음 전투 연산 {carryCalc}"
+      }
     },
     {
       "id": "mut_reflect_citadel",
@@ -410,7 +563,14 @@
       "hooks": [
         "onTakeDamage",
         "onShieldBreak"
-      ]
+      ],
+      "promotionBenefits": {
+        "shieldGainPct": 45,
+        "reflectPct": 100
+      },
+      "rankText": {
+        "optDesc": "보호막 생성 +{shieldGainPct}% · 흡수한 피해의 {reflectPct}% 반사"
+      }
     },
     {
       "id": "mut_akashic_accel",
@@ -423,7 +583,13 @@
       "hooks": [
         "onTurnStart",
         "onSkillCast"
-      ]
+      ],
+      "promotionBenefits": {
+        "turn1to2DmgPct": 30
+      },
+      "rankText": {
+        "optDesc": "1~2턴 피해 +{turn1to2DmgPct}%, AP +1 · 한 턴 3회 시전 시 다음 턴 AP +1 예약 (연속 예약 불가)"
+      }
     },
     {
       "id": "mut_zero_point",
@@ -436,7 +602,13 @@
       "hooks": [
         "onTurnStart",
         "onHit"
-      ]
+      ],
+      "promotionBenefits": {
+        "perMissingHpPct": 1.5
+      },
+      "rankText": {
+        "optDesc": "HP 1% 감소당 최종 피해 +{perMissingHpPct}% · HP 15 이하로 턴 시작 시 연산 100"
+      }
     },
     {
       "id": "c_atk_1",
@@ -447,7 +619,10 @@
       "overcomeDesc": "",
       "target": 0,
       "hooks": [],
-      "tier": "common"
+      "tier": "common",
+      "rankText": {
+        "optDesc": "출력 +{atk}"
+      }
     },
     {
       "id": "c_atk_2",
@@ -458,7 +633,10 @@
       "overcomeDesc": "",
       "target": 0,
       "hooks": [],
-      "tier": "common"
+      "tier": "common",
+      "rankText": {
+        "optDesc": "출력 +{atk}"
+      }
     },
     {
       "id": "c_calc_1",
@@ -469,7 +647,10 @@
       "overcomeDesc": "",
       "target": 0,
       "hooks": [],
-      "tier": "common"
+      "tier": "common",
+      "rankText": {
+        "optDesc": "연산 +{calc}"
+      }
     },
     {
       "id": "c_calc_2",
@@ -480,7 +661,10 @@
       "overcomeDesc": "",
       "target": 0,
       "hooks": [],
-      "tier": "common"
+      "tier": "common",
+      "rankText": {
+        "optDesc": "연산 +{calc}"
+      }
     },
     {
       "id": "c_agi_1",
@@ -491,7 +675,10 @@
       "overcomeDesc": "",
       "target": 0,
       "hooks": [],
-      "tier": "common"
+      "tier": "common",
+      "rankText": {
+        "optDesc": "민첩 +{agi}"
+      }
     },
     {
       "id": "c_def_1",
@@ -502,7 +689,10 @@
       "overcomeDesc": "",
       "target": 0,
       "hooks": [],
-      "tier": "common"
+      "tier": "common",
+      "rankText": {
+        "optDesc": "내구 +{def}, HP +{maxHp}"
+      }
     },
     {
       "id": "c_hp_1",
@@ -513,7 +703,10 @@
       "overcomeDesc": "",
       "target": 0,
       "hooks": [],
-      "tier": "common"
+      "tier": "common",
+      "rankText": {
+        "optDesc": "최대 HP +{maxHp}"
+      }
     },
     {
       "id": "c_mp_1",
@@ -524,7 +717,10 @@
       "overcomeDesc": "",
       "target": 0,
       "hooks": [],
-      "tier": "common"
+      "tier": "common",
+      "rankText": {
+        "optDesc": "최대 MP +{maxMp}"
+      }
     },
     {
       "id": "c_crit_1",
@@ -537,7 +733,10 @@
       "hooks": [
         "onHit"
       ],
-      "tier": "common"
+      "tier": "common",
+      "rankText": {
+        "optDesc": "치명타율 +{critRatePct}%p"
+      }
     },
     {
       "id": "c_dodge_1",
@@ -550,7 +749,10 @@
       "hooks": [
         "onDodge"
       ],
-      "tier": "common"
+      "tier": "common",
+      "rankText": {
+        "optDesc": "회피율 +{dodgeRatePct}%p"
+      }
     },
     {
       "id": "c_shield_1",
@@ -563,7 +765,10 @@
       "hooks": [
         "onSkillCast"
       ],
-      "tier": "common"
+      "tier": "common",
+      "rankText": {
+        "optDesc": "보호막 생성량 +{shieldGainPct}%"
+      }
     },
     {
       "id": "c_gold_1",
@@ -576,7 +781,10 @@
       "hooks": [
         "onKill"
       ],
-      "tier": "common"
+      "tier": "common",
+      "rankText": {
+        "optDesc": "전투 골드 획득 +{combatGoldPct}%"
+      }
     }
   ],
   "mutationRecipes": [

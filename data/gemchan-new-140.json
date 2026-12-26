@@ -2488,10 +2488,10 @@
       "calcGain": 13,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 14,
+      "learnCostShards": 0,
       "desc": "전류를 두 갈래로 흘려 MP 8을 돌려받는다.",
       "reqLv": 2,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "전하",
         "회수"
@@ -2848,7 +2848,7 @@
       "canOverclock": false,
       "unlockedByDefault": false,
       "learnCostShards": 14,
-      "desc": "얇은 보호막으로 이번 턴 연산 집중을 지킨다.",
+      "desc": "얇은 보호막을 두르고 집중 보호를 얻는다.",
       "reqLv": 2,
       "requiresSkillBook": false,
       "comboTags": [
@@ -3034,10 +3034,10 @@
       "calcGain": 14,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 18,
+      "learnCostShards": 0,
       "desc": "물리로 내려찍는다. 적 보호막·결계가 있으면 피해 1.65배.",
       "reqLv": 3,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "불씨",
         "파쇄"
@@ -3221,10 +3221,10 @@
       "calcGain": 12,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 18,
-      "desc": "집중 방어와 함께 독과 냉기를 1중첩씩 지운다.",
+      "learnCostShards": 0,
+      "desc": "집중 보호를 얻고 독과 냉기를 각각 1중첩씩 지운다.",
       "reqLv": 3,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "서리",
         "수호"
@@ -3411,10 +3411,10 @@
       "calcGain": 30,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 18,
+      "learnCostShards": 0,
       "desc": "다음 공격의 치명타율을 30%p 높인다.",
       "reqLv": 3,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "전하",
         "집중"
@@ -3590,10 +3590,10 @@
       "calcGain": 15,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 18,
+      "learnCostShards": 0,
       "desc": "두 번 찌른다. 첫 타에 독 1중첩을 남긴다.",
       "reqLv": 3,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "포자",
         "연격"
@@ -3768,10 +3768,10 @@
       "calcGain": 18,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 18,
+      "learnCostShards": 0,
       "desc": "적 연산을 최대 16 깎는다. 연산 교란은 턴당 한 번만 적용된다.",
       "reqLv": 3,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "위상",
         "교란"
@@ -3949,10 +3949,10 @@
       "calcGain": 12,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 22,
+      "learnCostShards": 0,
       "desc": "재를 긁어 MP 8을 회수하고 물리 타격에 화상 1중첩을 싣는다.",
       "reqLv": 5,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "불씨",
         "회수"
@@ -4129,10 +4129,10 @@
       "calcGain": 20,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 22,
+      "learnCostShards": 0,
       "desc": "한 번에 얼음을 쪼갠다. 적 보호막·결계가 있으면 피해 1.66배.",
       "reqLv": 5,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "서리",
         "파쇄"
@@ -4316,10 +4316,10 @@
       "calcGain": 17,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 22,
+      "learnCostShards": 0,
       "desc": "전류가 두 번 튄다. 첫 타로 적 연산을 최대 22 깎는다.",
       "reqLv": 5,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "전하",
         "교란"
@@ -4498,10 +4498,10 @@
       "calcGain": 14,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 22,
-      "desc": "독 3중첩을 걸러 내는 집중 방어막을 펼친다.",
+      "learnCostShards": 0,
+      "desc": "독 3중첩을 걸러 내는 보호막을 펼치고 집중 보호를 얻는다.",
       "reqLv": 5,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "포자",
         "수호"
@@ -4690,10 +4690,10 @@
       "calcGain": 17,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 22,
+      "learnCostShards": 0,
       "desc": "반원을 두 번 그린다. 첫 타가 치명타면 턴당 한 번 AP 1을 돌려받는다.",
       "reqLv": 5,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "위상",
         "연격"
@@ -4868,10 +4868,10 @@
       "calcGain": 16,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 24,
+      "learnCostShards": 0,
       "desc": "회로를 거꾸로 태워 화상 3중첩을 남긴다.",
       "reqLv": 6,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "불씨",
         "폭발"
@@ -5047,10 +5047,10 @@
       "calcGain": 32,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 24,
+      "learnCostShards": 0,
       "desc": "빛을 모아 다음 마법 위력을 22% 높인다.",
       "reqLv": 6,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "서리",
         "집중"
@@ -5226,10 +5226,10 @@
       "calcGain": 12,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 24,
+      "learnCostShards": 0,
       "desc": "두 번 찌른다. 보호막·반사 결계가 남아 있는 타격은 피해 1.45배.",
       "reqLv": 6,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "전하",
         "파쇄"
@@ -5406,10 +5406,10 @@
       "calcGain": 17,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 24,
+      "learnCostShards": 0,
       "desc": "포자탄을 쏘아 독 4중첩을 남긴다.",
       "reqLv": 6,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "포자",
         "폭발"
@@ -5586,10 +5586,10 @@
       "calcGain": 18,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 24,
+      "learnCostShards": 0,
       "desc": "반사를 무시하고 칼날을 접어 MP 6을 회수한다.",
       "reqLv": 6,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "위상",
         "회수"
@@ -5765,10 +5765,10 @@
       "calcGain": 38,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 30,
+      "learnCostShards": 0,
       "desc": "불길을 끌어모아 다음 마법 위력을 28% 높인다.",
       "reqLv": 8,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "불씨",
         "집중"
@@ -5944,10 +5944,10 @@
       "calcGain": 13,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 30,
+      "learnCostShards": 0,
       "desc": "얼음못 세 발을 쏜다. 첫 타로 적 연산을 최대 12 깎는다.",
       "reqLv": 8,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "서리",
         "연격"
@@ -6126,10 +6126,10 @@
       "calcGain": 21,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 30,
-      "desc": "전류로 냉기 2중첩을 녹이고 집중을 지킨다.",
+      "learnCostShards": 0,
+      "desc": "전류로 냉기 2중첩을 녹이고 집중 보호를 얻는다.",
       "reqLv": 8,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "전하",
         "수호"
@@ -6314,10 +6314,10 @@
       "calcGain": 12,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 30,
+      "learnCostShards": 0,
       "desc": "독 2중첩을 옮기고 빈 시험관에 MP 9를 되담는다.",
       "reqLv": 8,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "포자",
         "회수"
@@ -6494,10 +6494,10 @@
       "calcGain": 19,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 30,
+      "learnCostShards": 0,
       "desc": "시전 직전 연산에 비례해 혜성의 위력이 최대 36% 오른다.",
       "reqLv": 8,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "위상",
         "폭발"
@@ -6681,10 +6681,10 @@
       "calcGain": 19,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 34,
+      "learnCostShards": 0,
       "desc": "세 번 베며 첫 타에 화상 2중첩을 묻힌다.",
       "reqLv": 10,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "불씨",
         "연격"
@@ -6864,10 +6864,10 @@
       "calcGain": 28,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 34,
-      "desc": "집중을 지키고 냉기 3중첩을 해제한다. 다음 턴 AP 1을 예약한다.",
+      "learnCostShards": 0,
+      "desc": "집중 보호를 얻고 냉기 3중첩을 해제한다. 다음 턴 AP 1을 예약한다.",
       "reqLv": 10,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "서리",
         "수호"
@@ -7054,10 +7054,10 @@
       "calcGain": 17,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 34,
+      "learnCostShards": 0,
       "desc": "적 연산을 최대 38 깎는다. 오버클럭 시 추가로 1.27배.",
       "reqLv": 10,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "전하",
         "폭발"
@@ -7241,10 +7241,10 @@
       "calcGain": 14,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 34,
+      "learnCostShards": 0,
       "desc": "독 2중첩을 남긴다. 적 보호막·결계가 있으면 피해 1.6배.",
       "reqLv": 10,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "포자",
         "파쇄"
@@ -7428,10 +7428,10 @@
       "calcGain": 14,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 34,
+      "learnCostShards": 0,
       "desc": "현재 보호막의 28%를 피해에 더하고 적 연산을 최대 24 깎는다.",
       "reqLv": 10,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "위상",
         "교란"
@@ -7612,10 +7612,10 @@
       "calcGain": 13,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 44,
+      "learnCostShards": 0,
       "desc": "뜨거운 잿가루를 뿌려 화상 2중첩을 남긴다.",
       "reqLv": 13,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "불씨",
         "점화"
@@ -7793,10 +7793,10 @@
       "calcGain": 15,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 44,
+      "learnCostShards": 0,
       "desc": "현재 보호막의 22%를 물리 피해에 더하고 MP 8을 회수한다.",
       "reqLv": 13,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "서리",
         "회수"
@@ -7980,10 +7980,10 @@
       "calcGain": 18,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 44,
+      "learnCostShards": 0,
       "desc": "네 번 꿰뚫는다. 보호막·결계가 남아 있는 타격은 피해 1.3배.",
       "reqLv": 13,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "전하",
         "연격"
@@ -8161,10 +8161,10 @@
       "calcGain": 14,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 44,
+      "learnCostShards": 0,
       "desc": "독 2중첩과 함께 적 연산을 최대 28 깎는다.",
       "reqLv": 13,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "포자",
         "교란"
@@ -8342,10 +8342,10 @@
       "calcGain": 16,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 44,
-      "desc": "집중을 지키고 독 1중첩을 지운다. 다음 턴 AP 1을 예약한다.",
+      "learnCostShards": 0,
+      "desc": "집중 보호를 얻고 독 1중첩을 지운다. 다음 턴 AP 1을 예약한다.",
       "reqLv": 13,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "위상",
         "수호"
@@ -8530,10 +8530,10 @@
       "calcGain": 16,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 56,
+      "learnCostShards": 0,
       "desc": "화상 4중첩을 남긴다. 시전 직전 연산으로 위력이 최대 24% 오른다.",
       "reqLv": 16,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "불씨",
         "폭발"
@@ -8717,10 +8717,10 @@
       "calcGain": 20,
       "canOverclock": false,
       "unlockedByDefault": false,
-      "learnCostShards": 56,
+      "learnCostShards": 0,
       "desc": "현재 보호막의 42%를 더한 물리 참격. 적 보호막·결계가 있으면 피해 1.4배.",
       "reqLv": 16,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "서리",
         "파쇄"
@@ -8905,10 +8905,10 @@
       "calcGain": 20,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 56,
+      "learnCostShards": 0,
       "desc": "낙뢰 두 줄기를 내린다. 첫 타로 적 연산을 최대 42 깎고, 내 연산으로 위력이 최대 30% 오른다.",
       "reqLv": 16,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "전하",
         "교란"
@@ -9085,10 +9085,10 @@
       "calcGain": 15,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 56,
+      "learnCostShards": 0,
       "desc": "적의 독을 소모하지 않고 중첩당 출력 31%를 더해 폭발시킨다.",
       "reqLv": 16,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "포자",
         "폭발"
@@ -9272,10 +9272,10 @@
       "calcGain": 18,
       "canOverclock": true,
       "unlockedByDefault": false,
-      "learnCostShards": 56,
+      "learnCostShards": 0,
       "desc": "시전 직전 연산으로 위력이 최대 46% 오른다. 오버클럭 시 추가로 1.18배.",
       "reqLv": 16,
-      "requiresSkillBook": false,
+      "requiresSkillBook": true,
       "comboTags": [
         "위상",
         "폭발"

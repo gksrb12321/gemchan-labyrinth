@@ -57,18 +57,18 @@ test('Return, save code and reroll preserve the best run in both town views whil
   const loaded = decodeSaveCode(encodeSaveCode(s), data);
   assert.deepEqual(loaded.codex.floorExploration, { B1F: best });
   const before = structuredClone(loaded);
-  const average = Math.round(best.pct / FLOOR_IDS.length);
+  const average = Math.round(best.pct / 10);
   assert.ok(average > 0);
   assert.ok(render(renderTownView, loaded).includes(`탐사 ${average}%`));
   const html = render(renderCodexView, loaded);
   assert.ok(html.includes(`평균 ${average}%`));
-  assert.ok(html.includes(`최고 탐사율 (2/${best.total}방)`));
+  assert.ok(html.includes(`역대 최고 (2/${best.total}방)`));
   assert.deepEqual(loaded, before, 'reading the codex must not create records');
 
   switchFloor(loaded, 'B1F');
   const current = getFloorExplorationStats(loaded);
   assert.equal(current.visited, 1);
-  assert.ok(render(renderDungeonView, loaded).includes(`id="ui-floor-exp">탐사 ${current.pct}%`));
+  assert.ok(render(renderDungeonView, loaded).includes(`id="ui-floor-exp">현재 지도 ${current.pct}%`));
   assert.deepEqual(loaded.codex.floorExploration.B1F, best);
   returnToTown(loaded);
   assert.deepEqual(loaded.codex.floorExploration.B1F, best);
