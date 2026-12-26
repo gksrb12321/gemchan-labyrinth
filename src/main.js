@@ -858,19 +858,14 @@ async function boot() {
       return;
     }
     if (action === 'codex-jump-floor') {
-      if (combatCtx) {
-        setGem('annoyed', '잠깐! 지금 전투 중이거든? 빠지려면 도주 버튼을 눌러!');
+      // Opens the sortie briefing with this floor picked; confirm-sortie does the entering
+      if (state.inDungeon) {
+        setGem('annoyed', '이미 던전 탐사 중이거든? 다른 층으로 가려면 도시로 귀환하거나 보스를 꺾어!');
         return;
       }
-      cancelWalk();
-      const res = switchFloor(state, target.dataset.floor);
-      if (res.gem) setGem(res.gem.mood, res.gem.text);
-      if (!res.ok) {
-        render();
-        return;
-      }
-      persist();
-      render();
+      state.sortieFloorId = target.dataset.floor;
+      state.sortieContracts = [];
+      openView('dungeon');
       return;
     }
     if (action === 'claim-codex-reward') {

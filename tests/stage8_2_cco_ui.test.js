@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { loadGameData } from '../src/engine/dataLoader.js';
 import { appraiseBatch, dismantleBatch } from '../src/engine/appraiser.js';
 import { FLOOR_IDS, FLOOR_MATERIAL_KEYS, createInitialState, validateContracts } from '../src/engine/state.js';
@@ -117,6 +118,16 @@ test('Picking a floor opens a briefing; contracts need a cleared floor and stop 
   s.sortieFloorId = 'B9F'; // Locked: a stale pick opens nothing
   assert.doesNotMatch(render(renderDungeonView, s), /sortie-brief/);
   for (const c of CONTRACTS) assert.equal(validateContracts(s, 'EX', [c.id]), null);
+});
+
+test('The codex button opens the briefing; going down after a boss still enters at once', async () => {
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const handlerOf = (action) => main.split(`if (action === '${action}') {`)[1].split('if (action === ')[0];
+  const jump = handlerOf('codex-jump-floor');
+  assert.doesNotMatch(jump, /switchFloor/);
+  assert.match(jump, /state\.sortieFloorId = target\.dataset\.floor;[\s\S]*openView\('dungeon'\)/);
+  assert.match(handlerOf('descend-next-floor'), /switchFloor\(state, nextFloor\)/);
+  assert.match(handlerOf('next-ex-depth'), /advanceExDepth\(state\)/);
 });
 
 test('Top rarity follows the drop tables floor by floor', () => {
