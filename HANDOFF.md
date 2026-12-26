@@ -1,6 +1,20 @@
-# Stage 7-1 엔진 구현 완료
+# Stage 7-2 원스크린 전투 콕핏 개편 완료
 
-기준 커밋은 `94fbf5b`(Stage 6.0)이다. 기존 세이브 v7(`gemchan_labyrinth_save_v7`), 장비·스킬 데이터와 스킬북 드롭 규칙을 유지한다.
+기준 커밋은 `67614c3`(Stage 7-1)이다. 기존 세이브 v7(`gemchan_labyrinth_save_v7`), 장비·스킬 데이터와 스킬북 드롭 규칙을 유지한다.
+
+## Stage 7-2 원스크린 전투 콕핏
+
+- **전투 모드 레이아웃 (`styles/main.css`, `src/main.js`, `src/ui/renderHeader.js`)**: `src/main.js`의 `syncCombatMode`가 전투 진입/종료 시 `#app`에 `in-combat` 클래스를 토글하고 전투 전 스크롤 위치를 저장·복원한다. `styles/main.css`는 `html:has(#app.in-combat)` / `body:has(#app.in-combat)`으로 페이지 스크롤을 잠그고 하단 내비를 숨기며 헤더와 젬쨩 대사창을 슬림 1줄로 축약한다. 대사창 탭 펼침(`.gem-strip.is-open`)은 `renderHeader.js`의 `bindGemStrip`이 `#app.in-combat` 여부를 확인해 토글하고 대사 갱신·전투 종료 시 자동으로 닫는다.
+- **패널 상태 관리 (`src/main.js`, `src/ui/renderCombat.js`)**: `main.js`의 `combatUi`(`openPanel`)와 `[data-ck-toggle]` / `[data-ck-close]` 위임, `Escape` 키 핸들러로 전투 로그 드로어(`log`), 보유 아이템 드로어(`items`), 전투 상세 시트(`battle`), 스킬 상세 시트(`skill-*`)를 단일 열린 상태로 관리한다. 전투 진입·스킬 사용·턴 종료·도주·세이브 불러오기/초기화 시 `resetCombatUi()`로 자동 초기화한다. `renderCombatView(container, combatCtx, uiState)`는 선택적 3번째 인자로 열린 패널 상태를 반영하고 `applyCombatPanelState(container, panelId)`를 export해 기존 2인자 모의 DOM 테스트와 호환된다.
+- **스킬 계수 및 기존 미리보기 유지 (`src/ui/renderCombat.js`, `styles/components.css`)**: 적 HP·보스 연산 게이지·예고/예상 피해/DoT 배너·플레이어 AP/연산·2×2 스킬·턴 종료/도주/아이템 도크·최신 로그 티커를 한 화면에 배치했다. Stage 7-1의 `describeSkillStatScaling(sk, stats, data)`를 연결해 각 스킬 카드 `.skill-scale`에 단축 비율을, 스킬 상세 시트(`스탯 반영`)에 전체 `shortLabel`과 `detailLines`를 표시한다. 기존 상세 미리보기·DoT 알약·전투 상세·직전 피격 포맷(`formatSkillPreview`, `formatEndTurnDotPills`, `formatEndTurnDots`, `formatIncomingDetail`, `formatLastHit`)은 시트 내부에 그대로 유지했다.
+- **CSS 호환**: `.toast-stack`의 `top: 124px;`와 6등급 `.rarity-*` 토큰 매핑은 변경하지 않았으며, 모든 전투 모드 셀렉터를 `#app.in-combat`으로 통일했다.
+
+## Stage 7-2 검증
+
+- `node --check`로 `src/main.js`, `src/ui/renderCombat.js`, `src/ui/renderHeader.js`, `tests/stage7_2_combat_cockpit.test.js` 문법을 확인했다.
+- `npm test`에서 신규 `tests/stage7_2_combat_cockpit.test.js`(4개)를 포함해 16개 파일 103개 테스트가 모두 통과했다(실패 0건).
+- 헤드리스 Chrome `375×740` 실측에서 B1F 일반 전투(고정 시드 `seedB1F: 17`, 실제 `main.js` 클릭 진입)와 B10F 보스 `boss_omega_bug` 2P+(연산 게이지·DoT·경고·4복합 스킬·포션 6종) 모두 핵심 요소 7종(적 HP·예고·예상 피해·AP·연산·4스킬·턴 종료/로그 티커)이 한 화면에 수용됨(`allCoreFit: true`, 가로/세로 오버플로 0)을 확인했다. `375×667`에서도 동일하게 오버플로 없이 수용됐다.
+- 젬쨩 대사창 펼침/닫기, 로그 드로어(`Escape` 닫기), 아이템 드로어(배경 닫기), 전투 상세/스킬 상세 시트(`스탯 반영 ·` 표시, 애니메이션 완료 후 불투명 배경 `rgb(30, 28, 35)`), 도주 후 `#app.in-combat` 해제 및 하단 내비 복귀(`grid`), 콘솔/런타임 오류 0건을 확인했다.
 
 ## Stage 7-1 능력치와 스킬 계수
 

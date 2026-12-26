@@ -423,22 +423,7 @@
   margin-top: 2px;
 }
 
-/* Combat */
-.enemy-card {
-  background: radial-gradient(circle at 50% 0%, #2d252e 0%, var(--surface-1) 75%);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  padding: 11px;
-  margin-bottom: 9px;
-  box-shadow: var(--shadow-panel);
-}
-
-.enemy-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
+/* Combat: one-screen cockpit (src/ui/renderCombat.js). Page lock and header: #app.in-combat in main.css */
 .mob-art {
   width: 52px;
   height: 52px;
@@ -457,19 +442,6 @@
   display: block;
 }
 
-.enemy-info { flex: 1; min-width: 0; }
-
-.intent-banner {
-  margin-top: 7px;
-  background: var(--crimson-soft);
-  border: 1px solid rgba(229, 91, 109, 0.5);
-  color: #ffd5dc;
-  padding: 6px 9px;
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  font-weight: 700;
-}
-
 .status-row {
   display: flex;
   flex-wrap: wrap;
@@ -477,22 +449,216 @@
   margin-top: 6px;
 }
 
+.cockpit {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between; /* Quiet fights: spread the spare height instead of leaving a hole */
+  gap: 6px;
+}
+
+.cockpit [hidden] {
+  display: none;
+}
+
+.ck-enemy,
+.ck-player {
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.ck-enemy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: radial-gradient(circle at 50% 0%, #2d252e 0%, var(--surface-1) 75%);
+  border-color: var(--border-strong);
+}
+
+.ck-enemy [data-ck-toggle] {
+  cursor: pointer;
+}
+
+.ck-enemy-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.ck-enemy .mob-art {
+  width: 44px;
+  height: 44px;
+}
+
+.enemy-info { flex: 1; min-width: 0; }
+
+.ck-enemy-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ck-enemy-name strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  letter-spacing: -0.03em;
+}
+
+.ck-enemy-name .badge {
+  flex-shrink: 0;
+  padding: 0 4px;
+  font-size: 10px;
+}
+
+.ck-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+}
+
+.ck-status .chip-row { flex: 1; }
+
+.ck-enemy-meta {
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* Label + thin bar + value on one line */
+.ck-gauge {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-secondary);
+}
+
+.ck-gauge .bar-track {
+  height: 7px;
+  margin-top: 0;
+}
+
+/* Status chips: always one line, swipe sideways for the rest */
+.chip-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
+}
+
+.chip-row::-webkit-scrollbar { display: none; }
+.chip-row::after { content: ''; flex: 0 0 10px; } /* The last chip can scroll clear of the fade */
+
+.mini-chip {
+  flex-shrink: 0;
+  padding: 1px 6px;
+}
+
+/* Intent + expected hit + end-of-turn damage. Short intents share a line with the hit. */
+.ck-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
+.ck-banner.is-safe { border-color: rgba(82, 207, 142, 0.55); background: rgba(34, 82, 58, 0.25); }
+.ck-banner.is-danger { border-color: rgba(238, 162, 67, 0.55); background: rgba(96, 48, 22, 0.3); }
+.ck-banner.is-lethal { border-color: var(--crimson); background: rgba(145, 24, 44, 0.42); }
+
+.ck-intent { font-weight: 700; }
+
+.ck-hit { white-space: nowrap; }
+.ck-hit b { font-size: 12.5px; }
+.ck-hit small { font-size: 10.5px; }
+.is-safe .ck-hit b { color: #a9f0cb; }
+.is-danger .ck-hit b { color: #ffcf96; }
+.is-lethal .ck-hit b { color: #ffb8c3; }
+
+.ck-dot { margin-left: auto; white-space: nowrap; font-size: 11px; font-weight: 700; }
+.ck-dot-me { color: #ff9eaa; }
+.ck-dot-foe { color: var(--emerald); }
+
+.ck-warn,
+.ck-next {
+  flex-basis: 100%;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffb8c3;
+}
+
+.ck-next { color: var(--amber); }
+
+/* Player: AP + status chips, then the calculation gauge */
+.ck-player {
+  padding: 5px 9px 7px;
+}
+
+.ck-player-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+}
+
+.ck-player-row .chip-row {
+  flex: 1;
+  cursor: pointer;
+}
+
+.ck-ap { white-space: nowrap; }
+
 .ap-diamonds {
   color: var(--gold);
   font-size: 15px;
   letter-spacing: 2px;
 }
 
+/* Skills: 2x2, taking the free height between the status and the action row */
 .skill-grid {
+  flex: 1 0 auto;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(70px, auto);
+  max-height: 296px;
+  gap: 6px;
+}
+
+.skill-cell {
+  position: relative;
+  display: grid;
 }
 
 .skill-btn {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
   text-align: left;
-  padding: 8px 9px;
-  border-radius: var(--radius-sm);
+  padding: 7px 9px;
+  border-radius: var(--radius-md);
   background: var(--surface-2);
   border: 1px solid var(--border-strong);
   color: var(--text-primary);
@@ -501,9 +667,12 @@
   transition: transform 0.08s, border-color 0.14s;
 }
 
-.skill-btn:hover:not(:disabled) { border-color: var(--gold); }
+/* Touch screens keep :hover after a tap, which would look like the gold "overclock ready" frame */
+@media (hover: hover) {
+  .skill-btn:hover:not(:disabled) { border-color: var(--gold); }
+}
 .skill-btn:active:not(:disabled) { transform: scale(0.97); }
-.skill-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+.skill-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .skill-btn.overclock-ready {
   border-color: var(--gold);
   background: linear-gradient(145deg, #32291c, var(--surface-2));
@@ -511,12 +680,10 @@
 .skill-btn.frozen-slot {
   border-color: var(--teal);
   background: linear-gradient(145deg, #172b34, #141e24);
-  opacity: 0.65;
 }
 .skill-btn.silenced-slot {
   border-color: var(--crimson);
   background: linear-gradient(145deg, #2b1820, #18131a);
-  opacity: 0.6;
 }
 
 .skill-top {
@@ -524,40 +691,307 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 4px;
+}
+
+.skill-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
   font-weight: 800;
-  font-size: 12.5px;
 }
 
 .skill-cost {
-  font-size: 10.5px;
+  font-size: 11px;
+  font-weight: 700;
   color: var(--teal);
   font-family: var(--font-mono);
   white-space: nowrap;
 }
 
-.skill-desc {
-  font-size: 11px;
-  color: var(--text-secondary);
-  margin-top: 3px;
-  line-height: 1.32;
+.skill-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
 }
 
-.log-box {
+.skill-badges .sp-chip { font-size: 10.5px; }
+
+.skill-badges .sp-main {
+  padding: 1px 7px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.skill-scale {
+  padding-right: 24px; /* Room for the info button */
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-secondary);
+  word-break: keep-all;
+}
+
+.info-btn {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.skill-cell .info-btn {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+
+.ck-enemy-head .info-btn { margin-right: -5px; }
+
+.info-btn:focus-visible,
+.skill-btn:focus-visible,
+.item-btn:focus-visible,
+.ck-ticker:focus-visible,
+.cockpit .btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+/* Taller phones: use the spare height for larger numbers */
+@media (min-height: 700px) {
+  .skill-name { font-size: 14px; letter-spacing: -0.02em; }
+  .skill-badges { gap: 4px; }
+  .skill-badges .sp-chip { font-size: 12px; }
+  .skill-badges .sp-main { padding: 1px 9px; font-size: 20px; }
+  .skill-badges .sp-main small { font-size: 13px; }
+  .skill-scale { font-size: 11.5px; }
+}
+
+/* Short windows (address bar showing): tighten the frame, not the text */
+@media (max-height: 680px) {
+  .cockpit { gap: 4px; }
+  .ck-enemy { gap: 4px; padding: 5px 8px; }
+  .ck-player { padding-block: 2px 5px; }
+  .skill-btn { gap: 2px; padding-block: 5px; }
+  .ck-dock { gap: 4px; }
+}
+
+/* Action row + log ticker. Sits above the backdrop, so both stay usable while a drawer is open. */
+.ck-dock {
+  position: relative;
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ck-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.ck-actions .btn {
+  min-height: 44px;
+  padding: 4px 11px;
+  white-space: nowrap;
+}
+
+.end-turn-btn {
+  flex: 1;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1px 6px;
+  font-size: 14px;
+}
+
+.end-turn-btn .badge {
+  padding: 0 6px;
+  background: #1d1720;
+}
+
+.ck-log { position: relative; }
+
+.ck-ticker {
+  width: 100%;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 9px;
   background: var(--surface-inset);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  padding: 7px 9px;
-  height: 124px;
-  overflow-y: auto;
+  color: var(--text-primary);
+  font-family: inherit;
   font-size: 11.5px;
-  margin-top: 8px;
-  box-shadow: var(--shadow-inset);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ck-ticker-msg {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ck-ticker-more {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.ck-ticker-more::after { content: ' ▴'; }
+.ck-ticker[aria-expanded='true'] .ck-ticker-more::after { content: ' ▾'; }
+
+/* Drawers open upwards from the dock */
+.ck-drawer {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  background: var(--surface-1);
+  border: 1px solid var(--gold);
+  border-radius: var(--radius-md);
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.6);
+  animation: ck-rise 0.16s ease-out;
+}
+
+.ck-items {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.item-btn {
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 5px 2px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  word-break: keep-all;
+  cursor: pointer;
+}
+
+.item-btn b { color: var(--gold); }
+.item-btn small { font-size: 10px; font-weight: 600; color: var(--text-secondary); }
+.item-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.ck-log-list {
+  font-size: 11.5px;
 }
 
 .log-line {
   margin-bottom: 3px;
   border-bottom: 1px dashed #24212c;
   padding-bottom: 2px;
+}
+
+/* Detail sheets */
+.ck-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+  background: rgba(8, 7, 10, 0.6);
+}
+
+.ck-sheet {
+  position: fixed;
+  z-index: 45;
+  bottom: 0;
+  left: 50%;
+  width: 100%;
+  max-width: 480px;
+  max-height: 82vh;
+  max-height: 82dvh;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-1);
+  border: 1px solid var(--gold);
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: 0 -14px 36px rgba(0, 0, 0, 0.6);
+  animation: ck-sheet-in 0.18s ease-out;
+}
+
+.ck-sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--gold);
+  font-size: 14.5px;
+}
+
+.ck-sheet-head .btn { min-height: 34px; padding-inline: 14px; }
+
+.ck-sheet-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 12px max(16px, env(safe-area-inset-bottom));
+}
+
+.ck-label {
+  margin: 11px 0 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.ck-text {
+  margin: 0;
+  font-size: 13px;
+  word-break: keep-all;
+}
+
+.ck-sheet-body > .ck-text:first-child { margin-top: 10px; }
+
+.ck-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.ck-lines {
+  margin: 0;
+  padding-left: 17px;
+  font-size: 12.5px;
+}
+
+.ck-sheet .sp-chip { font-size: 11.5px; padding: 2px 7px; }
+
+@keyframes ck-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes ck-sheet-in { from { opacity: 0; transform: translate(-50%, 24px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ck-drawer,
+  .ck-sheet { animation: none; }
 }
 
 /* Equipment Slot Separation UI: Paperdoll + Slot Groups + Socket Dots */
@@ -1010,13 +1444,6 @@ textarea.save-area {
   font-weight: 600;
 }
 
-.enemy-dot-row {
-  margin-top: 6px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
 .badge.dot-pill {
   white-space: normal;
   line-height: 1.3;
@@ -1038,14 +1465,6 @@ textarea.save-area {
 
 .dot-line:first-child {
   margin-top: 0;
-}
-
-.end-turn-btn {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
 }
 
 /* Codex Kill Milestone Rewards */

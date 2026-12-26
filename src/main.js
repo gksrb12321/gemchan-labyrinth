@@ -53,7 +53,7 @@ import { showLevelUpBanner, showRewardPopup } from './ui/rewardPopup.js';
 import { renderDungeonView } from './ui/renderDungeon.js';
 import { renderInventoryView } from './ui/renderInventory.js';
 import { renderStatsView } from './ui/renderStats.js';
-import { renderCombatView } from './ui/renderCombat.js';
+import { applyCombatPanelState, renderCombatView } from './ui/renderCombat.js';
 import { renderTownView } from './ui/renderTown.js';
 import { renderSystemView } from './ui/renderSystem.js';
 
@@ -170,16 +170,74 @@ async function boot() {
     // SVG fallback stays active
   }
 
+  const appEl = document.getElementById('app');
   const saveManager = createSaveManager({ data });
   const loaded = saveManager.load();
   let state = loaded.ok && loaded.state ? loaded.state : createInitialState(data);
   let combatCtx = null;
   let lastSimReport = null;
   const stabilizerChoices = {};
+  let scrollBeforeCombat = 0;
+  const combatUi = { openPanel: null };
+  let lastCombatOpener = null;
 
   // Step-by-step animated walker state (no instant teleport!)
   let walkTimer = null;
   let walkQueue = [];
+
+  function resetCombatUi() {
+    combatUi.openPanel = null;
+    lastCombatOpener = null;
+  }
+
+  function syncCombatMode(inCombat) {
+    if (!appEl) return;
+    const wasCombat = appEl.classList.contains('in-combat');
+    if (wasCombat === inCombat) return;
+    if (inCombat) {
+      scrollBeforeCombat = window.scrollY;
+      resetCombatUi();
+    }
+    appEl.classList.toggle('in-combat', inCombat);
+    if (!inCombat) {
+      resetCombatUi();
+      document.querySelector('.gem-strip')?.classList.remove('is-open');
+      const top = state.view === 'dungeon' ? scrollBeforeCombat : 0;
+      requestAnimationFrame(() => window.scrollTo(0, top));
+    }
+  }
+
+  function closeCombatPanel({ restoreFocus = false } = {}) {
+    const opener = lastCombatOpener;
+    resetCombatUi();
+    applyCombatPanelState(mainEl, null);
+    if (restoreFocus && opener?.isConnected) {
+      opener.focus({ preventScroll: true });
+    }
+  }
+
+  function toggleCombatPanel(panelId, triggerEl = null) {
+    if (!combatCtx) return;
+    document.querySelector('.gem-strip')?.classList.remove('is-open');
+    if (combatUi.openPanel === panelId) {
+      closeCombatPanel({ restoreFocus: true });
+      return;
+    }
+    const activeId = applyCombatPanelState(mainEl, panelId);
+    combatUi.openPanel = activeId;
+    if (!activeId) {
+      lastCombatOpener = null;
+      return;
+    }
+    lastCombatOpener =
+      triggerEl?.closest?.('button') ||
+      mainEl.querySelector(`button[data-ck-toggle="${activeId}"]`);
+    const panel = mainEl.querySelector(`[data-ck-panel="${activeId}"]`);
+    (
+      panel?.querySelector('button:not(:disabled)') ||
+      (panel?.hasAttribute('tabindex') ? panel : null)
+    )?.focus({ preventScroll: true });
+  }
 
   function cancelWalk() {
     if (walkTimer !== null) {
@@ -198,9 +256,11 @@ async function boot() {
   }
 
   function render() {
-    updateHeaderView(state, data, Boolean(combatCtx));
+    const inCombat = Boolean(combatCtx);
+    syncCombatMode(inCombat);
+    updateHeaderView(state, data, inCombat);
     if (combatCtx) {
-      renderCombatView(mainEl, combatCtx);
+      renderCombatView(mainEl, combatCtx, combatUi);
       return;
     }
     if (state.view === 'dungeon') {
@@ -389,6 +449,7 @@ async function boot() {
       },
       onGem: (mood, text) => setGem(mood, text),
     });
+    resetCombatUi();
     render();
   }
 
@@ -620,6 +681,17 @@ async function boot() {
 
   // Main view click delegation
   mainEl.addEventListener('click', (ev) => {
+    if (combatCtx) {
+      if (ev.target.closest('[data-ck-close]')) {
+        closeCombatPanel({ restoreFocus: true });
+        return;
+      }
+      const ckToggle = ev.target.closest('[data-ck-toggle]');
+      if (ckToggle) {
+        toggleCombatPanel(ckToggle.dataset.ckToggle, ckToggle);
+        return;
+      }
+    }
     const target = ev.target.closest('[data-action]');
     if (!target) return;
     const action = target.dataset.action;
@@ -813,6 +885,7 @@ async function boot() {
     if (action === 'use-skill' && combatCtx) {
       useCombatSkill(combatCtx, target.dataset.skillId);
       if (combatCtx.combat.resolved) combatCtx = null;
+      resetCombatUi();
       persist();
       render();
       checkPendingEnding();
@@ -821,6 +894,7 @@ async function boot() {
     if (action === 'end-turn' && combatCtx) {
       endPlayerTurn(combatCtx);
       if (combatCtx.combat.resolved) combatCtx = null;
+      resetCombatUi();
       persist();
       render();
       checkPendingEnding();
@@ -829,6 +903,7 @@ async function boot() {
     if (action === 'flee-combat' && combatCtx) {
       const res = fleeCombat(combatCtx);
       if (res.fled) combatCtx = null;
+      resetCombatUi();
       persist();
       render();
       return;
@@ -1046,6 +1121,7 @@ async function boot() {
         cancelWalk();
         state = saveManager.decode(area?.value || '');
         combatCtx = null;
+        resetCombatUi();
         persist();
         setGem('happy', '세이브 복구 완료! 자, 이어서 미궁 털어 보자~');
         render();
@@ -1074,6 +1150,7 @@ async function boot() {
             state = createInitialState(data);
             for (const key of Object.keys(stabilizerChoices)) delete stabilizerChoices[key];
             combatCtx = null;
+            resetCombatUi();
             persist();
             setGem(
               'smug',
@@ -1102,6 +1179,15 @@ async function boot() {
     if (res.gem) setGem(res.gem.mood, res.gem.text);
     persist();
     render();
+  });
+
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape' || !combatCtx) return;
+    if (combatUi.openPanel) {
+      closeCombatPanel({ restoreFocus: true });
+    } else {
+      document.querySelector('.gem-strip')?.classList.remove('is-open');
+    }
   });
 
   setGem(

@@ -32,7 +32,23 @@ function updateExpRow(state, st) {
   trackEl.setAttribute('aria-valuenow', String(Math.round(pct)));
 }
 
+/** In combat the speech is cut to one line. Tapping the strip shows the whole line. */
+function bindGemStrip() {
+  const strip = document.querySelector('.gem-strip');
+  if (!strip || strip.dataset.bound) return;
+  strip.dataset.bound = '1';
+  strip.addEventListener('click', () => {
+    if (document.getElementById('app')?.classList.contains('in-combat')) {
+      strip.classList.toggle('is-open');
+    }
+  });
+}
+
 export function updateHeaderView(state, data, isCombat) {
+  bindGemStrip();
+  if (!isCombat) {
+    document.querySelector('.gem-strip')?.classList.remove('is-open');
+  }
   const st = clampVitals(state, data);
   document.getElementById('ui-gold').textContent = state.gold;
   document.getElementById('ui-shards').textContent = state.shards;
@@ -73,5 +89,8 @@ export function updateGemSpeech(mood, text) {
   const avatar = document.getElementById('gem-avatar');
   if (avatar) renderGemAvatar(avatar, mood);
   const speech = document.getElementById('gem-speech');
-  if (speech) speech.textContent = text;
+  if (speech) {
+    speech.textContent = text;
+    speech.closest('.gem-strip')?.classList.remove('is-open');
+  }
 }

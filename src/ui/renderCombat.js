@@ -1,8 +1,9 @@
 /**
- * Combat screen renderer (Stage 1~5, B1F~B10F + EX):
- * - Live exact incoming enemy damage preview (`previewEnemyIncomingDamage`) with shield/HP split & lethal highlight
- * - Last-hit feedback pill (`combat.lastPlayerHit`)
- * - Codex mastery bonus badge, B9F Golden Axioms/Automaton/Axiom 3P, B10F Core Cycle/Omega 3P, EX Depth scaling
+ * Combat screen renderer (B1F~B10F + EX): one-screen "cockpit" without vertical scrolling.
+ * - Always visible: enemy + intent + expected hit, player AP/gauge/status, 2x2 skills, action row, latest log line
+ * - On tap: battle detail sheet, per-skill detail sheet, item drawer, log drawer
+ * Panel open/close state is owned by src/main.js and applied via `uiState` / `applyCombatPanelState`.
+ * Game actions keep using data-action (handled in main.js).
  */
 
 import {
@@ -17,9 +18,25 @@ import {
 } from '../engine/combat.js';
 import { getCodexMasteryBonus } from '../engine/codex.js';
 import { findEquippedEngraving, getActiveCurseCount, hasGear } from '../engine/state.js';
+import { describeSkillStatScaling, getEffectiveStats } from '../engine/stats.js';
 import { hydrateMobArt, renderMobArtHtml } from './assets.js';
 
 const KIND_LABELS = { magic: '마법', physical: '물리', defense: '방어', utility: '보조' };
+
+// `ap: 0` means the item never costs AP. The other items cost 1 AP unless the alchemist flask makes them free.
+// Healing has no number here because curses and the B7F furnace reduce it.
+const COMBAT_ITEMS = [
+  { id: 'potion', stock: 'potions', icon: '🧪', name: '포션', effect: 'HP 회복' },
+  { id: 'antidote', stock: 'antidotes', icon: '🌿', name: '해독', effect: '상태이상 해제' },
+  { id: 'mana_potion', stock: 'manaPotions', icon: '💧', name: '마력', effect: 'MP +20' },
+  { id: 'ether_ampoule', stock: 'etherAmpoules', icon: '⚗️', name: '에테르', effect: 'MP +38' },
+  { id: 'unstable_mana_drink', stock: 'unstableManaDrinks', icon: '⚡', name: '드링크', effect: 'MP +30·HP -6', ap: 0 },
+  { id: 'chant_elixir', stock: 'chantElixirs', icon: '✨', name: '엘릭서', effect: '3턴 MP +6' },
+];
+
+const clampPct = (val) => Math.max(0, Math.min(100, Number.isFinite(val) ? val : 0));
+
+/* ---------- Long-form text (detail sheets) ---------- */
 
 function formatSkillPreview(p) {
   if (!p) return '';
@@ -263,189 +280,443 @@ function formatEndTurnDots(dotPrev) {
   return `<div class="${boxCls}" id="ui-dot-preview">${lines.join('')}</div>`;
 }
 
-export function renderCombatView(container, combatCtx) {
-  const { state, data, combat } = combatCtx;
+/** Full version of the expected-hit box. The one-screen banner uses `formatHitSummary` instead. */
+function formatIncomingDetail(dmgPrev, dotPrev) {
+  if (dotPrev.preEnemyOutcome === 'victory') {
+    return `<div class="incoming-preview is-safe">🏆 적 행동 전 승리 확정! (지속 피해로 처치 · 적 행동 취소)</div>`;
+  }
+  if (dotPrev.preEnemyOutcome === 'defeat') {
+    return `<div class="incoming-preview is-lethal">☠️ 적 행동 전 패배 확정 (${dotPrev.lethalReason || '지속 피해'})</div>`;
+  }
+
+  const hit = dotPrev.incomingAfterDots || dmgPrev;
+  const tagsHtml = [
+    ...hit.extraTags.map((t) => `<span class="badge ${hit.hasAttack ? 'b-danger' : 'b-reflect'}">${t}</span>`),
+    ...(dmgPrev.warnings || []).map((w) => `<span class="badge b-danger">${w}</span>`),
+  ].join('');
+  const tagRow = tagsHtml ? `<div class="status-row">${tagsHtml}</div>` : '';
+  if (!hit.hasAttack) {
+    return `<div class="incoming-preview is-safe">🛡️ 이번 턴 직접 공격 없음 (예상 피격: <strong class="mono">0</strong>)${tagRow}</div>`;
+  }
+
+  const cls = hit.isLethal ? 'is-lethal' : hit.hpDamage === 0 ? 'is-safe' : 'is-danger';
+  const breakdown =
+    hit.hpDamage === 0
+      ? `🛡️ 보호막 완전 방어! (🛡️ ${hit.shieldAbsorbed} 흡수 → ❤️ HP -0)`
+      : hit.shieldAbsorbed > 0
+        ? `🛡️ 보호막 ${hit.shieldAbsorbed} 흡수 → ❤️ <strong>HP -${hit.hpDamage}</strong>`
+        : `❤️ 내 HP 예상 피해: <strong>-${hit.hpDamage}</strong>${
+            hit.rawDmg !== hit.mitigatedDmg
+              ? ` <span class="muted">(원피해 ${hit.rawDmg} → 방어 적용)</span>`
+              : ''
+          }`;
+  return `
+    <div class="incoming-preview ${cls}">
+      <div class="incoming-top">
+        <span>💥 내 예상 피격: <strong class="mono">${hit.mitigatedDmg}</strong>${hit.isLethal ? ' <span class="badge b-danger">☠️ 치명 위험!</span>' : ''}</span>
+        <span class="mono muted">💨 회피 ${hit.dodgePct}%</span>
+      </div>
+      <div class="incoming-sub">${breakdown}</div>
+      ${tagRow}
+    </div>
+  `;
+}
+
+function formatLastHit(lastHit) {
+  if (!lastHit) return '';
+  if (lastHit.dodged) {
+    return `<div class="last-hit-pill is-dodged">💨 직전(${lastHit.turn}턴) 적 공격 완벽 회피! (❤️ HP -0)</div>`;
+  }
+  return `<div class="last-hit-pill">💥 직전(${lastHit.turn}턴) 피격: ❤️ <strong>-${lastHit.hpLoss}</strong>${
+    lastHit.blocked > 0 ? ` (🛡️ 보호막 ${lastHit.blocked} 흡수)` : ''
+  }${lastHit.enemyCritted ? ' · 적 치명타!' : ''}</div>`;
+}
+
+/* ---------- Status lists: { cls, mini, full } ---------- */
+
+/** Ordered by how much each entry changes the next decision, because the chip row shows the first ones. */
+function collectEnemyStatuses({ state, data, combat }) {
   const e = combat.enemy;
-  const intent = getEnemyIntent(combat);
-  const dmgPrev = previewEnemyIncomingDamage(state, data, combat);
-  const dotPrev = previewEndTurnDots(state, combat, data);
-  const { playerPillHtml, enemyPillHtml } = formatEndTurnDotPills(dotPrev);
-  const masteryBonus = getCodexMasteryBonus(state, data, e.id);
-  const ocAt = data.statsConfig.combatConstants.calcOverclockAt;
-  const ocReady = combat.calcGauge >= ocAt;
-  const maxApDisplay = Math.max(data.statsConfig.baseStatsLv1.ap, combat.ap);
-  const freeFlask = hasGear(state, 'flask_alchemist') && !combat.freePotionUsedThisTurn;
-  const itemAp = freeFlask ? 0 : 1;
-  const hasPhysConvert = Boolean(findEquippedEngraving(state, 'phys_convert'));
-  const activeCurses = getActiveCurseCount(state, data);
+  const oddTurn = combat.turn % 2 === 1;
   const axiomPhase = getAxiomPhase(e);
   const omegaPhase = getOmegaPhase(e);
   const coreStage = getCoreCycleStage(combat);
+  const activeCurses = getActiveCurseCount(state, data);
+  const masteryBonus = getCodexMasteryBonus(state, data, e.id);
+  const list = [];
+  const add = (cls, mini, full) => list.push({ cls, mini, full });
 
-  const skillButtonsHtml = state.equippedSkills
-    .map((skillId) => {
-      const sk = data.skillsById[skillId];
-      if (!sk) return '';
-      const isFrozen = combat.frozenSkillId === skillId;
+  if (e.reflect) add('b-reflect', '🪞반사', '🪞 마법 반사 활성');
+  if (e.shield > 0) add('b-shield', `🛡️${e.shield}`, `🛡️ 적 보호막 ${e.shield}`);
+  if (e.iceShell > 0) add('b-shield', `🧊갑각 ${e.iceShell}`, `🧊 빙결 갑각 ${e.iceShell}타`);
+  if (e.mirageClones > 0) add('b-curse', `🌊분신 ${e.mirageClones}`, `🌊 환영 분신 ${e.mirageClones}체 (-50%)`);
+  if (e.armorShatteredTurns > 0) {
+    add('b-overclock', `💥파괴 ${e.armorShatteredTurns}턴`, `💥 장갑 파괴 ${e.armorShatteredTurns}턴 (피해 2배!)`);
+  }
+  if (e.berserk) add('b-danger', '🔥폭주', '🔥 폭주 (공격 1.75배)');
+  if (combat.enemyWeakened) add('b-shield', '❄️약화', '❄️ 적 약화 (-30%)');
+  if (e.poison > 0) add('b-good', `☠️${e.poison}`, `☠️ 적 독 ${e.poison}`);
+  if (e.burn > 0) add('b-reflect', `🔥${e.burn}`, `🔥 적 화상 ${e.burn}`);
+
+  if (e.passive === 'immunity_switch') {
+    if (oddTurn) add('b-reflect', '⚙️마법 -85%', '⚙️ 홀수 턴: 순수 마법 -85%!');
+    else add('b-curse', '⚙️물리 -85%', '⚙️ 짝수 턴: 물리 피해 -85%!');
+  }
+  if (axiomPhase === 1) add('b-overclock', '⚖️1P 3타반격', '⚖️ 액시엄 1P (3행동째 반격 18)');
+  if (axiomPhase === 2) add('b-danger', '⚖️2P 관통', '⚖️ 액시엄 2P (보호막 관통!)');
+  if (axiomPhase === 3) add('b-curse', '⚖️3P 치명전', '⚖️ 액시엄 3P (치명 +40% / 비치명 -50%)');
+  if (omegaPhase === 1) add('b-shield', '🧬1P', '🧬 오메가 1P (반사·독)');
+  if (omegaPhase === 2) add('b-reflect', '🧬2P', '🧬 오메가 2P (오버클럭·임시저주)');
+  if (omegaPhase === 3) {
+    add('b-danger', `🧬3P 저주${activeCurses}`, `🧬 오메가 3P (내 저주 ${activeCurses}개 복사!)`);
+  }
+  if (e.passive === 'venoma_mist') {
+    add(
+      combat.venomaMistLevel >= 3 ? 'b-danger' : 'b-reflect',
+      `🌫️${combat.venomaMistLevel}/3`,
+      `🌫️ 베노마 농도 ${combat.venomaMistLevel}/3`
+    );
+  }
+  if (e.passive === 'inferno_8turn_race') {
+    add(combat.turn >= 10 ? 'b-danger' : 'b-reflect', `🌋${combat.turn}/11`, `🌋 소각 카운트 ${combat.turn}/11턴`);
+  }
+
+  if (combat.gravityFieldActive) {
+    if (oddTurn) add('b-curse', '🪐보호막 -50%', '🪐 홀수 중력 (보호막 -50%)');
+    else add('b-good', '🪐회피 2배', '🪐 짝수 중력 (회피 2배!)');
+  }
+  if (combat.silenceFieldActive) {
+    if (oddTurn) add('b-shield', '🔕홀수 정상', '🔕 무음 회랑 (홀수 정상)');
+    else add('b-danger', '🔕마법 -50%', '🔕 무음 짝수 턴 (순수마법 -50%)');
+  }
+  if (coreStage === 1) add('b-curse', '🧬독 +2', '🧬 코어순환 1: 독안개 +2');
+  if (coreStage === 2) add('b-reflect', '🧬MP -8', '🧬 코어순환 2: MP -8 증발');
+  if (coreStage === 3) add('b-danger', '🧬마법 -40%', '🧬 코어순환 3: 순수마법 -40%');
+  if (combat.toxicFieldActive) add('b-curse', '☠️안개 +2', '☠️ 독안개 심부 (+2/턴)');
+  if (combat.reactorFieldActive) add('b-reflect', '⚡3턴 MP-10', '⚡ 기관실 (3턴 MP-10)');
+  if (combat.cryoFieldActive) {
+    const empty = combat.cryoEmptyTurns || 0;
+    add(empty > 0 ? 'b-danger' : 'b-shield', `❄️AP0 ${empty}/2`, `❄️ 영창 보존고 (연속 AP0 ${empty}/2)`);
+  }
+  if (combat.reservoirFieldActive) add('b-curse', `🌊저주 ${activeCurses}`, `🌊 저주공명 (활성 ${activeCurses})`);
+  if (combat.furnaceFieldActive) add('b-danger', '🔥회복 -40%', '🔥 소각열기 (회복-40%·화상)');
+  if (combat.b9fAxiom) add('b-overclock', `⚖️${combat.b9fAxiom.name}`, `⚖️ 공리: ${combat.b9fAxiom.name}`);
+  if (combat.eternalFieldActive) {
+    const depth = state.exDepth || 1;
+    add('b-curse', `🌌심도 ${depth}`, `🌌 EX 심도 ${depth} (×${combat.exScale.toFixed(2)})`);
+  }
+  if (masteryBonus > 0) {
+    const pct = Math.round(masteryBonus * 100);
+    add('b-overclock', `🎯+${pct}%`, `🎯 도감 숙련 +${pct}%`);
+  }
+  return list;
+}
+
+function collectPlayerStatuses({ combat }, ocReady) {
+  const list = [];
+  const add = (cls, mini, full) => list.push({ cls, mini, full });
+
+  if (combat.shield > 0) add('b-shield', `🛡️${combat.shield}`, `🛡️ 보호막 ${combat.shield}`);
+  if (ocReady) add('b-overclock', '⚡오버클럭!', '⚡ 오버클럭!');
+  if (combat.playerSilenced) add('b-danger', '🔕침묵', '🔕 침묵');
+  if (combat.chainFreeReady) add('b-overclock', '⚡3타 무료', '⚡ 3타(AP1) 무료!');
+  if (combat.playerPoison > 0) add('b-curse', `☠️${combat.playerPoison}`, `☠️ 독 ${combat.playerPoison}`);
+  if (combat.playerBurn > 0) add('b-reflect', `🔥${combat.playerBurn}`, `🔥 화상 ${combat.playerBurn}`);
+  if (combat.playerChill > 0) add('b-shield', `❄️${combat.playerChill}/3`, `❄️ 냉기 ${combat.playerChill}/3`);
+  if (combat.disruptedTurns > 0) add('b-danger', '⚡흐트러짐', '⚡ 흐트러짐');
+  if (combat.playerTempCurse) add('b-curse', '🧬피격 +20%', '🧬 임시저주 (피격+20%)');
+  if (combat.guardFocus) add('b-shield', '✨집중방어', '✨ 집중방어');
+  if (combat.nextCritBonus > 0) {
+    const pct = Math.round(combat.nextCritBonus * 100);
+    add('b-overclock', `🎯치명 +${pct}%`, `🎯 치명 +${pct}%`);
+  }
+  if (combat.chantElixirTurns > 0) {
+    add('b-shield', `✨MP+6 ${combat.chantElixirTurns}턴`, `✨ 영창가속 ${combat.chantElixirTurns}턴(+6MP)`);
+  }
+  if (combat.lastPlayerHit) {
+    const lh = combat.lastPlayerHit;
+    if (lh.dodged) add('b-good', '💨직전 회피', `💨 직전(${lh.turn}턴) 회피`);
+    else if (lh.hpLoss === 0) add('b-shield', '🛡️직전 방어', `🛡️ 직전(${lh.turn}턴) 완전 방어`);
+    else add('', `💥직전 -${lh.hpLoss}`, `💥 직전(${lh.turn}턴) 피격 -${lh.hpLoss}`);
+  }
+  return list;
+}
+
+const renderMiniChips = (list) =>
+  list.map((s) => `<span class="badge mini-chip ${s.cls}" title="${s.full}">${s.mini}</span>`).join('');
+
+const renderFullBadges = (list) =>
+  list.length > 0
+    ? `<div class="status-row">${list.map((s) => `<span class="badge ${s.cls}">${s.full}</span>`).join('')}</div>`
+    : '<p class="ck-note">적용 중인 상태 없음</p>';
+
+/* ---------- One-screen summaries ---------- */
+
+/** "Expected hit" part of the banner. Its tone also colours the banner frame. */
+function formatHitSummary(dmgPrev, dotPrev) {
+  if (dotPrev.preEnemyOutcome === 'victory') return { tone: 'is-safe', html: '<b>🏆 적 행동 전 처치!</b>' };
+  if (dotPrev.preEnemyOutcome === 'defeat') return { tone: 'is-lethal', html: '<b>☠️ 적 행동 전 패배 위험!</b>' };
+
+  const hit = dotPrev.incomingAfterDots || dmgPrev;
+  if (!hit.hasAttack) return { tone: 'is-safe', html: '<b>🛡️ 직접 공격 없음</b>' };
+
+  const absorbed = hit.pierceShield
+    ? ' <small>(관통)</small>'
+    : hit.shieldAbsorbed > 0
+      ? ` <small>(🛡️${hit.shieldAbsorbed}흡수)</small>`
+      : '';
+  const dodge = hit.cantDodge ? '필중' : `${hit.dodgePct}%`;
+  return {
+    tone: hit.isLethal ? 'is-lethal' : hit.hpDamage === 0 ? 'is-safe' : 'is-danger',
+    html: `<b>${hit.isLethal ? '☠️' : '💥'}예상 HP -${hit.hpDamage}</b>${absorbed} <span class="ck-dodge">💨${dodge}</span>`,
+  };
+}
+
+/** "End of turn" damage-over-time part of the banner. Empty when neither side takes any. */
+function formatDotSummary(dotPrev) {
+  const { player, enemy } = dotPrev;
+  const parts = [];
+  if (player.total > 0) parts.push(`<span class="ck-dot-me">나 -${player.total}</span>`);
+  if (enemy.total > 0) parts.push(`<span class="ck-dot-foe">적 -${enemy.total}</span>`);
+  if (parts.length === 0) return '';
+  return `<span class="ck-dot">☠️종료: ${parts.join(' / ')}</span>`;
+}
+
+const chip = (cls, text) => `<span class="sp-chip ${cls}">${text}</span>`;
+
+/** The one number that matters for a skill, then only the extras that change the decision. */
+function formatSkillBadges(p) {
+  if (!p.ok) {
+    if (p.reason === 'frozen') return chip('sp-muted', '❄️ 동결');
+    if (p.reason === 'silenced') return chip('sp-muted', '🔕 침묵');
+    if (p.lackAp && p.lackMp) return chip('sp-muted', 'AP·MP 부족');
+    if (p.lackAp) return chip('sp-muted', 'AP 부족');
+    if (p.lackMp) return chip('sp-muted', 'MP 부족');
+    return chip('sp-muted', '사용 불가');
+  }
+
+  const main = p.hits.filter((h) => h.source === 'main');
+  const chips = [];
+  if (p.reflected > 0) {
+    chips.push(chip('sp-main sp-danger', `⚠️반사 -${p.reflected}`));
+  } else if (p.kind === 'defense') {
+    chips.push(chip('sp-main sp-shield', `🛡️ +${p.shieldGain}`));
+  } else if (p.kind === 'utility') {
+    chips.push(
+      chip('sp-main sp-util', p.calcGain > 0 ? `연산 +${p.calcGain}` : `연산 ${p.calcBefore}→${p.calcAfter}`)
+    );
+  } else if (main.length > 0 && main.every((h) => h.reason === 'evaded')) {
+    chips.push(chip('sp-main sp-muted', '💨 회피됨'));
+  } else if (main.length > 0) {
+    const icon = p.isOverclock ? '⚡' : '⚔️';
+    const hits = main.length > 1 ? `<small>·${main.length}타</small>` : '';
+    chips.push(chip(`sp-main ${p.isOverclock ? 'sp-overclock' : 'sp-dmg'}`, `${icon} ${p.mainDamage}${hits}`));
+  }
+
+  if (p.enemyHpAfter <= 0) chips.push(chip('sp-kill', '🏆처치'));
+  // Self damage other than reflection, such as a counter attack.
+  if (p.selfDamage > 0) chips.push(chip('sp-danger', `⚠️내 HP -${p.selfDamage}`));
+  if (p.extraDamage > 0) chips.push(chip('sp-crit', `추가 +${p.extraDamage}`));
+  if (p.critCase && p.critCase.totalDamage > p.totalDamage && p.enemyHpAfter > 0) chips.push(chip('sp-crit', `치명 ${p.critCase.totalDamage}`));
+  if (p.shieldAbsorbed > 0) chips.push(chip('sp-shield', `막힘 ${p.shieldAbsorbed}`));
+  if (p.poisonAdded > 0) chips.push(chip('sp-util', `독 +${p.poisonAdded}`));
+  if (p.burnAdded > 0) chips.push(chip('sp-overclock', `화상 +${p.burnAdded}`));
+  if (p.mpRestore > 0) chips.push(chip('sp-util', `MP +${p.mpRestore}`));
+  return chips.join('');
+}
+
+/** `출력 ×0.9 + 내구 ×1.5` -> `출력×0.9+내구×1.5`, which may only wrap after a plus sign. */
+function shortenScaling(label) {
+  return label
+    .replace('연산 게이지 비례', '연산비례')
+    .replace('게이지 +', '연산+')
+    .replace(' · 다음 ', ' · ')
+    .replace('%p', '%')
+    .replaceAll(' ×', '&NoBreak;×')
+    .replaceAll('독당 ', '독당&nbsp;')
+    .replaceAll(' + ', '+<wbr>')
+    .replace('치명 +', '치명+')
+    .replace('마법 +', '마법+');
+}
+
+/* ---------- Panels ---------- */
+
+function renderSheet(id, title, bodyHtml, isOpen = false) {
+  return `
+    <section class="ck-sheet" data-ck-panel="${id}" role="dialog" aria-label="${title}" ${isOpen ? '' : 'hidden'}>
+      <div class="ck-sheet-head">
+        <strong>${title}</strong>
+        <button type="button" class="btn btn-sm" data-ck-close>닫기</button>
+      </div>
+      <div class="ck-sheet-body">${bodyHtml}</div>
+    </section>
+  `;
+}
+
+/** Applies the single open drawer/sheet state to an already rendered cockpit DOM. */
+export function applyCombatPanelState(container, panelId) {
+  const root = container?.querySelector?.('.cockpit') || container;
+  if (!root?.querySelectorAll) return null;
+  const targetPanel = panelId ? root.querySelector(`[data-ck-panel="${panelId}"]`) : null;
+  const activeId = targetPanel ? panelId : null;
+  for (const panel of root.querySelectorAll('[data-ck-panel]')) {
+    panel.hidden = panel.dataset.ckPanel !== activeId;
+  }
+  for (const btn of root.querySelectorAll('button[data-ck-toggle]')) {
+    btn.setAttribute('aria-expanded', String(btn.dataset.ckToggle === activeId));
+  }
+  const backdrop = root.querySelector?.('.ck-backdrop');
+  if (backdrop) backdrop.hidden = !activeId;
+  return activeId;
+}
+
+/* ---------- Screen ---------- */
+
+export function renderCombatView(container, combatCtx, uiState = {}) {
+  const { state, data, combat } = combatCtx;
+  const e = combat.enemy;
+  const intent = getEnemyIntent(combat);
+  const stats = getEffectiveStats(state, data);
+  const dmgPrev = previewEnemyIncomingDamage(state, data, combat);
+  const dotPrev = previewEndTurnDots(state, combat, data);
+  const { playerPillHtml, enemyPillHtml } = formatEndTurnDotPills(dotPrev);
+  const ocAt = data.statsConfig.combatConstants.calcOverclockAt;
+  const ocReady = combat.calcGauge >= ocAt;
+  const maxApDisplay = Math.max(data.statsConfig.baseStatsLv1.ap, combat.ap);
+  const hasPhysConvert = Boolean(findEquippedEngraving(state, 'phys_convert'));
+  const enemyStatuses = collectEnemyStatuses(combatCtx);
+  const playerStatuses = collectPlayerStatuses(combatCtx, ocReady);
+  const hitSummary = formatHitSummary(dmgPrev, dotPrev);
+  const warnings = dmgPrev.warnings || [];
+
+  /* Skills: a compact 2x2 button each, plus one detail sheet each */
+  const skills = state.equippedSkills
+    .map((skillId) => data.skillsById[skillId])
+    .filter(Boolean)
+    .map((sk) => {
+      const preview = previewPlayerSkillEffect(state, combat, sk, data);
+      const isFrozen = combat.frozenSkillId === sk.id;
       const isSilenced = combat.playerSilenced && sk.kind === 'magic' && !hasPhysConvert;
       const cost = getEffectiveSkillCost(state, combat, sk, data);
-      const disabled = isFrozen || isSilenced || combat.ap < cost.ap || state.mp < cost.mp;
-      const skillPrev = previewPlayerSkillEffect(state, combat, sk, data);
-      const extraCls = isFrozen
-        ? 'frozen-slot'
-        : isSilenced
-          ? 'silenced-slot'
-          : ocReady && sk.canOverclock
-            ? 'overclock-ready'
-            : '';
-      const kindTag =
-        sk.kind === 'magic' && hasPhysConvert ? '물리변환' : KIND_LABELS[sk.kind] || sk.kind;
-      const statusLabel = isFrozen
-        ? '동결 봉인'
-        : isSilenced
-          ? '침묵 봉인'
-          : `AP${cost.ap} · MP${cost.mp}`;
-      return `
-        <button type="button" class="skill-btn ${extraCls}" data-action="use-skill" data-skill-id="${sk.id}" ${disabled ? 'disabled' : ''}>
-          <div class="skill-top">
-            <span>${isFrozen ? '❄️ ' : isSilenced ? '🔕 ' : ''}${sk.name}</span>
-            <span class="skill-cost">${statusLabel}</span>
-          </div>
-          <div class="skill-desc">[${kindTag}] ${sk.desc}</div>
-          ${formatSkillPreview(skillPrev)}
-        </button>
-      `;
-    })
+      return {
+        sk,
+        preview,
+        cost,
+        scaling: describeSkillStatScaling(sk, stats, data),
+        kindTag: sk.kind === 'magic' && hasPhysConvert ? '물리변환' : KIND_LABELS[sk.kind] || sk.kind,
+        disabled: isFrozen || isSilenced || combat.ap < cost.ap || state.mp < cost.mp,
+        stateCls: isFrozen
+          ? 'frozen-slot'
+          : isSilenced
+            ? 'silenced-slot'
+            : ocReady && sk.canOverclock
+              ? 'overclock-ready'
+              : '',
+      };
+    });
+
+  /* Items: only what the player owns */
+  const freeFlask = hasGear(state, 'flask_alchemist') && !combat.freePotionUsedThisTurn;
+  const items = COMBAT_ITEMS.map((item) => ({
+    ...item,
+    count: state[item.stock] || 0,
+    apCost: item.ap ?? (freeFlask ? 0 : 1),
+  })).filter((item) => item.count > 0);
+  const itemTotal = items.reduce((sum, item) => sum + item.count, 0);
+
+  const availablePanels = new Set(['battle', 'log']);
+  if (items.length > 0) availablePanels.add('items');
+  for (const { sk } of skills) availablePanels.add(`skill-${sk.id}`);
+  const openPanel = availablePanels.has(uiState?.openPanel) ? uiState.openPanel : null;
+
+  const skillButtonsHtml = skills
+    .map(
+      ({ sk, preview, cost, scaling, kindTag, disabled, stateCls }) => `
+        <div class="skill-cell">
+          <button type="button" class="skill-btn ${stateCls}" data-action="use-skill" data-skill-id="${sk.id}" ${disabled ? 'disabled' : ''}>
+            <span class="skill-top">
+              <span class="skill-name">${sk.name}</span>
+              <span class="skill-cost">AP${cost.ap}·MP${cost.mp}</span>
+            </span>
+            <span class="skill-badges">${formatSkillBadges(preview)}</span>
+            <span class="skill-scale"><b>${kindTag}</b> ${scaling ? shortenScaling(scaling.shortLabel) : ''}</span>
+          </button>
+          <button type="button" class="info-btn" data-ck-toggle="skill-${sk.id}" aria-expanded="${openPanel === `skill-${sk.id}`}" aria-label="${sk.name} 상세">ⓘ</button>
+        </div>
+      `
+    )
     .join('');
 
-  const logsHtml = combat.log
-    .map((entry) => `<div class="log-line ${entry.cls || ''}">${entry.msg}</div>`)
+  const skillSheetsHtml = skills
+    .map(({ sk, preview, cost, scaling, kindTag }) =>
+      renderSheet(
+        `skill-${sk.id}`,
+        `${sk.name} · AP${cost.ap} MP${cost.mp}`,
+        `
+          <p class="ck-text">[${kindTag}] ${sk.desc}</p>
+          <h3 class="ck-label">지금 쓰면</h3>
+          ${formatSkillPreview(preview)}
+          ${
+            scaling
+              ? `<h3 class="ck-label">스탯 반영 · ${scaling.shortLabel}</h3>
+                 <ul class="ck-lines">${scaling.detailLines.map((line) => `<li>${line}</li>`).join('')}</ul>`
+              : ''
+          }
+        `,
+        openPanel === `skill-${sk.id}`
+      )
+    )
     .join('');
 
+  /* Enemy */
   const showBossCalc =
-    e.passive === 'boss_overclock_mirror' || (e.passive === 'omega_3phase' && omegaPhase >= 2);
+    e.passive === 'boss_overclock_mirror' || (e.passive === 'omega_3phase' && getOmegaPhase(e) >= 2);
   const bossCalcHtml = showBossCalc
-    ? `<div class="bar-box" style="margin-top: 6px;">
-        <div class="bar-head"><span>⚙️ 보스 연산 게이지 (100 시 오버클럭 포격!)</span><span class="bar-val">${e.calcGauge}/100</span></div>
-        <div class="bar-track"><div class="bar-fill fill-calc" style="width: ${e.calcGauge}%"></div></div>
+    ? `<div class="ck-gauge" title="보스 연산 게이지 (100 시 오버클럭 포격!)">
+        <span>⚙️연산</span>
+        <div class="bar-track"><div class="bar-fill fill-calc" style="width: ${clampPct(e.calcGauge)}%"></div></div>
+        <span class="bar-val">${e.calcGauge}/100</span>
       </div>`
     : '';
 
-  const gravityBadge = combat.gravityFieldActive
-    ? combat.turn % 2 === 1
-      ? `<span class="badge b-curse">🪐 홀수 중력 (보호막 -50%)</span>`
-      : `<span class="badge b-good">🪐 짝수 중력 (회피 2배!)</span>`
-    : '';
+  const battleSheetHtml = renderSheet(
+    'battle',
+    `${e.name} · 전투 상세`,
+    `
+      ${e.passiveDesc ? `<h3 class="ck-label">고유 기믹</h3><p class="ck-text">${e.passiveDesc}</p>` : ''}
+      <h3 class="ck-label">다음 행동 예고</h3>
+      <p class="ck-text">🎯 ${intent.label}</p>
+      ${formatIncomingDetail(dmgPrev, dotPrev)}
+      ${formatLastHit(combat.lastPlayerHit)}
+      ${playerPillHtml || enemyPillHtml ? `<div class="status-row">${playerPillHtml}${enemyPillHtml}</div>` : ''}
+      ${formatEndTurnDots(dotPrev)}
+      <h3 class="ck-label">적·필드 상태</h3>
+      ${renderFullBadges(enemyStatuses)}
+      ${showBossCalc ? `<p class="ck-note">⚙️ 보스 연산 게이지 ${e.calcGauge}/100 (100 시 오버클럭 포격!)</p>` : ''}
+      <h3 class="ck-label">내 상태</h3>
+      ${renderFullBadges(playerStatuses)}
+      <p class="ck-note">연산 게이지 ${combat.calcGauge}/${ocAt} (50+: 마법+20% / 100: 오버클럭)</p>
+    `,
+    openPanel === 'battle'
+  );
 
-  const silenceFieldBadge = combat.silenceFieldActive
-    ? combat.turn % 2 === 0
-      ? `<span class="badge b-danger">🔕 무음 짝수 턴 (순수마법 -50%)</span>`
-      : `<span class="badge b-shield">🔕 무음 회랑 (홀수 정상)</span>`
-    : '';
-
-  const coreCycleBadge =
-    coreStage === 1
-      ? `<span class="badge b-curse">🧬 코어순환 1: 독안개 +2</span>`
-      : coreStage === 2
-        ? `<span class="badge b-reflect">🧬 코어순환 2: MP -8 증발</span>`
-        : coreStage === 3
-          ? `<span class="badge b-danger">🧬 코어순환 3: 순수마법 -40%</span>`
-          : '';
-
-  const automatonBadge =
-    e.passive === 'immunity_switch'
-      ? combat.turn % 2 === 1
-        ? `<span class="badge b-reflect">⚙️ 홀수 턴: 순수 마법 -85%!</span>`
-        : `<span class="badge b-curse">⚙️ 짝수 턴: 물리 피해 -85%!</span>`
+  const itemDrawerHtml =
+    items.length > 0
+      ? `<div class="ck-drawer ck-items" data-ck-panel="items" role="group" aria-label="전투 아이템" ${openPanel === 'items' ? '' : 'hidden'}>
+          ${items
+            .map(
+              (item) => `
+                <button type="button" class="item-btn" data-action="use-skill" data-skill-id="${item.id}" ${combat.ap < item.apCost ? 'disabled' : ''}>
+                  <span>${item.icon} ${item.name} <b>×${item.count}</b></span>
+                  <small>${item.effect} · AP${item.apCost}</small>
+                </button>
+              `
+            )
+            .join('')}
+        </div>`
       : '';
 
-  const axiomPhaseBadge =
-    axiomPhase === 1
-      ? `<span class="badge b-overclock">⚖️ 액시엄 1P (3행동째 반격 18)</span>`
-      : axiomPhase === 2
-        ? `<span class="badge b-danger">⚖️ 액시엄 2P (보호막 관통!)</span>`
-        : axiomPhase === 3
-          ? `<span class="badge b-curse">⚖️ 액시엄 3P (치명 +40% / 비치명 -50%)</span>`
-          : '';
-
-  const omegaPhaseBadge =
-    omegaPhase === 1
-      ? `<span class="badge b-shield">🧬 오메가 1P (반사·독)</span>`
-      : omegaPhase === 2
-        ? `<span class="badge b-reflect">🧬 오메가 2P (오버클럭·임시저주)</span>`
-        : omegaPhase === 3
-          ? `<span class="badge b-danger">🧬 오메가 3P (내 저주 ${activeCurses}개 복사!)</span>`
-          : '';
-
-  // Exact live incoming enemy damage preview panel (uses post-DoT snapshot when battle continues)
-  const warningsHtml =
-    Array.isArray(dmgPrev.warnings) && dmgPrev.warnings.length > 0
-      ? `<div class="status-row" style="margin-top: 4px;">${dmgPrev.warnings
-          .map((w) => `<span class="badge b-danger">${w}</span>`)
-          .join('')}</div>`
-      : '';
-  const dotSummaryHtml = formatEndTurnDots(dotPrev);
-  let incomingHtml = '';
-  if (dotPrev.preEnemyOutcome === 'victory') {
-    incomingHtml = `
-      <div class="incoming-preview is-safe" id="ui-incoming-preview">
-        <div class="incoming-top">
-          <span>🏆 적 행동 전 승리 확정! (지속 피해로 처치 · 적 행동 취소)</span>
-        </div>
-      </div>
-    `;
-  } else if (dotPrev.preEnemyOutcome === 'defeat') {
-    incomingHtml = `
-      <div class="incoming-preview is-lethal" id="ui-incoming-preview">
-        <div class="incoming-top">
-          <span>☠️ 적 행동 전 패배 확정 (${dotPrev.lethalReason || '지속 피해'})</span>
-        </div>
-      </div>
-    `;
-  } else {
-    const effectiveIncoming = dotPrev.incomingAfterDots || dmgPrev;
-    if (effectiveIncoming.hasAttack) {
-      const previewCls = effectiveIncoming.isLethal
-        ? 'is-lethal'
-        : effectiveIncoming.hpDamage === 0
-          ? 'is-safe'
-          : 'is-danger';
-      const breakdownText =
-        effectiveIncoming.hpDamage === 0
-          ? `🛡️ 보호막 완전 방어! (🛡️ ${effectiveIncoming.shieldAbsorbed} 흡수 → ❤️ HP -0)`
-          : effectiveIncoming.shieldAbsorbed > 0
-            ? `🛡️ 보호막 ${effectiveIncoming.shieldAbsorbed} 흡수 → ❤️ <strong>HP -${effectiveIncoming.hpDamage}</strong>`
-            : `❤️ 내 HP 예상 피해: <strong>-${effectiveIncoming.hpDamage}</strong>${effectiveIncoming.rawDmg !== effectiveIncoming.mitigatedDmg ? ` <span class="muted">(원피해 ${effectiveIncoming.rawDmg} → 방어 적용)</span>` : ''}`;
-      const tagsHtml = effectiveIncoming.extraTags
-        .map((t) => `<span class="badge b-danger">${t}</span>`)
-        .join('');
-      incomingHtml = `
-        <div class="incoming-preview ${previewCls}" id="ui-incoming-preview">
-          <div class="incoming-top">
-            <span>💥 내 예상 피격: <strong class="mono">${effectiveIncoming.mitigatedDmg}</strong>${effectiveIncoming.isLethal ? ' <span class="badge b-danger">☠️ 치명 위험!</span>' : ''}</span>
-            <span class="mono muted">💨 회피 ${effectiveIncoming.dodgePct}%</span>
-          </div>
-          <div class="incoming-sub">${breakdownText}</div>
-          ${tagsHtml ? `<div class="status-row" style="margin-top: 4px;">${tagsHtml}</div>` : ''}
-          ${warningsHtml}
-        </div>
-      `;
-    } else {
-      const tagsHtml = effectiveIncoming.extraTags
-        .map((t) => `<span class="badge b-reflect">${t}</span>`)
-        .join('');
-      incomingHtml = `
-        <div class="incoming-preview is-safe" id="ui-incoming-preview">
-          <div class="incoming-top">
-            <span>🛡️ 이번 턴 직접 공격 없음 (예상 피격: <strong class="mono">0</strong>)</span>
-          </div>
-          ${tagsHtml ? `<div class="status-row" style="margin-top: 4px;">${tagsHtml}</div>` : ''}
-          ${warningsHtml}
-        </div>
-      `;
-    }
-  }
-
+  /* End turn: outcome badge first, otherwise the DoT numbers */
   const endTurnBadges = [
     dotPrev.isLethal
       ? `<span class="badge b-danger">☠️ 사망 위험</span>`
@@ -457,142 +728,100 @@ export function renderCombatView(container, combatCtx) {
       : dotPrev.mayKillEnemy
         ? `<span class="badge b-overclock">🏆 도트 처치 가능</span>`
         : '',
-  ]
-    .filter(Boolean)
+  ].join('');
+  const endTurnDots =
+    !endTurnBadges && (dotPrev.player.total > 0 || dotPrev.enemy.total > 0)
+      ? `<span class="badge b-curse">☠️${[
+          dotPrev.player.total > 0 ? `나 -${dotPrev.player.total}` : '',
+          dotPrev.enemy.total > 0 ? `적 -${dotPrev.enemy.total}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')}</span>`
+      : '';
+
+  /* Log: newest entry first */
+  const latestLog = combat.log[0];
+  const logsHtml = combat.log
+    .map((entry) => `<div class="log-line ${entry.cls || ''}">${entry.msg}</div>`)
     .join('');
 
-  // Last-hit feedback pill
-  let lastHitHtml = '';
-  if (combat.lastPlayerHit) {
-    const lh = combat.lastPlayerHit;
-    lastHitHtml = lh.dodged
-      ? `<div class="last-hit-pill is-dodged">💨 직전(${lh.turn}턴) 적 공격 완벽 회피! (❤️ HP -0)</div>`
-      : `<div class="last-hit-pill">💥 직전(${lh.turn}턴) 피격: ❤️ <strong>-${lh.hpLoss}</strong>${
-          lh.blocked > 0 ? ` (🛡️ 보호막 ${lh.blocked} 흡수)` : ''
-        }${lh.enemyCritted ? ' · 적 치명타!' : ''}</div>`;
-  }
+  const enemyHpPct = clampPct((e.hp / Math.max(1, e.maxHp)) * 100);
+  const calcPct = clampPct((combat.calcGauge / Math.max(1, ocAt)) * 100);
 
   container.innerHTML = `
-    <section class="enemy-card">
-      <div class="enemy-header">
-        ${renderMobArtHtml(e.id, e.name)}
-        <div class="enemy-info">
-          <div class="row-between">
-            <div><strong style="font-size: 14.5px;">${e.name}</strong> <span class="badge">${e.tier}</span></div>
-            <span class="muted mono">DEF ${e.def} · ${combat.turn}턴</span>
+    <div class="cockpit">
+      <section class="ck-enemy" aria-label="적 정보">
+        <div class="ck-enemy-head" data-ck-toggle="battle">
+          ${renderMobArtHtml(e.id, e.name)}
+          <div class="enemy-info">
+            <div class="ck-enemy-name">
+              <strong>${e.name}</strong>
+              <span class="badge">${e.tier}</span>
+            </div>
+            <div class="ck-gauge">
+              <span>HP</span>
+              <div class="bar-track"><div class="bar-fill fill-ehp" style="width: ${enemyHpPct}%"></div></div>
+              <span class="bar-val">${e.hp}/${e.maxHp}</span>
+            </div>
+            ${bossCalcHtml}
           </div>
-          <div class="bar-box" style="margin-top: 5px;">
-            <div class="bar-head"><span>적 HP</span><span class="bar-val">${e.hp}/${e.maxHp}</span></div>
-            <div class="bar-track"><div class="bar-fill fill-ehp" style="width: ${(e.hp / e.maxHp) * 100}%"></div></div>
+          <button type="button" class="info-btn" data-ck-toggle="battle" aria-expanded="${openPanel === 'battle'}" aria-label="전투 상세">ⓘ</button>
+        </div>
+        <div class="ck-status" data-ck-toggle="battle">
+          <span class="ck-enemy-meta">DEF ${e.def} · ${combat.turn}턴</span>
+          <div class="chip-row">${renderMiniChips(enemyStatuses)}</div>
+        </div>
+        <div class="ck-banner ${hitSummary.tone}" id="ui-incoming-preview" data-ck-toggle="battle">
+          <span class="ck-intent">🎯 ${intent.label}</span>
+          <span class="ck-hit">${hitSummary.html}</span>
+          ${formatDotSummary(dotPrev)}
+          ${warnings.map((w) => `<span class="ck-warn">${w}</span>`).join('')}
+          ${dotPrev.nextEffects.map((t) => `<span class="ck-next">다음: ${t}</span>`).join('')}
+        </div>
+      </section>
+
+      <section class="ck-player" aria-label="내 상태">
+        <div class="ck-player-row">
+          <span class="ck-ap"><strong>AP</strong> <span class="ap-diamonds">${'◆'.repeat(combat.ap)}${'◇'.repeat(Math.max(0, maxApDisplay - combat.ap))}</span> <span class="mono">(${combat.ap})</span></span>
+          <div class="chip-row" data-ck-toggle="battle">${renderMiniChips(playerStatuses)}</div>
+        </div>
+        <div class="ck-gauge" title="연산 게이지 (50+: 마법+20% / 100: 오버클럭)">
+          <span>연산</span>
+          <div class="bar-track">
+            <div class="bar-fill fill-calc" style="width: ${calcPct}%"></div>
+            <div class="bar-tick" style="left: 50%"></div>
           </div>
-        </div>
-      </div>
-
-      ${bossCalcHtml}
-
-      <div class="status-row">
-        ${masteryBonus > 0 ? `<span class="badge b-overclock">🎯 도감 숙련 +${Math.round(masteryBonus * 100)}%</span>` : ''}
-        ${combat.b9fAxiom ? `<span class="badge b-overclock">⚖️ 공리: ${combat.b9fAxiom.name}</span>` : ''}
-        ${coreCycleBadge}
-        ${combat.eternalFieldActive ? `<span class="badge b-curse">🌌 EX 심도 ${state.exDepth || 1} (×${combat.exScale.toFixed(2)})</span>` : ''}
-        ${automatonBadge}
-        ${axiomPhaseBadge}
-        ${omegaPhaseBadge}
-        ${combat.toxicFieldActive ? `<span class="badge b-curse">☠️ 독안개 심부 (+2/턴)</span>` : ''}
-        ${combat.reactorFieldActive ? `<span class="badge b-reflect">⚡ 기관실 (3턴 MP-10)</span>` : ''}
-        ${combat.cryoFieldActive ? `<span class="badge ${combat.cryoEmptyTurns > 0 ? 'b-danger' : 'b-shield'}">❄️ 영창 보존고 (연속 AP0 ${combat.cryoEmptyTurns || 0}/2)</span>` : ''}
-        ${gravityBadge}
-        ${combat.reservoirFieldActive ? `<span class="badge b-curse">🌊 저주공명 (활성 ${activeCurses})</span>` : ''}
-        ${combat.furnaceFieldActive ? `<span class="badge b-danger">🔥 소각열기 (회복-40%·화상)</span>` : ''}
-        ${silenceFieldBadge}
-        ${e.passive === 'venoma_mist' ? `<span class="badge ${combat.venomaMistLevel >= 3 ? 'b-danger' : 'b-reflect'}">🌫️ 베노마 농도 ${combat.venomaMistLevel}/3</span>` : ''}
-        ${e.passive === 'inferno_8turn_race' ? `<span class="badge ${combat.turn >= 10 ? 'b-danger' : 'b-reflect'}">🌋 소각 카운트 ${combat.turn}/11턴</span>` : ''}
-        ${e.mirageClones > 0 ? `<span class="badge b-curse">🌊 환영 분신 ${e.mirageClones}체 (-50%)</span>` : ''}
-        ${e.armorShatteredTurns > 0 ? `<span class="badge b-overclock">💥 장갑 파괴 ${e.armorShatteredTurns}턴 (피해 2배!)</span>` : ''}
-        ${e.iceShell > 0 ? `<span class="badge b-shield">🧊 빙결 갑각 ${e.iceShell}타</span>` : ''}
-        ${e.berserk ? `<span class="badge b-danger">🔥 폭주 (공격 1.75배)</span>` : ''}
-        ${combat.enemyWeakened ? `<span class="badge b-shield">❄️ 적 약화 (-30%)</span>` : ''}
-        ${e.shield > 0 ? `<span class="badge b-shield">🛡️ 적 보호막 ${e.shield}</span>` : ''}
-        ${e.reflect ? `<span class="badge b-reflect">🪞 마법 반사 활성</span>` : ''}
-        ${e.poison > 0 ? `<span class="badge b-good">☠️ 적 독 ${e.poison}</span>` : ''}
-        ${e.burn > 0 ? `<span class="badge b-reflect">🔥 적 화상 ${e.burn}</span>` : ''}
-      </div>
-
-      ${enemyPillHtml ? `<div class="enemy-dot-row">${enemyPillHtml}</div>` : ''}
-
-      <div class="intent-banner">
-        <div>🎯 다음 행동 예고: ${intent.label}</div>
-        ${dotSummaryHtml}
-        ${incomingHtml}
-      </div>
-      ${lastHitHtml}
-    </section>
-
-    <section class="card">
-      <div class="row-between" style="margin-bottom: 6px;">
-        <div>
-          <strong>AP</strong>
-          <span class="ap-diamonds">${'◆'.repeat(combat.ap)}${'◇'.repeat(Math.max(0, maxApDisplay - combat.ap))}</span>
-          <span class="muted mono">(${combat.ap})</span>
-        </div>
-        <div class="row-gap" style="flex-wrap: wrap;">
-          ${combat.chainFreeReady ? `<span class="badge b-overclock">⚡ 3타(AP1) 무료!</span>` : ''}
-          ${combat.playerTempCurse ? `<span class="badge b-curse">🧬 임시저주 (피격+20%)</span>` : ''}
-          ${combat.playerSilenced ? `<span class="badge b-danger">🔕 침묵</span>` : ''}
-          ${combat.shield > 0 ? `<span class="badge b-shield">🛡️ 보호막 ${combat.shield}</span>` : ''}
-          ${combat.guardFocus ? `<span class="badge b-shield">✨ 집중방어</span>` : ''}
-          ${combat.disruptedTurns > 0 ? `<span class="badge b-danger">⚡ 흐트러짐</span>` : ''}
-          ${combat.playerPoison > 0 ? `<span class="badge b-curse">☠️ 독 ${combat.playerPoison}</span>` : ''}
-          ${combat.playerBurn > 0 ? `<span class="badge b-reflect">🔥 화상 ${combat.playerBurn}</span>` : ''}
-          ${combat.playerChill > 0 ? `<span class="badge b-shield">❄️ 냉기 ${combat.playerChill}/3</span>` : ''}
-          ${combat.nextCritBonus > 0 ? `<span class="badge b-overclock">🎯 치명 +${Math.round(combat.nextCritBonus * 100)}%</span>` : ''}
-          ${combat.chantElixirTurns > 0 ? `<span class="badge b-shield">✨ 영창가속 ${combat.chantElixirTurns}턴(+6MP)</span>` : ''}
-          ${ocReady ? `<span class="badge b-overclock">⚡ 오버클럭!</span>` : ''}
-          ${playerPillHtml}
-        </div>
-      </div>
-
-      <div class="bar-box" style="margin-bottom: 9px;">
-        <div class="bar-head">
-          <span>연산 게이지 (50+: 마법+20% / 100: 오버클럭)</span>
           <span class="bar-val">${combat.calcGauge}/${ocAt}</span>
         </div>
-        <div class="bar-track">
-          <div class="bar-fill fill-calc" style="width: ${(combat.calcGauge / ocAt) * 100}%"></div>
-          <div class="bar-tick" style="left: 50%"></div>
-        </div>
-      </div>
+      </section>
 
       <div class="skill-grid">${skillButtonsHtml}</div>
 
-      <div class="row-gap" style="margin-top: 8px;">
-        <button type="button" class="btn btn-sm" data-action="use-skill" data-skill-id="potion" ${combat.ap < itemAp || state.potions < 1 ? 'disabled' : ''}>
-          🧪 포션(${state.potions})${freeFlask ? '·0AP' : ''}
-        </button>
-        <button type="button" class="btn btn-sm" data-action="use-skill" data-skill-id="antidote" ${combat.ap < itemAp || (state.antidotes || 0) < 1 ? 'disabled' : ''}>
-          🌿 해독(${state.antidotes || 0})
-        </button>
-        <button type="button" class="btn btn-gold end-turn-btn" style="flex: 1;" data-action="end-turn">⏭️ 턴 종료${endTurnBadges}</button>
-        <button type="button" class="btn btn-danger btn-sm" data-action="flee-combat">도주</button>
+      <div class="ck-backdrop" data-ck-close ${openPanel ? '' : 'hidden'}></div>
+
+      <div class="ck-dock">
+        ${itemDrawerHtml}
+        <div class="ck-actions">
+          ${
+            items.length > 0
+              ? `<button type="button" class="btn" data-ck-toggle="items" aria-expanded="${openPanel === 'items'}">🧪 아이템(${itemTotal})</button>`
+              : ''
+          }
+          <button type="button" class="btn btn-gold end-turn-btn" data-action="end-turn">⏭️ 턴 종료${endTurnBadges}${endTurnDots}</button>
+          <button type="button" class="btn btn-danger" data-action="flee-combat">도주</button>
+        </div>
+        <div class="ck-log">
+          <div class="ck-drawer ck-log-list" data-ck-panel="log" role="log" aria-label="전투 로그" tabindex="0" ${openPanel === 'log' ? '' : 'hidden'}>${logsHtml}</div>
+          <button type="button" class="ck-ticker" data-ck-toggle="log" aria-expanded="${openPanel === 'log'}" aria-label="전투 로그 펼치기">
+            <span class="ck-ticker-msg ${latestLog?.cls || ''}">${latestLog?.msg || '전투 기록 없음'}</span>
+            <span class="ck-ticker-more">로그 ${combat.log.length}</span>
+          </button>
+        </div>
       </div>
 
-      <div class="row-gap" style="margin-top: 6px; flex-wrap: wrap;">
-        <button type="button" class="btn btn-sm" data-action="use-skill" data-skill-id="mana_potion" ${combat.ap < itemAp || (state.manaPotions || 0) < 1 ? 'disabled' : ''}>
-          💧 마력(${state.manaPotions || 0})${freeFlask ? '·0AP' : ''}
-        </button>
-        <button type="button" class="btn btn-sm" data-action="use-skill" data-skill-id="ether_ampoule" ${combat.ap < itemAp || (state.etherAmpoules || 0) < 1 ? 'disabled' : ''}>
-          ⚗️ 에테르(${state.etherAmpoules || 0})${freeFlask ? '·0AP' : ''}
-        </button>
-        <button type="button" class="btn btn-sm" data-action="use-skill" data-skill-id="unstable_mana_drink" ${(state.unstableManaDrinks || 0) < 1 ? 'disabled' : ''}>
-          ⚡ 드링크(${state.unstableManaDrinks || 0})·0AP
-        </button>
-        <button type="button" class="btn btn-sm" data-action="use-skill" data-skill-id="chant_elixir" ${combat.ap < itemAp || (state.chantElixirs || 0) < 1 ? 'disabled' : ''}>
-          ✨ 엘릭서(${state.chantElixirs || 0})${freeFlask ? '·0AP' : ''}
-        </button>
-      </div>
-
-      <div class="log-box" aria-label="전투 로그">${logsHtml}</div>
-    </section>
+      ${battleSheetHtml}
+      ${skillSheetsHtml}
+    </div>
   `;
 
   hydrateMobArt(container);
