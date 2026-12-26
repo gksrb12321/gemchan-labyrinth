@@ -5,7 +5,7 @@
  * - Tab 3: Hidden Mutation Recipe Codex (8 recipes)
  */
 
-import { FLOOR_IDS } from '../engine/state.js';
+import { FLOOR_IDS, getFloorUnlockRequirementText, isFloorUnlocked } from '../engine/state.js';
 import { getFloorExplorationStats } from '../engine/dungeon.js';
 import {
   getClaimableCodexRewards,
@@ -55,20 +55,24 @@ export function renderCodexView(container, state, data) {
   if (tab === 'floors') {
     const rowsHtml = floorStats
       .map((f) => {
+        const unlocked = isFloorUnlocked(state, f.fId);
+        const reqText = unlocked ? '' : getFloorUnlockRequirementText(f.fId);
         const statusBadge =
-          f.fId === 'EX'
-            ? `<span class="badge b-curse mono">최고 심도 ${state.exMaxDepth || 1}</span>`
-            : f.cleared
-              ? '<span class="badge b-overclock">★ 수문장 격파</span>'
-              : '<span class="badge">미격파</span>';
+          !unlocked
+            ? `<span class="badge b-danger">🔒 잠김</span>`
+            : f.fId === 'EX'
+              ? `<span class="badge b-curse mono">최고 심도 ${state.exMaxDepth || 1}</span>`
+              : f.cleared
+                ? '<span class="badge b-overclock">★ 수문장 격파</span>'
+                : '<span class="badge">미격파</span>';
         return `
-          <div class="item-row codex-floor-row">
+          <div class="item-row codex-floor-row ${unlocked ? '' : 'locked'}">
             <div class="row-between" style="margin-bottom: 5px;">
               <div>
                 <strong>${f.fId} · ${f.meta?.name || f.fId}</strong>
                 ${statusBadge}
               </div>
-              <button type="button" class="btn btn-sm" data-action="codex-jump-floor" data-floor="${f.fId}">이동 →</button>
+              <button type="button" class="btn btn-sm" data-action="codex-jump-floor" data-floor="${f.fId}" ${unlocked ? '' : 'disabled'}>${unlocked ? '출정 →' : `🔒 ${reqText}`}</button>
             </div>
             <div class="bar-box">
               <div class="bar-head">
@@ -77,7 +81,7 @@ export function renderCodexView(container, state, data) {
               </div>
               <div class="bar-track"><div class="bar-fill fill-exp" style="width: ${f.pct}%"></div></div>
             </div>
-            <div class="muted" style="margin-top: 4px;">${f.meta?.subtitle || ''}</div>
+            <div class="muted" style="margin-top: 4px;">${unlocked ? f.meta?.subtitle || '' : reqText}</div>
           </div>
         `;
       })

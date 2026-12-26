@@ -6,7 +6,7 @@
 
 import { generateFloorLayout } from './mapGenerator.js';
 
-export const CURRENT_SAVE_VERSION = 6;
+export const CURRENT_SAVE_VERSION = 7;
 
 export const FLOOR_IDS = Object.freeze([
   'B1F',
@@ -36,6 +36,39 @@ export const DEFAULT_FLOOR_SEEDS = Object.freeze({
   EX: 11971,
 });
 
+export function isFloorUnlocked(state, floorId) {
+  const idx = FLOOR_IDS.indexOf(floorId);
+  if (idx === -1) return false;
+  if (idx === 0) return true;
+  const prevId = FLOOR_IDS[idx - 1];
+  return Boolean(state?.[`${prevId.toLowerCase()}Cleared`]);
+}
+
+export function getFloorUnlockRequirementText(floorId) {
+  const idx = FLOOR_IDS.indexOf(floorId);
+  if (idx <= 0) return '';
+  const prevId = FLOOR_IDS[idx - 1];
+  if (prevId === 'B10F') return 'B10F 최종 보스 격파 필요';
+  return `${prevId} 수문장 격파 필요`;
+}
+
+export function generateRandomSeed() {
+  const cryptoObj = globalThis.crypto;
+  if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+    try {
+      const buf = new Uint32Array(1);
+      for (let i = 0; i < 8; i += 1) {
+        cryptoObj.getRandomValues(buf);
+        const val = buf[0] >>> 0;
+        if (val !== 0) return val;
+      }
+    } catch {
+      // Fall through to Math.random fallback
+    }
+  }
+  return ((Math.floor(Math.random() * 0xffffffff) + 1) >>> 0) || 1;
+}
+
 export function markTilesVisited(floorState, x, y) {
   if (!floorState?.layout?.map) return;
   if (!floorState.visitedTiles) floorState.visitedTiles = {};
@@ -53,6 +86,7 @@ export function createFloorRunState(floorId, seed) {
     floorId,
     seed: layout.seed,
     layout,
+    needsReroll: false,
     playerPos: { x: layout.spawnPos.x, y: layout.spawnPos.y },
     visitedTiles: {},
     flags: {
@@ -72,7 +106,12 @@ export function createFloorRunState(floorId, seed) {
   return fState;
 }
 
-export function createInitialState(data, seeds = {}) {
+export function createInitialState(data, seeds) {
+  const isFixed = seeds !== undefined && seeds !== null && typeof seeds === 'object';
+  const seedMode = isFixed ? 'fixed' : 'random';
+  const pickSeed = (floorId) =>
+    isFixed ? (seeds[`seed${floorId}`] ?? DEFAULT_FLOOR_SEEDS[floorId]) : generateRandomSeed();
+
   const base = data?.statsConfig?.baseStatsLv1 || { maxHp: 80, maxMp: 50 };
   const unlockedSkills = data
     ? data.skills.filter((s) => s.unlockedByDefault).map((s) => s.id)
@@ -86,8 +125,10 @@ export function createInitialState(data, seeds = {}) {
 
   return {
     saveVersion: CURRENT_SAVE_VERSION,
-    view: 'dungeon',
-    tab: 'dungeon',
+    seedMode,
+    inDungeon: false,
+    view: 'town',
+    tab: 'town',
     inventoryTab: 'gear',
     gearSlotFilter: 'all',
     workshopSlotFilter: 'all',
@@ -113,17 +154,17 @@ export function createInitialState(data, seeds = {}) {
     exDepth: 1,
     exMaxDepth: 1,
     floorStates: {
-      B1F: createFloorRunState('B1F', seeds.seedB1F ?? DEFAULT_FLOOR_SEEDS.B1F),
-      B2F: createFloorRunState('B2F', seeds.seedB2F ?? DEFAULT_FLOOR_SEEDS.B2F),
-      B3F: createFloorRunState('B3F', seeds.seedB3F ?? DEFAULT_FLOOR_SEEDS.B3F),
-      B4F: createFloorRunState('B4F', seeds.seedB4F ?? DEFAULT_FLOOR_SEEDS.B4F),
-      B5F: createFloorRunState('B5F', seeds.seedB5F ?? DEFAULT_FLOOR_SEEDS.B5F),
-      B6F: createFloorRunState('B6F', seeds.seedB6F ?? DEFAULT_FLOOR_SEEDS.B6F),
-      B7F: createFloorRunState('B7F', seeds.seedB7F ?? DEFAULT_FLOOR_SEEDS.B7F),
-      B8F: createFloorRunState('B8F', seeds.seedB8F ?? DEFAULT_FLOOR_SEEDS.B8F),
-      B9F: createFloorRunState('B9F', seeds.seedB9F ?? DEFAULT_FLOOR_SEEDS.B9F),
-      B10F: createFloorRunState('B10F', seeds.seedB10F ?? DEFAULT_FLOOR_SEEDS.B10F),
-      EX: createFloorRunState('EX', seeds.seedEX ?? DEFAULT_FLOOR_SEEDS.EX),
+      B1F: createFloorRunState('B1F', pickSeed('B1F')),
+      B2F: createFloorRunState('B2F', pickSeed('B2F')),
+      B3F: createFloorRunState('B3F', pickSeed('B3F')),
+      B4F: createFloorRunState('B4F', pickSeed('B4F')),
+      B5F: createFloorRunState('B5F', pickSeed('B5F')),
+      B6F: createFloorRunState('B6F', pickSeed('B6F')),
+      B7F: createFloorRunState('B7F', pickSeed('B7F')),
+      B8F: createFloorRunState('B8F', pickSeed('B8F')),
+      B9F: createFloorRunState('B9F', pickSeed('B9F')),
+      B10F: createFloorRunState('B10F', pickSeed('B10F')),
+      EX: createFloorRunState('EX', pickSeed('EX')),
     },
 
     lv: 1,
@@ -139,6 +180,10 @@ export function createInitialState(data, seeds = {}) {
     etherAmpoules: 0,
     unstableManaDrinks: 0,
     chantElixirs: 0,
+    stabilizers: 0,
+    suppressants: 0,
+    pendingBlessing: null,
+    runBlessing: null,
     carryCalcGauge: 0,
     carryShield: 0,
     stepFeed: [],
@@ -163,8 +208,8 @@ export function createInitialState(data, seeds = {}) {
     },
 
     inventoryGear: [
-      { uid: 'g1', id: 'staff_novice', extraSlots: 0, engravings: [] },
-      { uid: 'g2', id: 'robe_academy', extraSlots: 0, engravings: [] },
+      { uid: 'g1', id: 'staff_novice', extraSlots: 0, enhance: 0, fractured: false, engravings: [] },
+      { uid: 'g2', id: 'robe_academy', extraSlots: 0, enhance: 0, fractured: false, engravings: [] },
     ],
     equipped: { weapon: 'g1', armor: 'g2', acc1: null, acc2: null },
     engravingsBag: [
@@ -184,10 +229,9 @@ export const EQUIP_SLOT_ORDER = Object.freeze(['weapon', 'armor', 'acc1', 'acc2'
 export function getFloorState(state, floorId = state.currentFloor || 'B1F') {
   if (!state.floorStates) state.floorStates = {};
   if (!state.floorStates[floorId]) {
-    state.floorStates[floorId] = createFloorRunState(
-      floorId,
-      DEFAULT_FLOOR_SEEDS[floorId] || 1042
-    );
+    const seed =
+      state.seedMode === 'fixed' ? (DEFAULT_FLOOR_SEEDS[floorId] || 1042) : generateRandomSeed();
+    state.floorStates[floorId] = createFloorRunState(floorId, seed);
   }
   return state.floorStates[floorId];
 }

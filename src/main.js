@@ -1,13 +1,13 @@
 /**
- * Main entry point wiring Stage 5 layered views (B1F~B10F + EX),
- * animated 1-tile step-by-step dungeon walking with guaranteed per-tile incidents,
- * live combat damage preview, supplies-only shop, codex kill milestone rewards, Ending modal, and v6 save manager.
+ * Main entry point wiring Stage 6-1 layered views (B1F~B10F + EX),
+ * floor unlocks, exit confirmation, random-seed loop, Inn blessings, Workshop enhancement,
+ * 6-tier pre-rolled relics, reward popups, Ending modal, and v7 save manager.
  */
 
 import { loadGameData, pickDialogue } from './engine/dataLoader.js';
 import { createInitialState, getFloorState, isCommonEngraving } from './engine/state.js';
 import { createSaveManager } from './engine/save.js';
-import { getEffectiveStats } from './engine/stats.js';
+import { clampVitals, getEffectiveStats } from './engine/stats.js';
 import {
   createCombatSession,
   endPlayerTurn,
@@ -16,17 +16,22 @@ import {
 } from './engine/combat.js';
 import {
   FLOOR_BASE_CHARS,
+  advanceExDepth,
   ensureNodeFloor,
   findPathAStar,
   getLinkState,
   regenerateFloor,
   resolveFloorTileEvent,
   resolveTileStepIncident,
+  returnToTown,
   stepOneTile,
   switchFloor,
 } from './engine/dungeon.js';
 import {
+  buyInnBlessing,
   buyShopItem,
+  clearFracture,
+  enhanceGear,
   equipGear,
   expandGearSlot,
   purifyEngraving,
@@ -96,7 +101,7 @@ function diffRewardItems(before, state, data) {
   if (dAnt > 0) items.push({ type: 'item', name: '연금 해독제', amount: dAnt });
 
   for (const r of (state.unidentifiedRelics || []).slice(before.relicLen)) {
-    items.push({ type: 'relic', name: r.label, amount: 1 });
+    items.push({ type: 'relic', name: r.label, rarity: r.rolledRarity, amount: 1 });
   }
   for (const g of (state.inventoryGear || []).slice(before.gearLen)) {
     const gdb = data.gearsById?.[g.id];
@@ -129,8 +134,14 @@ function buildCodexRewardItems(rewards) {
   if (rewards.gold > 0) items.push({ type: 'gold', amount: rewards.gold });
   if (rewards.shards > 0) items.push({ type: 'shards', amount: rewards.shards });
   if (rewards.catalysts > 0) items.push({ type: 'catalysts', amount: rewards.catalysts });
-  for (const label of rewards.relics || []) {
-    items.push({ type: 'relic', name: label, amount: 1 });
+  const relics = rewards.relics || [];
+  for (let i = 0; i < relics.length; i += 1) {
+    items.push({
+      type: 'relic',
+      name: relics[i],
+      rarity: rewards.relicRarities?.[i],
+      amount: 1,
+    });
   }
   return items;
 }
@@ -164,6 +175,7 @@ async function boot() {
   let state = loaded.ok && loaded.state ? loaded.state : createInitialState(data);
   let combatCtx = null;
   let lastSimReport = null;
+  const stabilizerChoices = {};
 
   // Step-by-step animated walker state (no instant teleport!)
   let walkTimer = null;
@@ -198,10 +210,39 @@ async function boot() {
     } else if (state.view === 'stats') {
       renderStatsView(mainEl, state, data);
     } else if (state.view === 'town') {
-      renderTownView(mainEl, state, data);
+      renderTownView(mainEl, state, data, { stabilizerChoices });
     } else {
       renderSystemView(mainEl, state, saveManager, lastSimReport);
     }
+  }
+
+  function requestExit(facility = 'hub', { onAfterReturn = null, title = '🚪 도시로 귀환', confirmLabel = '귀환한다' } = {}) {
+    if (combatCtx) {
+      setGem('annoyed', '잠깐! 지금 전투 중이거든? 빠지려면 도주 버튼을 눌러!');
+      return;
+    }
+    cancelWalk();
+    modal.open(
+      title,
+      '귀환하면 현재 층 탐사가 초기화됩니다. 획득한 보상은 유지됩니다.',
+      [
+        {
+          label: confirmLabel,
+          cls: 'btn-primary',
+          onSelect: () => {
+            const ret = returnToTown(state, facility);
+            if (typeof onAfterReturn === 'function') {
+              onAfterReturn(ret);
+            } else if (ret.gem) {
+              setGem(ret.gem.mood, ret.gem.text);
+            }
+            persist();
+            render();
+          },
+        },
+        { label: '취소', onSelect: () => {} },
+      ]
+    );
   }
 
   function openEndingModal() {
@@ -213,17 +254,26 @@ async function boot() {
       `축하해!! 천재 마법사 젬쨩이 지하 10층 [근원 술식 코어 '디버그 제로']의 최종 보스 [오메가 버그]를 완벽하게 디버깅 완료했어♡`,
       `• 도달 레벨: Lv.${state.lv} · 연승 기록: ${state.winStreak}연전`,
       `• 몬스터 도감 토벌: ${seenMobs}/${totalMobs}종 · EX 영원회랑 최고 심도: ${state.exMaxDepth || 1}`,
-      `이제 엔드게임 파밍 구역 [EX 심층 균열: 폐기된 영원회랑]에서 무한 심도와 전설 장비·촉매 파밍에 도전해 봐!`,
+      `이제 엔드게임 파밍 구역 [EX 심층 균열: 폐기된 영원회랑]에서 무한 심도와 전설·신화 장비·촉매 파밍에 도전해 봐!`,
     ].join('\n\n');
     modal.open('🏆 디버그 완료 — 젬쨩의 미궁도시 엔딩!', body, [
       {
         label: '🌌 EX 영원회랑으로 즉시 출정!',
         cls: 'btn-gold',
         onSelect: () => {
-          const res = switchFloor(state, 'EX');
-          if (res.gem) setGem(res.gem.mood, res.gem.text);
-          state.view = 'dungeon';
-          state.tab = 'dungeon';
+          const enterEx = () => {
+            const res = switchFloor(state, 'EX');
+            if (res.gem) setGem(res.gem.mood, res.gem.text);
+          };
+          if (state.inDungeon) {
+            requestExit('hub', {
+              title: '🌌 EX 영원회랑 출정',
+              confirmLabel: '귀환 후 EX 출정',
+              onAfterReturn: enterEx,
+            });
+            return;
+          }
+          enterEx();
           persist();
           render();
         },
@@ -232,6 +282,10 @@ async function boot() {
         label: '🏛️ 미궁도시에서 정비하기',
         cls: 'btn-primary',
         onSelect: () => {
+          if (state.inDungeon) {
+            requestExit('hub');
+            return;
+          }
           state.view = 'town';
           state.tab = 'town';
           state.townFacility = 'hub';
@@ -282,10 +336,15 @@ async function boot() {
           });
         }
         if (info.droppedRelicLabel) {
-          items.push({ type: 'relic', name: info.droppedRelicLabel, amount: 1 });
+          items.push({
+            type: 'relic',
+            name: info.droppedRelicLabel,
+            rarity: info.droppedRelicRarity,
+            amount: 1,
+          });
         }
         for (const r of extraRelics) {
-          items.push({ type: 'relic', name: r.label, amount: 1 });
+          items.push({ type: 'relic', name: r.label, rarity: r.rolledRarity, amount: 1 });
         }
         if (info.droppedSkillBook) {
           items.push({
@@ -405,7 +464,14 @@ async function boot() {
         source: 'chest',
         mode: 'toast',
         title: '바닥 유물 발굴!',
-        items: [{ type: 'relic', name: inc.relicLabel || '미감정 유물', amount: 1 }],
+        items: [
+          {
+            type: 'relic',
+            name: inc.relicLabel || '미감정 유물',
+            rarity: inc.relicRarity,
+            amount: 1,
+          },
+        ],
       });
     }
 
@@ -420,7 +486,7 @@ async function boot() {
   }
 
   function executeNextWalkStep(floorId) {
-    if (combatCtx || state.view !== 'dungeon' || state.currentFloor !== floorId || walkQueue.length === 0) {
+    if (!state.inDungeon || combatCtx || state.view !== 'dungeon' || state.currentFloor !== floorId || walkQueue.length === 0) {
       cancelWalk();
       render();
       return;
@@ -454,7 +520,7 @@ async function boot() {
   }
 
   function handleTapTile(tx, ty) {
-    if (combatCtx) return;
+    if (!state.inDungeon || combatCtx) return;
     const floorId = state.currentFloor || 'B1F';
     const fState = ensureNodeFloor(state, floorId);
     const { x: px, y: py } = fState.playerPos;
@@ -481,7 +547,7 @@ async function boot() {
   }
 
   function handleStepDir(dx, dy) {
-    if (combatCtx) return;
+    if (!state.inDungeon || combatCtx) return;
     const floorId = state.currentFloor || 'B1F';
     const fState = ensureNodeFloor(state, floorId);
     const { x: px, y: py } = fState.playerPos;
@@ -511,6 +577,10 @@ async function boot() {
   function openView(nextView, { facility = null } = {}) {
     if (combatCtx) {
       setGem('annoyed', '잠깐! 지금 전투 중이거든? 빠지려면 도주 버튼을 눌러!');
+      return;
+    }
+    if (nextView === 'town' && state.inDungeon) {
+      requestExit(facility || 'hub');
       return;
     }
     cancelWalk();
@@ -546,9 +616,7 @@ async function boot() {
       return;
     }
     if (action === 'town-facility') {
-      state.townFacility = target.dataset.facility;
-      persist();
-      render();
+      openView('town', { facility: target.dataset.facility });
       return;
     }
     if (action === 'inv-tab') {
@@ -576,10 +644,19 @@ async function boot() {
       return;
     }
     if (action === 'codex-jump-floor') {
+      if (combatCtx) {
+        setGem('annoyed', '잠깐! 지금 전투 중이거든? 빠지려면 도주 버튼을 눌러!');
+        return;
+      }
       cancelWalk();
       const res = switchFloor(state, target.dataset.floor);
       if (res.gem) setGem(res.gem.mood, res.gem.text);
-      openView('dungeon');
+      if (!res.ok) {
+        render();
+        return;
+      }
+      persist();
+      render();
       return;
     }
     if (action === 'claim-codex-reward') {
@@ -631,24 +708,44 @@ async function boot() {
       render();
       return;
     }
+    if (action === 'descend-next-floor') {
+      const nextFloor = target.dataset.floor;
+      const curState = state.floorStates?.[state.currentFloor];
+      if (!state.inDungeon || !curState?.flags?.bossDead || !nextFloor) return;
+      requestExit('hub', {
+        title: `⬇️ ${nextFloor}로 내려가기`,
+        confirmLabel: `${nextFloor} 출정`,
+        onAfterReturn: () => {
+          const res = switchFloor(state, nextFloor);
+          if (res.gem) setGem(res.gem.mood, res.gem.text);
+        },
+      });
+      return;
+    }
     if (action === 'regen-floor') {
       cancelWalk();
+      if (state.inDungeon) {
+        setGem('annoyed', '탐사 중에는 층 구조를 바꿀 수 없어! 도시로 귀환한 뒤 다시 출정해 줘~');
+        render();
+        return;
+      }
       const res = regenerateFloor(state, state.currentFloor);
-      setGem(
-        res.gem?.mood || 'smug',
-        pickDialogue(data, 'explore_enter', { fallback: res.gem?.text || '' })
-      );
+      if (res.ok) {
+        setGem(
+          res.gem?.mood || 'smug',
+          pickDialogue(data, 'explore_enter', { fallback: res.gem?.text || '' })
+        );
+      } else if (res.gem) {
+        setGem(res.gem.mood, res.gem.text);
+      }
       persist();
       render();
       return;
     }
     if (action === 'next-ex-depth') {
       cancelWalk();
-      const res = regenerateFloor(state, 'EX');
-      setGem(
-        'overclock',
-        `EX 심층 균열 [심도 ${state.exDepth || 1}] 새 구역 전개!! (${res.layoutLabel}) 파수 기둥을 꺾으면 심도가 더 깊어져♡`
-      );
+      const res = advanceExDepth(state);
+      if (res.gem) setGem(res.gem.mood, res.gem.text);
       persist();
       render();
       return;
@@ -720,6 +817,13 @@ async function boot() {
       render();
       return;
     }
+    if (action === 'buy-blessing') {
+      const res = buyInnBlessing(state, target.dataset.blessingId);
+      if (res.gem) setGem(res.gem.mood, res.gem.text);
+      persist();
+      render();
+      return;
+    }
     if (action === 'buy-shop') {
       const res = buyShopItem(state, data, target.dataset.shopId);
       if (res.gem) setGem(res.gem.mood, res.gem.text);
@@ -755,6 +859,30 @@ async function boot() {
     if (action === 'expand-slot') {
       const res = expandGearSlot(state, data, target.dataset.gearUid);
       if (res.gem) setGem(res.gem.mood, res.gem.text);
+      persist();
+      render();
+      return;
+    }
+    if (action === 'enhance-gear') {
+      const uid = target.dataset.gearUid;
+      const expectedLevel = Number(target.dataset.expectedLevel);
+      const res = enhanceGear(state, data, uid, {
+        expectedLevel,
+        useStabilizer: Boolean(stabilizerChoices[uid]),
+      });
+      if (res.gem) setGem(res.gem.mood, res.gem.text);
+      if (res.ok && res.usedStabilizer && (state.stabilizers || 0) < 1) {
+        delete stabilizerChoices[uid];
+      }
+      clampVitals(state, data);
+      persist();
+      render();
+      return;
+    }
+    if (action === 'clear-fracture') {
+      const res = clearFracture(state, data, target.dataset.gearUid);
+      if (res.gem) setGem(res.gem.mood, res.gem.text);
+      clampVitals(state, data);
       persist();
       render();
       return;
@@ -799,7 +927,7 @@ async function boot() {
           const gdb = data.gearsById?.[res.itemId];
           if (gdb) {
             items.push({ type: 'gear', name: gdb.name, rarity: gdb.rarity, desc: gdb.passive });
-            if (['희귀', '영웅', '전설'].includes(gdb.rarity)) isRare = true;
+            if (['희귀', '영웅', '전설', '신화'].includes(gdb.rarity)) isRare = true;
           }
         } else {
           const edb = data.engravingsById?.[res.itemId];
@@ -820,21 +948,44 @@ async function boot() {
       return;
     }
     if (action === 'dismantle-gear') {
-      const res = dismantleGear(state, data, target.dataset.gearUid);
-      if (res.gem) setGem(res.gem.mood, res.gem.text);
-      if (res.ok) {
-        showRewardPopup({
-          source: 'event',
-          mode: 'toast',
-          title: '장비 분해 완료',
-          items: [
-            { type: 'gold', amount: res.gold },
-            { type: 'shards', amount: res.shards },
-          ],
-        });
+      const uid = target.dataset.gearUid;
+      const runDismantle = () => {
+        const res = dismantleGear(state, data, uid);
+        if (res.gem) setGem(res.gem.mood, res.gem.text);
+        if (res.ok) {
+          delete stabilizerChoices[uid];
+          showRewardPopup({
+            source: 'event',
+            mode: 'toast',
+            title: '장비 분해 완료',
+            items: [
+              { type: 'gold', amount: res.gold },
+              { type: 'shards', amount: res.shards },
+            ],
+          });
+        }
+        clampVitals(state, data);
+        persist();
+        render();
+      };
+      const gear = state.inventoryGear.find((g) => g.uid === uid);
+      const db = gear ? data.gearsById?.[gear.id] : null;
+      const isEquipped = Object.values(state.equipped || {}).includes(uid);
+      if (!state.inDungeon && gear && !isEquipped && ((gear.enhance || 0) > 0 || db?.rarity === '신화')) {
+        const tags = [];
+        if ((gear.enhance || 0) > 0) tags.push(`+${gear.enhance} 조율`);
+        if (db?.rarity === '신화') tags.push('신화 등급');
+        modal.open(
+          '⚠️ 귀중한 장비 분해 확인',
+          `[${db?.name || gear.id}] (${tags.join(' · ')})을(를) 정말 분해할까?\n조율 비용은 환급되지 않고 장착 각인만 보관함으로 반환돼.`,
+          [
+            { label: '분해한다', cls: 'btn-danger', onSelect: runDismantle },
+            { label: '취소', onSelect: () => {} },
+          ]
+        );
+        return;
       }
-      persist();
-      render();
+      runDismantle();
       return;
     }
 
@@ -878,25 +1029,14 @@ async function boot() {
           onSelect: () => {
             cancelWalk();
             saveManager.clear();
-            state = createInitialState(data, {
-              seedB1F: 1000 + Math.floor(Math.random() * 8000),
-              seedB2F: 2000 + Math.floor(Math.random() * 8000),
-              seedB3F: 3000 + Math.floor(Math.random() * 8000),
-              seedB4F: 4000 + Math.floor(Math.random() * 8000),
-              seedB5F: 5000 + Math.floor(Math.random() * 8000),
-              seedB6F: 6000 + Math.floor(Math.random() * 8000),
-              seedB7F: 7000 + Math.floor(Math.random() * 8000),
-              seedB8F: 8000 + Math.floor(Math.random() * 8000),
-              seedB9F: 9000 + Math.floor(Math.random() * 8000),
-              seedB10F: 10000 + Math.floor(Math.random() * 8000),
-              seedEX: 11000 + Math.floor(Math.random() * 8000),
-            });
+            state = createInitialState(data);
+            for (const key of Object.keys(stabilizerChoices)) delete stabilizerChoices[key];
             combatCtx = null;
             persist();
             setGem(
               'smug',
               pickDialogue(data, 'explore_enter', {
-                fallback: '새 구조의 B1F~B10F + EX 미궁으로 새 출발! 한 칸씩 밟아 가며 파밍해 보자♡',
+                fallback: '새 구조의 B1F~B10F + EX 미궁으로 새 출발! 도시에서 정비하고 원하는 층으로 출정해 보자♡',
               })
             );
             render();
@@ -908,6 +1048,12 @@ async function boot() {
   });
 
   mainEl.addEventListener('change', (ev) => {
+    const stab = ev.target.closest('[data-action="toggle-stabilizer"]');
+    if (stab) {
+      stabilizerChoices[stab.dataset.gearUid] = Boolean(stab.checked);
+      render();
+      return;
+    }
     const sel = ev.target.closest('[data-action="equip-skill-select"]');
     if (!sel) return;
     const res = equipSkillToSlot(state, data, Number(sel.dataset.slotIndex), sel.value);
@@ -919,7 +1065,7 @@ async function boot() {
   setGem(
     'smug',
     pickDialogue(data, 'explore_enter', {
-      fallback: 'Stage 5.5 완성!! 미니 EXP 바, 보상 팝업·레벨업 배너, 상황별 대사, 마력 회복 포션 4종까지 싹 다 챙겨 뒀어♡',
+      fallback: 'Stage 6-1 완성!! 층 해금 출정, 랜덤 시드 루프, 술식 조율 강화, 6등급 신화 유물까지 준비 완료♡',
     })
   );
   render();

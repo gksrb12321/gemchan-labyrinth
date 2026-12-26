@@ -10,7 +10,7 @@
       "shards": 32,
       "exp": 55,
       "passive": "mimic_ambush",
-      "passiveDesc": "기습 물기 선제 패턴 · 처치 시 고급 각인 + 미감정 유물 100%",
+      "passiveDesc": "기습 물기 선제 패턴 · 처치 시 높은 확률로 미감정 유물 드랍",
       "pattern": [
         {
           "type": "heavy",
@@ -40,7 +40,7 @@
       "shards": 20,
       "exp": 45,
       "passive": "gremlin_loot_flee",
-      "passiveDesc": "피격마다 골드+8 · 파편+3 드랍! 3턴 종료 시 도주 (처치 시 촉매 확률)",
+      "passiveDesc": "피격마다 골드+3 · 파편+1 드랍! 3턴 종료 시 도주 (처치 시 촉매 확률)",
       "escapeTurn": 3,
       "pattern": [
         {

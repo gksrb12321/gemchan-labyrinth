@@ -17,16 +17,33 @@ export const SLOT_META_BY_KEY = Object.freeze({
   acc: GEAR_SLOTS[2],
 });
 
+export const RARITY_META = Object.freeze({
+  일반: { key: 'common', color: '#FFFFFF', cls: 'rarity-common' },
+  고급: { key: 'uncommon', color: '#54D88A', cls: 'rarity-uncommon' },
+  희귀: { key: 'rare', color: '#6AA9FF', cls: 'rarity-rare' },
+  영웅: { key: 'epic', color: '#C08BFF', cls: 'rarity-epic' },
+  전설: { key: 'legendary', color: '#FF963D', cls: 'rarity-legendary' },
+  신화: { key: 'mythic', color: '#FF525F', cls: 'rarity-mythic' },
+});
+
 export const RARITY_BADGE_CLASS = Object.freeze({
-  일반: '',
-  고급: 'b-good',
-  희귀: 'b-shield',
-  영웅: 'b-curse',
-  전설: 'b-overclock',
+  일반: 'rarity-common',
+  고급: 'rarity-uncommon',
+  희귀: 'rarity-rare',
+  영웅: 'rarity-epic',
+  전설: 'rarity-legendary',
+  신화: 'rarity-mythic',
 });
 
 export function getRarityBadgeClass(rarity) {
   return RARITY_BADGE_CLASS[rarity] || '';
+}
+
+export function formatGearTitleHtml(db, gear) {
+  const enh = Math.max(0, Math.trunc(Number(gear?.enhance) || 0));
+  const enhBadge = enh > 0 ? ` <span class="badge b-overclock mono">+${enh}</span>` : '';
+  const fracBadge = gear?.fractured ? ' <span class="badge b-danger">⚠️ 균열</span>' : '';
+  return `<strong>${db?.name || gear?.id || ''}</strong>${enhBadge}${fracBadge}`;
 }
 
 export function renderSocketDotsHtml(used, max) {
@@ -61,6 +78,9 @@ export function renderEquippedPaperdollHtml(state, data, { filterAction = 'gear-
       const maxSlots = db ? db.slots + (gear.extraSlots || 0) : 0;
       const isFocused = activeFilter === ps.filterKey;
       const rCls = db ? getRarityBadgeClass(db.rarity) : '';
+      const enh = Math.max(0, Math.trunc(Number(gear?.enhance) || 0));
+      const enhSuffix = enh > 0 ? ` +${enh}` : '';
+      const fracTag = gear?.fractured ? ' <span class="c-red">⚠️</span>' : '';
 
       return `
         <button type="button" class="paperdoll-slot ${db ? 'filled' : 'empty'} ${isFocused ? 'active' : ''}" data-action="${filterAction}" data-slot="${ps.filterKey}">
@@ -68,7 +88,7 @@ export function renderEquippedPaperdollHtml(state, data, { filterAction = 'gear-
             <span>${ps.icon} ${ps.label}</span>
             ${db ? `<span class="badge ${rCls}" style="padding: 1px 5px; font-size: 9.5px;">${db.rarity}</span>` : '<span class="muted" style="font-size: 10px;">빈칸</span>'}
           </div>
-          <div class="paperdoll-name">${db ? db.name : '미장착'}</div>
+          <div class="paperdoll-name">${db ? `${db.name}${enhSuffix}${fracTag}` : '미장착'}</div>
           <div class="paperdoll-foot">
             ${db ? `${renderSocketDotsHtml((gear.engravings || []).length, maxSlots)} <span class="muted mono">${(gear.engravings || []).length}/${maxSlots}</span>` : '<span class="muted">탭하여 필터</span>'}
           </div>

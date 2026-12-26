@@ -5,6 +5,7 @@
 
 import { getAllEquippedEngravings, hasGear, isActiveCurse, nextUid } from './state.js';
 import { clampVitals, getEffectiveStats } from './stats.js';
+import { grantUnidentifiedRelic } from './appraiser.js';
 
 export function resolveDungeonEvent({
   eventId,
@@ -149,7 +150,14 @@ export function resolveDungeonEvent({
             state.potions -= 1;
             markDone();
             floorState.flags.seniorHelped = true;
-            state.inventoryGear.push({ uid: nextUid(state, 'g'), id: 'dagger_mana', extraSlots: 0, engravings: [] });
+            state.inventoryGear.push({
+              uid: nextUid(state, 'g'),
+              id: 'dagger_mana',
+              extraSlots: 0,
+              enhance: 0,
+              fractured: false,
+              engravings: [],
+            });
             return {
               type: 'message',
               gem: { mood: 'smug', text: '어휴, 햇병아리한테 살려 달라고 매달리는 꼴 좀 봐~ 대신 [마력 전도 단검] 챙겼으니까 퉁 쳐 줄게♡' },
@@ -225,13 +233,16 @@ export function resolveDungeonEvent({
             markDone();
             state.hp -= 18;
             state.shards += 22;
-            state.unidentifiedRelics.push({
-              uid: nextUid(state, 'r'),
-              kind: 'engraving',
-              source: 'event',
-              floorId,
-              label: '제단의 미감정 각인 결정',
-            });
+            grantUnidentifiedRelic(
+              state,
+              {
+                kind: 'engraving',
+                source: 'event',
+                floorId,
+                label: '제단의 미감정 각인 결정',
+              },
+              rng
+            );
             return {
               type: 'message',
               gem: { mood: 'overclock', text: '아야... 근데 제단에서 묵직한 미감정 각인 결정이 떨어졌어! 감정소 가서 까 보자♡' },
@@ -266,13 +277,16 @@ export function resolveDungeonEvent({
             state.mp -= 18;
             if (rng() < 0.75) {
               state.gold += 75;
-              state.unidentifiedRelics.push({
-                uid: nextUid(state, 'r'),
-                kind: 'relic_box',
-                source: 'purple',
-                floorId,
-                label: '변환로 연성 상자',
-              });
+              grantUnidentifiedRelic(
+                state,
+                {
+                  kind: 'relic_box',
+                  source: 'purple',
+                  floorId,
+                  label: '변환로 연성 상자',
+                },
+                rng
+              );
               return {
                 type: 'message',
                 gem: { mood: 'happy', text: '짜잔! MP 살짝 넣었더니 75골드랑 연성 상자까지 뽑아냈어♡' },
@@ -324,16 +338,19 @@ export function resolveDungeonEvent({
               return {
                 type: 'combat',
                 mobId: 'mimic_greed',
-                gem: { mood: 'panic', text: '꺄악!! 상자에 이빨이 달렸잖아?! 탐욕의 미믹이다!! 잡으면 고급 각인 100%야!!' },
+                gem: { mood: 'panic', text: '꺄악!! 상자에 이빨이 달렸잖아?! 탐욕의 미믹이다!! 잡으면 대박 보상이야!' },
               };
             }
-            state.unidentifiedRelics.push({
-              uid: nextUid(state, 'r'),
-              kind: 'gear',
-              source: 'chest',
-              floorId,
-              label: '쌍둥이 상자의 미감정 장비',
-            });
+            grantUnidentifiedRelic(
+              state,
+              {
+                kind: 'gear',
+                source: 'chest',
+                floorId,
+                label: '쌍둥이 상자의 미감정 장비',
+              },
+              rng
+            );
             state.shards += 20;
             return {
               type: 'message',
@@ -438,13 +455,16 @@ export function resolveDungeonEvent({
           cls: 'btn-gold',
           action: () => {
             markDone();
-            state.unidentifiedRelics.push({
-              uid: nextUid(state, 'r'),
-              kind: 'gear',
-              source: 'chest',
-              floorId,
-              label: `${floorId} 진열장 미감정 장비`,
-            });
+            grantUnidentifiedRelic(
+              state,
+              {
+                kind: 'gear',
+                source: 'chest',
+                floorId,
+                label: `${floorId} 진열장 미감정 장비`,
+              },
+              rng
+            );
             if (rng() < 0.35) {
               return {
                 type: 'combat',
@@ -477,13 +497,16 @@ export function resolveDungeonEvent({
             markDone();
             state.gold += 50;
             state.shards += 20;
-            state.unidentifiedRelics.push({
-              uid: nextUid(state, 'r'),
-              kind: 'engraving',
-              source: 'event',
-              floorId,
-              label: '석상의 미감정 각인',
-            });
+            grantUnidentifiedRelic(
+              state,
+              {
+                kind: 'engraving',
+                source: 'event',
+                floorId,
+                label: '석상의 미감정 각인',
+              },
+              rng
+            );
             return {
               type: 'message',
               gem: { mood: 'smug', text: '푸흡~ 당연하지! 이 천재 젬쨩님 앞에서 기본 술식 규칙으로 퀴즈를 내? 보상 싹 챙겨 갈게♡' },
@@ -520,13 +543,16 @@ export function resolveDungeonEvent({
           action: () => {
             markDone();
             state.gold -= 35;
-            state.unidentifiedRelics.push({
-              uid: nextUid(state, 'r'),
-              kind: 'relic_box',
-              source: 'purple',
-              floorId,
-              label: '암시장 특가 유물 보따리',
-            });
+            grantUnidentifiedRelic(
+              state,
+              {
+                kind: 'relic_box',
+                source: 'purple',
+                floorId,
+                label: '암시장 특가 유물 보따리',
+              },
+              rng
+            );
             return {
               type: 'message',
               gem: { mood: 'happy', text: '35골드에 유물 보따리면 완전 남는 장사지~ 감정소 가서 뜯어 보자!' },
@@ -640,13 +666,16 @@ export function resolveDungeonEvent({
             markDone();
             if (!nimble) state.hp = Math.max(1, state.hp - 20);
             state.gold += 85;
-            state.unidentifiedRelics.push({
-              uid: nextUid(state, 'r'),
-              kind: 'gear',
-              source: 'chest',
-              floorId,
-              label: `${floorId} 붕괴 창고 미감정 장비`,
-            });
+            grantUnidentifiedRelic(
+              state,
+              {
+                kind: 'gear',
+                source: 'chest',
+                floorId,
+                label: `${floorId} 붕괴 창고 미감정 장비`,
+              },
+              rng
+            );
             return {
               type: 'message',
               gem: {
@@ -817,13 +846,16 @@ export function resolveDungeonEvent({
           action: () => {
             markDone();
             state.potions -= 1;
-            state.unidentifiedRelics.push({
-              uid: nextUid(state, 'r'),
-              kind: 'gear',
-              source: 'chest',
-              floorId,
-              label: '후배가 주운 미감정 장비',
-            });
+            grantUnidentifiedRelic(
+              state,
+              {
+                kind: 'gear',
+                source: 'chest',
+                floorId,
+                label: '후배가 주운 미감정 장비',
+              },
+              rng
+            );
             const nextRec = (data?.mutationRecipes || []).find(
               (r) => !(state.codex?.discoveredMutations || []).includes(r.id)
             );
@@ -866,7 +898,7 @@ export function resolveDungeonEvent({
       body: '검은 갑주의 기사가 웅얼거린다. "저주를 품은 자여... 나의 맹세를 이겨 낼 자격이 있는가?"',
       choices: [
         {
-          label: '⚔️ 기사의 저주와 맞붙는다! (전투 → 승리 시 심연의 촉매 +1 & 80G)',
+          label: '⚔️ 기사의 저주와 맞붙는다! (전투 → 승리 시 심연의 촉매 +1 & 32G)',
           cls: 'btn-danger',
           action: () => {
             markDone();
@@ -877,7 +909,7 @@ export function resolveDungeonEvent({
               gem: { mood: 'overclock', text: '좋아, 저주 덩어리째로 박살 내고 촉매 뜯어 가자!!' },
               onWin: () => {
                 state.catalysts += 1;
-                state.gold += 80;
+                state.gold += 32;
               },
             };
           },
@@ -891,13 +923,16 @@ export function resolveDungeonEvent({
           action: () => {
             markDone();
             state.shards += 30;
-            state.unidentifiedRelics.push({
-              uid: nextUid(state, 'r'),
-              kind: 'engraving',
-              source: 'event',
-              floorId,
-              label: '고대 기사의 각인 결정',
-            });
+            grantUnidentifiedRelic(
+              state,
+              {
+                kind: 'engraving',
+                source: 'event',
+                floorId,
+                label: '고대 기사의 각인 결정',
+              },
+              rng
+            );
             return {
               type: 'message',
               gem: { mood: 'smug', text: '저주 파장 맞춰 줬더니 순순히 각인 결정 내놓네~ 역시 나야♡' },
@@ -917,7 +952,7 @@ export function resolveDungeonEvent({
       body: '"제발 내 실험체 버그 좀 잡아 줘! 폭주 술식만 셧다운해 주면 연구비랑 유물 보따리 다 줄게!"',
       choices: [
         {
-          label: '🧪 실험체 디버깅 수락! (전투 → +110G + 유물 보따리)',
+          label: '🧪 실험체 디버깅 수락! (전투 → +44G + 유물 보따리)',
           cls: 'btn-primary',
           action: () => {
             markDone();
@@ -933,16 +968,19 @@ export function resolveDungeonEvent({
               type: 'combat',
               mobId: targetMob,
               floorId,
-              gem: { mood: 'smug', text: '후배 연구원 버그 처리쯤이야~ 보상 110골드 꼭 준비해 두라구!' },
+              gem: { mood: 'smug', text: '후배 연구원 버그 처리쯤이야~ 보상 44골드 꼭 준비해 두라구!' },
               onWin: () => {
-                state.gold += 110;
-                state.unidentifiedRelics.push({
-                  uid: nextUid(state, 'r'),
-                  kind: 'relic_box',
-                  source: 'purple',
-                  floorId,
-                  label: '연구원의 보답 유물 보따리',
-                });
+                state.gold += 44;
+                grantUnidentifiedRelic(
+                  state,
+                  {
+                    kind: 'relic_box',
+                    source: 'purple',
+                    floorId,
+                    label: '연구원의 보답 유물 보따리',
+                  },
+                  rng
+                );
               },
             };
           },
@@ -1010,13 +1048,16 @@ export function resolveDungeonEvent({
             markDone();
             if (rng() < 0.55) {
               state.catalysts += 1;
-              state.unidentifiedRelics.push({
-                uid: nextUid(state, 'r'),
-                kind: 'relic_box',
-                source: 'purple',
-                floorId,
-                label: '아공간 균열 유물 보따리',
-              });
+              grantUnidentifiedRelic(
+                state,
+                {
+                  kind: 'relic_box',
+                  source: 'purple',
+                  floorId,
+                  label: '아공간 균열 유물 보따리',
+                },
+                rng
+              );
               return {
                 type: 'message',
                 gem: { mood: 'overclock', text: '대박!! 아공간에서 [심연의 촉매 +1]이랑 유물 보따리 통째로 낚아챘어♡' },

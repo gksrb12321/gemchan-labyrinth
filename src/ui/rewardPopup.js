@@ -26,6 +26,7 @@ const RARITIES = {
   rare: '희귀',
   epic: '영웅',
   legendary: '전설',
+  mythic: '신화',
 };
 
 const SOURCES = {

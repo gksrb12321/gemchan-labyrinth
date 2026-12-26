@@ -115,6 +115,13 @@ export function getSkillLearnEligibility(state, data, skillId) {
 }
 
 export function learnSkill(state, data, skillId) {
+  if (state?.inDungeon) {
+    return {
+      ok: false,
+      reason: 'in_dungeon',
+      gem: { mood: 'annoyed', text: '던전 탐사 중엔 도서관을 이용할 수 없어! 도시로 귀환한 뒤에 이용해 줘~' },
+    };
+  }
   const elig = getSkillLearnEligibility(state, data, skillId);
   const { skill } = elig;
   if (elig.blockReason === 'unknown_skill') return { ok: false, reason: 'unknown_skill' };
@@ -176,6 +183,13 @@ export function learnSkill(state, data, skillId) {
 }
 
 export function equipSkillToSlot(state, data, slotIndex, skillId) {
+  if (state?.inDungeon) {
+    return {
+      ok: false,
+      reason: 'in_dungeon',
+      gem: { mood: 'annoyed', text: '던전 탐사 중엔 전투 술식 슬롯을 바꿀 수 없어! 도시로 귀환한 뒤에 이용해 줘~' },
+    };
+  }
   const maxSlots = data.maxEquippedSkills || 4;
   if (slotIndex < 0 || slotIndex >= maxSlots) {
     return { ok: false, reason: 'invalid_slot' };

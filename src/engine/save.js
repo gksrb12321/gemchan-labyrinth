@@ -1,5 +1,5 @@
 /**
- * Versioned Save Manager (v6) with safe localStorage fallback and v1~v5 seamless migration.
+ * Versioned Save Manager (v7) with safe localStorage fallback and v1~v6 seamless migration.
  */
 
 import {
@@ -8,18 +8,73 @@ import {
   FLOOR_IDS,
   createFloorRunState,
   createInitialState,
+  generateRandomSeed,
+  isFloorUnlocked,
   markTilesVisited,
   nextUid,
 } from './state.js';
+import { clampVitals } from './stats.js';
+import {
+  BUCKET_TO_RARITY,
+  RELIC_KINDS,
+  getAppraisalDistribution,
+  rollAppraisalBucket,
+} from './appraiser.js';
+import { createSeededRng } from './mapGenerator.js';
 
-export const SAVE_KEY = 'gemchan_labyrinth_save_v6';
+export const SAVE_KEY = 'gemchan_labyrinth_save_v7';
 export const LEGACY_SAVE_KEYS = [
+  'gemchan_labyrinth_save_v6',
   'gemchan_labyrinth_save_v5',
   'gemchan_labyrinth_save_v4',
   'gemchan_labyrinth_save_v3',
   'gemchan_labyrinth_save_v2',
   'gemchan_labyrinth_b1f_v2',
 ];
+
+const VALID_VIEWS = new Set(['dungeon', 'town', 'system', 'inventory', 'stats']);
+const VALID_BLESSING_IDS = new Set(['meal', 'warmup']);
+const VALID_RELIC_KINDS = new Set(RELIC_KINDS);
+
+function fnv1a32(str) {
+  let h = 0x811c9dc5;
+  const text = String(str);
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function hasFloorProgress(floorState) {
+  if (!floorState) return false;
+  const flags = floorState.flags || {};
+  if (
+    flags.gateOpen ||
+    flags.springUsed ||
+    flags.eliteDead ||
+    flags.bossDead ||
+    flags.chestOpen ||
+    flags.seniorHelped ||
+    (flags.dispenserHeat || 0) > 0
+  ) {
+    return true;
+  }
+  if (Object.keys(flags.clearedTiles || {}).length > 0) return true;
+  if (Object.keys(flags.mobsCleared || {}).length > 0) return true;
+  if (Object.keys(flags.stepIncidents || {}).length > 0) return true;
+  if (Object.keys(flags.roomsEntered || {}).length > 1) return true;
+  if (Object.keys(floorState.visitedTiles || {}).length > 1) return true;
+  if (
+    floorState.playerPos &&
+    floorState.layout?.spawnPos &&
+    (floorState.playerPos.x !== floorState.layout.spawnPos.x ||
+      floorState.playerPos.y !== floorState.layout.spawnPos.y)
+  ) {
+    return true;
+  }
+  return false;
+}
 
 function bytesToBase64(bytes) {
   if (typeof Buffer !== 'undefined') {
@@ -59,31 +114,30 @@ export function migrateSaveState(raw, data) {
     throw new Error('saveVersion이 누락되었거나 올바르지 않습니다.');
   }
 
-  const defaults = createInitialState(data);
+  const src = structuredClone(raw);
+  const sourceVersion = src.saveVersion;
+  const defaults = createInitialState(data, {});
   const migrated = {
     ...defaults,
-    ...raw,
+    ...src,
     saveVersion: CURRENT_SAVE_VERSION,
     equipped: {
       ...defaults.equipped,
-      ...(raw.equipped || {}),
+      ...(src.equipped || {}),
     },
     materials: {
       ...defaults.materials,
-      ...(raw.materials || {}),
+      ...(src.materials || {}),
     },
   };
 
-  if (!raw.view) {
-    if (raw.tab === 'workshop') {
-      migrated.view = 'town';
-      migrated.townFacility = 'workshop';
-    } else if (['dungeon', 'town', 'system', 'inventory', 'stats'].includes(raw.tab)) {
-      migrated.view = raw.tab;
-    } else {
-      migrated.view = 'dungeon';
-    }
+  migrated.seedMode =
+    sourceVersion <= 6 ? 'random' : src.seedMode === 'fixed' ? 'fixed' : 'random';
+
+  if (migrated.endingCleared) {
+    migrated.b10fCleared = true;
   }
+
   if (!migrated.inventoryTab) migrated.inventoryTab = 'gear';
   if (!['all', 'weapon', 'armor', 'acc'].includes(migrated.gearSlotFilter)) migrated.gearSlotFilter = 'all';
   if (!['all', 'weapon', 'armor', 'acc'].includes(migrated.workshopSlotFilter)) migrated.workshopSlotFilter = 'all';
@@ -93,50 +147,126 @@ export function migrateSaveState(raw, data) {
   if (!migrated.shopFilter) migrated.shopFilter = 'all';
   if (!FLOOR_IDS.includes(migrated.currentFloor)) migrated.currentFloor = 'B1F';
 
-  migrated.floorStates = migrated.floorStates || {};
-  for (const fId of FLOOR_IDS) {
-    const existing = migrated.floorStates[fId];
-    if (!existing || !existing.layout?.map) {
-      migrated.floorStates[fId] = createFloorRunState(fId, DEFAULT_FLOOR_SEEDS[fId]);
+  // Resolve view, tab, and inDungeon strictly per v6-or-earlier vs v7 rules
+  if (sourceVersion <= 6) {
+    const rawWasDungeon = src.view === 'dungeon' || (!src.view && src.tab === 'dungeon');
+    if (!src.view && src.tab === 'workshop') {
+      migrated.townFacility = 'workshop';
+    }
+    if (rawWasDungeon && isFloorUnlocked(migrated, migrated.currentFloor)) {
+      migrated.inDungeon = true;
+      migrated.view = 'dungeon';
+      migrated.tab = 'dungeon';
     } else {
-      existing.flags = {
-        gateOpen: false,
-        springUsed: false,
-        eliteDead: false,
-        bossDead: false,
-        chestOpen: false,
-        dispenserHeat: 0,
-        seniorHelped: false,
-        clearedTiles: {},
-        mobsCleared: {},
-        stepIncidents: {},
-        ...(existing.flags || {}),
-      };
-      if (!existing.visitedTiles || typeof existing.visitedTiles !== 'object') {
-        existing.visitedTiles = {};
-        if (existing.playerPos) {
-          markTilesVisited(existing, existing.playerPos.x, existing.playerPos.y);
-        }
+      migrated.inDungeon = false;
+      migrated.view = 'town';
+      migrated.tab = 'town';
+    }
+  } else {
+    if (!src.view) {
+      if (src.tab === 'workshop') {
+        migrated.view = 'town';
+        migrated.townFacility = 'workshop';
+      } else if (VALID_VIEWS.has(src.tab)) {
+        migrated.view = src.tab;
+      } else {
+        migrated.view = 'town';
+      }
+    } else if (!VALID_VIEWS.has(migrated.view)) {
+      migrated.view = 'town';
+    }
+    migrated.tab = migrated.view;
+    migrated.inDungeon = Boolean(src.inDungeon && isFloorUnlocked(migrated, migrated.currentFloor));
+  }
+
+  const rawFloors = src.floorStates && typeof src.floorStates === 'object' ? src.floorStates : {};
+  migrated.floorStates = {};
+  for (const fId of FLOOR_IDS) {
+    const existing = rawFloors[fId];
+    if (!existing || !existing.layout?.map) {
+      const seed =
+        migrated.seedMode === 'fixed' ? DEFAULT_FLOOR_SEEDS[fId] : generateRandomSeed();
+      migrated.floorStates[fId] = createFloorRunState(fId, seed);
+      continue;
+    }
+
+    existing.flags = {
+      gateOpen: false,
+      springUsed: false,
+      eliteDead: false,
+      bossDead: false,
+      chestOpen: false,
+      dispenserHeat: 0,
+      seniorHelped: false,
+      clearedTiles: {},
+      mobsCleared: {},
+      stepIncidents: {},
+      ...(existing.flags || {}),
+    };
+    if (!existing.visitedTiles || typeof existing.visitedTiles !== 'object') {
+      existing.visitedTiles = {};
+      if (existing.playerPos) {
+        markTilesVisited(existing, existing.playerPos.x, existing.playerPos.y);
       }
     }
+
+    if (sourceVersion <= 6) {
+      if (fId !== 'EX' && migrated[`${fId.toLowerCase()}Cleared`]) {
+        existing.flags.bossDead = true;
+      }
+      if (migrated.inDungeon && migrated.currentFloor === fId) {
+        existing.needsReroll = false;
+      } else if (hasFloorProgress(existing)) {
+        existing.needsReroll = true;
+      } else {
+        existing.needsReroll = Boolean(existing.needsReroll);
+      }
+    } else {
+      existing.needsReroll = Boolean(existing.needsReroll);
+    }
+    migrated.floorStates[fId] = existing;
   }
 
   if (!Array.isArray(migrated.unidentifiedRelics)) migrated.unidentifiedRelics = [];
   if (!Array.isArray(migrated.discoveredRecipes)) migrated.discoveredRecipes = [];
   if (!Array.isArray(migrated.stepFeed)) migrated.stepFeed = [];
   const mergedMutations = Array.from(
-    new Set([...(migrated.discoveredRecipes || []), ...(raw.codex?.discoveredMutations || [])])
+    new Set([...(migrated.discoveredRecipes || []), ...(src.codex?.discoveredMutations || [])])
   );
   migrated.codex = {
-    seenMobs: { ...(raw.codex?.seenMobs || {}) },
+    seenMobs: { ...(src.codex?.seenMobs || {}) },
     discoveredMutations: mergedMutations,
-    claimedRewards: { ...(raw.codex?.claimedRewards || {}) },
+    claimedRewards: { ...(src.codex?.claimedRewards || {}) },
   };
   if (typeof migrated.antidotes !== 'number') migrated.antidotes = 1;
   if (typeof migrated.manaPotions !== 'number') migrated.manaPotions = 0;
   if (typeof migrated.etherAmpoules !== 'number') migrated.etherAmpoules = 0;
   if (typeof migrated.unstableManaDrinks !== 'number') migrated.unstableManaDrinks = 0;
   if (typeof migrated.chantElixirs !== 'number') migrated.chantElixirs = 0;
+  migrated.stabilizers =
+    Number.isFinite(Number(migrated.stabilizers)) && Number(migrated.stabilizers) >= 0
+      ? Math.trunc(Number(migrated.stabilizers))
+      : 0;
+  migrated.suppressants =
+    Number.isFinite(Number(migrated.suppressants)) && Number(migrated.suppressants) >= 0
+      ? Math.trunc(Number(migrated.suppressants))
+      : 0;
+  migrated.pendingBlessing =
+    sourceVersion <= 6
+      ? null
+      : VALID_BLESSING_IDS.has(src.pendingBlessing)
+        ? src.pendingBlessing
+        : null;
+  migrated.runBlessing =
+    sourceVersion >= 7 &&
+    migrated.inDungeon &&
+    src.runBlessing &&
+    VALID_BLESSING_IDS.has(src.runBlessing.id) &&
+    Number.isFinite(Number(src.runBlessing.remaining)) &&
+    Math.trunc(Number(src.runBlessing.remaining)) > 0
+      ? { id: src.runBlessing.id, remaining: Math.trunc(Number(src.runBlessing.remaining)) }
+      : null;
+
   if (typeof migrated.carryCalcGauge !== 'number') migrated.carryCalcGauge = 0;
   if (typeof migrated.carryShield !== 'number') migrated.carryShield = 0;
   if (typeof migrated.exDepth !== 'number' || migrated.exDepth < 1) migrated.exDepth = 1;
@@ -164,11 +294,33 @@ export function migrateSaveState(raw, data) {
   }
   if (Array.isArray(migrated.inventoryGear)) {
     for (const gear of migrated.inventoryGear) {
-      if (!gear || !Array.isArray(gear.engravings)) continue;
+      if (!gear) continue;
+      // Clamp enhance (0-10 int) and fractured default BEFORE engravings array check
+      const rawEnh = Number(gear.enhance);
+      gear.enhance = Number.isFinite(rawEnh) ? Math.max(0, Math.min(10, Math.trunc(rawEnh))) : 0;
+      gear.fractured = Boolean(gear.fractured);
+
+      if (!Array.isArray(gear.engravings)) continue;
       for (const eng of gear.engravings) {
         if (eng && !eng.uid) eng.uid = nextUid(migrated, 'e');
       }
     }
+  }
+
+  // Unidentified relic migration: deterministic FNV-1a roll using legacy 18 rows (no mythic, no label inference)
+  for (const relic of migrated.unidentifiedRelics) {
+    if (!relic || typeof relic !== 'object') continue;
+    if (!relic.uid) relic.uid = nextUid(migrated, 'r');
+    if (sourceVersion <= 6) {
+      if (VALID_RELIC_KINDS.has(relic.kind)) {
+        const dist = getAppraisalDistribution(relic.source, relic.kind, relic.floorId);
+        const hashInput = [relic.uid, relic.source ?? '', relic.kind ?? '', relic.floorId ?? ''].join('|');
+        const rng = createSeededRng(fnv1a32(hashInput));
+        const bucket = dist ? rollAppraisalBucket(dist.weights, rng) : null;
+        relic.rolledRarity = (bucket && BUCKET_TO_RARITY[bucket]) || '일반';
+      }
+    }
+    // For v7+, keep relic.rolledRarity verbatim (corrupted values remain blocked on appraisal).
   }
 
   // Backfill Library skill fields when migrating from v1/v2 saves
@@ -196,6 +348,10 @@ export function migrateSaveState(raw, data) {
         migrated.equippedSkills.push(fallbackId);
       }
     }
+  }
+
+  if (data?.statsConfig && data?.gearsById) {
+    clampVitals(migrated, data);
   }
 
   return migrated;
@@ -264,17 +420,25 @@ export function createSaveManager({
 
     try {
       let raw = storage.getItem(key);
+      let loadedFromLegacy = false;
       if (!raw && Array.isArray(legacyKeys)) {
         for (const lk of legacyKeys) {
           raw = storage.getItem(lk);
-          if (raw) break;
+          if (raw) {
+            loadedFromLegacy = true;
+            break;
+          }
         }
       }
       storageAvailable = true;
       lastError = null;
       if (!raw) return { ok: false, state: null, source: 'empty' };
       const parsed = JSON.parse(raw);
-      return { ok: true, state: migrateSaveState(parsed, data), source: 'storage' };
+      const migrated = migrateSaveState(parsed, data);
+      if (loadedFromLegacy || parsed.saveVersion < CURRENT_SAVE_VERSION) {
+        save(migrated);
+      }
+      return { ok: true, state: migrated, source: 'storage' };
     } catch (err) {
       storageAvailable = false;
       lastError = err?.message || String(err);

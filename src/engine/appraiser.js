@@ -1,25 +1,44 @@
 /**
- * Stage 5.5 Step C Appraiser & Gear Dismantle engine.
+ * Stage 6-1 Appraiser & Gear Dismantle engine.
  * - Primary 10,000-slot drop tables by explicit source (combat / chest / purple / event).
- * - Secondary 10,000-slot appraisal tables by (source, kind) with floor-cumulative unlocks.
- * - Safe transactional appraisal: validates relic, kind, gold, and non-empty candidate pool before mutating state.
- * - Dismantle spare unequipped gear into gold + mana shards (including 고급: 22G / 12 shards) while returning socketed engravings.
+ * - Secondary 10,000-slot appraisal tables by (source, kind) with floor-cumulative unlocks and 6th tier (신화).
+ * - Pre-rolled relic rarity at creation (`grantUnidentifiedRelic`); appraisal draws item ID within that rarity only.
+ * - Safe transactional appraisal: validates location, relic, kind, rarity, gold, and non-empty candidate pool before mutating state.
+ * - Dismantle spare unequipped gear into 40% gold + mana shards while returning socketed engravings.
  */
 
 import { findEquippedEngraving, getAllEquippedEngravings, isCommonEngraving, nextUid } from './state.js';
 
+export const RELIC_KINDS = Object.freeze(['gear', 'engraving', 'relic_box']);
+const VALID_RELIC_KIND_SET = new Set(RELIC_KINDS);
+
+export const RARITY_ORDER = Object.freeze(['일반', '고급', '희귀', '영웅', '전설', '신화']);
+
 export const APPRAISAL_COSTS = Object.freeze({
-  gear: 25,
-  engraving: 20,
-  relic_box: 30,
+  일반: 20,
+  고급: 35,
+  희귀: 60,
+  영웅: 110,
+  전설: 200,
+  신화: 350,
 });
 
+export function isValidRarity(rarity) {
+  return typeof rarity === 'string' && Object.hasOwn(APPRAISAL_COSTS, rarity);
+}
+
+export function getAppraisalCost(relicOrRarity) {
+  const rarity = typeof relicOrRarity === 'string' ? relicOrRarity : relicOrRarity?.rolledRarity;
+  return isValidRarity(rarity) ? APPRAISAL_COSTS[rarity] : null;
+}
+
 export const DISMANTLE_REWARDS = Object.freeze({
-  일반: { gold: 15, shards: 8 },
-  고급: { gold: 22, shards: 12 },
-  희귀: { gold: 35, shards: 18 },
-  영웅: { gold: 70, shards: 35 },
-  전설: { gold: 120, shards: 60 },
+  일반: { gold: 6, shards: 3 },
+  고급: { gold: 9, shards: 5 },
+  희귀: { gold: 14, shards: 7 },
+  영웅: { gold: 28, shards: 14 },
+  전설: { gold: 48, shards: 24 },
+  신화: { gold: 90, shards: 45 },
 });
 
 export const LOOT_FLOOR_ORDER = Object.freeze([
@@ -44,6 +63,7 @@ export const APPRAISAL_BUCKETS = Object.freeze([
   'legendaryGear',
   'commonEng',
   'cursedEng',
+  'mythicGear',
 ]);
 
 const BUCKET_GEAR_RARITY = Object.freeze({
@@ -52,6 +72,18 @@ const BUCKET_GEAR_RARITY = Object.freeze({
   rareGear: '희귀',
   epicGear: '영웅',
   legendaryGear: '전설',
+  mythicGear: '신화',
+});
+
+export const BUCKET_TO_RARITY = Object.freeze({
+  commonGear: '일반',
+  uncommonGear: '고급',
+  rareGear: '희귀',
+  epicGear: '영웅',
+  legendaryGear: '전설',
+  commonEng: '고급',
+  cursedEng: '희귀',
+  mythicGear: '신화',
 });
 
 const COMBAT_DROP_SOURCES = new Set(['normal', 'ambush', 'elite', 'guardian', 'final']);
@@ -76,10 +108,11 @@ function row(arr) {
     legendaryGear: arr[4],
     commonEng: arr[5],
     cursedEng: arr[6],
+    mythicGear: arr[7] ?? 0,
   });
 }
 
-// Column order: [commonGear, uncommonGear, rareGear, epicGear, legendaryGear, commonEng, cursedEng]
+// Column order: [commonGear, uncommonGear, rareGear, epicGear, legendaryGear, commonEng, cursedEng, mythicGear]
 export const APPRAISAL_TABLES = Object.freeze({
   'normal:gear': row([8500, 1500, 0, 0, 0, 0, 0]),
   'chest:gear': row([8500, 1500, 0, 0, 0, 0, 0]),
@@ -202,6 +235,13 @@ export const FLOOR_GEAR_UNLOCKS = Object.freeze({
   EX: Object.freeze({ rare: Object.freeze([]), epic: Object.freeze([]), legendary: Object.freeze([]) }),
 });
 
+// Dedicated Mythic pool (separated from general cumulative unlocks; B10F & EX only)
+export const MYTHIC_GEAR_POOL = Object.freeze([
+  'staff_zero_point',
+  'mantle_infinite',
+  'compass_worldline',
+]);
+
 // Cursed engraving cumulative unlock table (24 base cursed engravings only)
 export const FLOOR_CURSED_ENG_UNLOCKS = Object.freeze({
   B1F: Object.freeze([
@@ -307,8 +347,8 @@ export function rollPrimaryRelicDrop(source, { rng = Math.random, relicEyeMult =
   return null;
 }
 
-export function getAppraisalDistribution(source, kind, floorId) {
-  if (!Object.hasOwn(APPRAISAL_COSTS, kind)) return null;
+export function getAppraisalDistribution(source, kind, floorId, { mobId, dropDepth } = {}) {
+  if (!VALID_RELIC_KIND_SET.has(kind)) return null;
   const validFloor = LOOT_FLOOR_ORDER.includes(floorId);
   const key = source ? `${source}:${kind}` : null;
   const effectiveSource =
@@ -325,6 +365,33 @@ export function getAppraisalDistribution(source, kind, floorId) {
       weights.uncommonGear += weights.legendaryGear;
       weights.legendaryGear = 0;
     }
+
+    // Mythic slots shift strictly out of uncommonGear for eligible combat gear drops only.
+    if (kind === 'gear' && effectiveSource !== 'legacy') {
+      const depthNum = Number(dropDepth);
+      if (floorId === 'B10F' && effectiveSource === 'final' && mobId === 'boss_omega_bug') {
+        weights.uncommonGear -= 20;
+        weights.mythicGear = (weights.mythicGear || 0) + 20;
+      } else if (
+        floorId === 'EX' &&
+        effectiveSource === 'guardian' &&
+        mobId === 'ex_eternal_warden' &&
+        Number.isFinite(depthNum) &&
+        depthNum >= 3
+      ) {
+        weights.uncommonGear -= 10;
+        weights.mythicGear = (weights.mythicGear || 0) + 10;
+      } else if (
+        floorId === 'EX' &&
+        effectiveSource === 'elite' &&
+        mobId === 'ex_rift_stalker' &&
+        Number.isFinite(depthNum) &&
+        depthNum >= 3
+      ) {
+        weights.uncommonGear -= 3;
+        weights.mythicGear = (weights.mythicGear || 0) + 3;
+      }
+    }
   }
 
   return { effectiveSource, weights };
@@ -340,6 +407,32 @@ export function rollAppraisalBucket(weights, rng = Math.random) {
     if (roll < cursor) return bucket;
   }
   return null;
+}
+
+export function grantUnidentifiedRelic(state, meta, rng = Math.random) {
+  if (!meta || !VALID_RELIC_KIND_SET.has(meta.kind)) return null;
+  const dist = getAppraisalDistribution(meta.source, meta.kind, meta.floorId, {
+    mobId: meta.mobId,
+    dropDepth: meta.dropDepth,
+  });
+  if (!dist) return null;
+  const bucket = rollAppraisalBucket(dist.weights, rng);
+  const rolledRarity = (bucket && BUCKET_TO_RARITY[bucket]) || '일반';
+  if (!Array.isArray(state.unidentifiedRelics)) state.unidentifiedRelics = [];
+
+  const relic = {
+    uid: nextUid(state, 'r'),
+    kind: meta.kind,
+    source: meta.source,
+    floorId: meta.floorId,
+    label: meta.label,
+    rolledRarity,
+  };
+  if (meta.mobId !== undefined && meta.mobId !== null) relic.mobId = meta.mobId;
+  if (meta.dropDepth !== undefined && meta.dropDepth !== null) relic.dropDepth = meta.dropDepth;
+
+  state.unidentifiedRelics.push(relic);
+  return relic;
 }
 
 export function getAppraisalPoolForBucket(bucket, floorId, data) {
@@ -361,6 +454,10 @@ export function getAppraisalPoolForBucket(bucket, floorId, data) {
   if (bucket === 'legendaryGear') {
     return getCumulativeGearIds(floorId, 'legendary').filter((id) => gearsById[id]?.rarity === '전설');
   }
+  if (bucket === 'mythicGear') {
+    if (floorId !== 'B10F' && floorId !== 'EX') return [];
+    return MYTHIC_GEAR_POOL.filter((id) => gearsById[id]?.rarity === '신화');
+  }
   if (bucket === 'commonEng') {
     return COMMON_ENGRAVING_POOL.filter((id) => isCommonEngraving(engravingsById[id]));
   }
@@ -377,6 +474,32 @@ export function getAppraisalPoolForBucket(bucket, floorId, data) {
     });
   }
   return [];
+}
+
+export function getRelicCandidates(relic, data) {
+  if (!relic || !VALID_RELIC_KIND_SET.has(relic.kind) || !isValidRarity(relic.rolledRarity)) {
+    return [];
+  }
+  const dist = getAppraisalDistribution(relic.source, relic.kind, relic.floorId, {
+    mobId: relic.mobId,
+    dropDepth: relic.dropDepth,
+  });
+  if (!dist) return [];
+
+  const candidates = [];
+  for (const bucket of APPRAISAL_BUCKETS) {
+    if (BUCKET_TO_RARITY[bucket] !== relic.rolledRarity) continue;
+    const bucketWeight = dist.weights[bucket] || 0;
+    if (bucketWeight <= 0) continue;
+    const pool = getAppraisalPoolForBucket(bucket, relic.floorId, data);
+    if (pool.length === 0) return [];
+    const itemKind = Object.hasOwn(BUCKET_GEAR_RARITY, bucket) ? 'gear' : 'engraving';
+    const eachWeight = bucketWeight / pool.length;
+    for (const itemId of pool) {
+      candidates.push({ bucket, itemKind, itemId, weight: eachWeight });
+    }
+  }
+  return candidates;
 }
 
 export function validateAppraiserPools(data) {
@@ -416,6 +539,20 @@ export function validateAppraiserPools(data) {
   checkGearList(getCumulativeGearIds('EX', 'rare'), '희귀', 'FLOOR_GEAR_UNLOCKS.rare');
   checkGearList(getCumulativeGearIds('EX', 'epic'), '영웅', 'FLOOR_GEAR_UNLOCKS.epic');
   checkGearList(getCumulativeGearIds('EX', 'legendary'), '전설', 'FLOOR_GEAR_UNLOCKS.legendary');
+  checkGearList(MYTHIC_GEAR_POOL, '신화', 'MYTHIC_GEAR_POOL');
+
+  const nonMythicSet = new Set([
+    ...COMMON_GEAR_POOL,
+    ...UNCOMMON_GEAR_POOL,
+    ...getCumulativeGearIds('EX', 'rare'),
+    ...getCumulativeGearIds('EX', 'epic'),
+    ...getCumulativeGearIds('EX', 'legendary'),
+  ]);
+  for (const id of MYTHIC_GEAR_POOL) {
+    if (nonMythicSet.has(id)) {
+      throw new Error(`Mythic gear must be separated from general pools: ${id}`);
+    }
+  }
 
   const seenCommonEng = new Set();
   for (const id of COMMON_ENGRAVING_POOL) {
@@ -453,12 +590,19 @@ export function validateAppraiserPools(data) {
 }
 
 export function appraiseRelic(state, data, relicUid, rng = Math.random) {
+  if (state?.inDungeon) {
+    return {
+      ok: false,
+      reason: 'in_dungeon',
+      gem: { mood: 'annoyed', text: '던전 탐사 중엔 감정소를 이용할 수 없어! 도시로 귀환한 뒤에 감정해 줘~' },
+    };
+  }
   const list = state.unidentifiedRelics || [];
   const idx = list.findIndex((r) => r.uid === relicUid);
   if (idx === -1) return { ok: false, reason: 'not_found' };
 
   const relic = list[idx];
-  if (!Object.hasOwn(APPRAISAL_COSTS, relic.kind)) {
+  if (!VALID_RELIC_KIND_SET.has(relic.kind)) {
     return {
       ok: false,
       reason: 'invalid_kind',
@@ -466,8 +610,16 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
     };
   }
 
-  const cost = APPRAISAL_COSTS[relic.kind];
-  if (state.gold < cost) {
+  if (!isValidRarity(relic.rolledRarity)) {
+    return {
+      ok: false,
+      reason: 'invalid_rarity',
+      gem: { mood: 'annoyed', text: '유물의 등급 정보가 손상되어 감정할 수 없어. 그대로 안전하게 보관해 둘게!' },
+    };
+  }
+
+  const cost = getAppraisalCost(relic);
+  if ((state.gold || 0) < cost) {
     return {
       ok: false,
       reason: 'insufficient_gold',
@@ -475,14 +627,8 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
     };
   }
 
-  const dist = getAppraisalDistribution(relic.source, relic.kind, relic.floorId);
-  if (!dist) {
-    return { ok: false, reason: 'invalid_kind' };
-  }
-
-  const bucket = rollAppraisalBucket(dist.weights, rng);
-  const candidates = bucket ? getAppraisalPoolForBucket(bucket, relic.floorId, data) : [];
-  if (!bucket || candidates.length === 0) {
+  const candidates = getRelicCandidates(relic, data);
+  if (candidates.length === 0) {
     return {
       ok: false,
       reason: 'empty_pool',
@@ -490,17 +636,36 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
     };
   }
 
-  const pickIdx = Math.min(candidates.length - 1, Math.floor(Math.max(0, rng()) * candidates.length));
-  const itemId = candidates[pickIdx];
-  const isGearBucket = Object.hasOwn(BUCKET_GEAR_RARITY, bucket);
-  const itemKind = isGearBucket ? 'gear' : 'engraving';
+  const totalWeight = candidates.reduce((acc, c) => acc + c.weight, 0);
+  const rawRoll = rng();
+  const safeRoll = Number.isFinite(rawRoll) ? Math.max(0, Math.min(0.999999999999, rawRoll)) : 0;
+  const target = safeRoll * totalWeight;
+  let chosen = candidates[candidates.length - 1];
+  let cursor = 0;
+  for (const cand of candidates) {
+    cursor += cand.weight;
+    if (target < cursor) {
+      chosen = cand;
+      break;
+    }
+  }
+
+  const { bucket, itemKind, itemId } = chosen;
+  const isGearBucket = itemKind === 'gear';
 
   // Commit cost, relic removal, and reward only after all checks succeed.
   state.gold -= cost;
   list.splice(idx, 1);
 
   if (isGearBucket) {
-    state.inventoryGear.push({ uid: nextUid(state, 'g'), id: itemId, extraSlots: 0, engravings: [] });
+    state.inventoryGear.push({
+      uid: nextUid(state, 'g'),
+      id: itemId,
+      extraSlots: 0,
+      enhance: 0,
+      fractured: false,
+      engravings: [],
+    });
   } else {
     state.engravingsBag.push({ uid: nextUid(state, 'e'), id: itemId, state: 'active', progress: 0 });
   }
@@ -519,10 +684,11 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
         itemKind,
         bucket,
         itemId,
+        rolledRarity: relic.rolledRarity,
         shardsBonus,
         gotCatalyst,
         gem: {
-          mood: gdb.rarity === '전설' || gdb.rarity === '영웅' ? 'overclock' : 'happy',
+          mood: ['영웅', '전설', '신화'].includes(gdb.rarity) ? 'overclock' : 'happy',
           text: `보따리 개봉!! [${gdb.name}] (${gdb.rarity}) + 파편 ${shardsBonus}${
             gotCatalyst ? ' + 심연의 촉매 1개!!' : '!'
           }`,
@@ -538,6 +704,7 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
       itemKind,
       bucket,
       itemId,
+      rolledRarity: relic.rolledRarity,
       shardsBonus,
       gotCatalyst,
       gem: {
@@ -561,8 +728,9 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
       itemKind,
       bucket,
       itemId,
+      rolledRarity: relic.rolledRarity,
       gem: {
-        mood: gdb.rarity === '전설' || gdb.rarity === '영웅' ? 'overclock' : 'happy',
+        mood: ['영웅', '전설', '신화'].includes(gdb.rarity) ? 'overclock' : 'happy',
         text: `감정 완료! [${gdb.name}] (${gdb.rarity})가 튀어나왔어♡ 가방이나 공방에서 바로 껴 봐!`,
       },
     };
@@ -576,6 +744,7 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
     itemKind,
     bucket,
     itemId,
+    rolledRarity: relic.rolledRarity,
     gem: {
       mood: isCommon ? 'happy' : 'smug',
       text: isCommon
@@ -586,6 +755,13 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
 }
 
 export function dismantleGear(state, data, gearUid) {
+  if (state?.inDungeon) {
+    return {
+      ok: false,
+      reason: 'in_dungeon',
+      gem: { mood: 'annoyed', text: '던전 탐사 중엔 분해소를 이용할 수 없어! 도시로 귀환한 뒤에 이용해 줘~' },
+    };
+  }
   const isEquipped = Object.values(state.equipped || {}).includes(gearUid);
   if (isEquipped) {
     return {

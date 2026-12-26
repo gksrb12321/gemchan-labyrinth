@@ -16,13 +16,14 @@ import {
   hasSkillBook,
   nextUid,
 } from './state.js';
-import { getRelicEyeMultiplier, rollPrimaryRelicDrop } from './appraiser.js';
-import { returnPlayerToFloorSpawn } from './dungeon.js';
+import { getRelicEyeMultiplier, grantUnidentifiedRelic, rollPrimaryRelicDrop } from './appraiser.js';
+import { returnPlayerToFloorSpawn, returnToTown } from './dungeon.js';
 import { calcMitigatedDamage, getEffectiveStats } from './stats.js';
 import { registerCombatHooks, TELEGRAPH_INTENTS } from './engravingHooks.js';
 import { getCodexMasteryBonus } from './codex.js';
 import { tryDropSkillBook } from './library.js';
 import { pickDialogue } from './dataLoader.js';
+import { INN_BLESSINGS } from './workshop.js';
 
 export const DAMAGE_SOURCE_TYPES = Object.freeze([
   'external_attack',
@@ -381,8 +382,29 @@ export function createCombatSession({
     ? B9F_AXIOMS[Math.floor(rng() * B9F_AXIOMS.length)]
     : null;
   const exScale = eternalFieldActive ? 1 + ((state.exDepth || 1) - 1) * 0.18 : 1;
+  const dropDepth = eternalFieldActive ? (state.exDepth || 1) : null;
 
-  const carryCalc = (state.carryCalcGauge || 0) + (eternalFieldActive ? 25 : 0);
+  let blessingShield = 0;
+  let blessingCalc = 0;
+  let appliedBlessingName = null;
+  if (state.runBlessing && state.runBlessing.remaining > 0) {
+    const bCfg = INN_BLESSINGS[state.runBlessing.id];
+    if (bCfg) {
+      blessingShield = bCfg.shield || 0;
+      blessingCalc = bCfg.calc || 0;
+      appliedBlessingName = bCfg.name;
+    }
+    state.runBlessing.remaining -= 1;
+    if (state.runBlessing.remaining <= 0) {
+      state.runBlessing = null;
+    }
+  }
+
+  const carryCalc =
+    (state.carryCalcGauge || 0) +
+    (eternalFieldActive ? 25 : 0) +
+    (hasGear(state, 'compass_worldline') ? 25 : 0) +
+    blessingCalc;
   if (state.carryCalcGauge > 0) state.carryCalcGauge = 0;
 
   const carryShield = state.carryShield || 0;
@@ -396,6 +418,7 @@ export function createCombatSession({
   const combat = {
     mobId,
     floorId,
+    dropDepth,
     toxicFieldActive,
     reactorFieldActive,
     cryoFieldActive,
@@ -408,6 +431,7 @@ export function createCombatSession({
     eternalFieldActive,
     b9fAxiom,
     exScale,
+    appliedBlessingName,
     venomaMistLevel: mob.passive === 'venoma_mist' ? 1 : 0,
     onWin,
     resolved: false,
@@ -448,7 +472,11 @@ export function createCombatSession({
     ap: data.statsConfig.baseStatsLv1.ap,
     bonusApGranted: 0,
     calcGauge: Math.min(data.statsConfig.combatConstants.calcOverclockAt, carryCalc),
-    shield: (hasGear(state, 'coat_phase') ? 18 : 0) + carryShield,
+    shield:
+      (hasGear(state, 'coat_phase') ? 18 : 0) +
+      (hasGear(state, 'mantle_infinite') ? 32 : 0) +
+      carryShield +
+      blessingShield,
     playerPoison: 0,
     playerBurn: 0,
     playerChill: 0,
@@ -547,7 +575,8 @@ export function createCombatSession({
   if (b9fAxiom) addCombatLog(combat, `⚖️ [B9F 황금 공리: ${b9fAxiom.name}] ${b9fAxiom.desc}`, 'c-gold');
   if (coreFieldActive) addCombatLog(combat, '🧬 [B10F 디버그 제로] 3턴 순환 기믹 활성! (독 → 마력증발 → 무음)', 'c-purple');
   if (eternalFieldActive) addCombatLog(combat, `🌌 [EX 영원회랑 심도 ${state.exDepth || 1}] 적 스탯 ×${exScale.toFixed(2)}, 시작 연산 +25!`, 'c-gold');
-  if (carryCalc > 0) addCombatLog(combat, `⚡ 전투 시작 연산 게이지 ${combat.calcGauge}/100 충전!`, 'c-gold');
+  if (appliedBlessingName) addCombatLog(combat, `✨ [여관 축복: ${appliedBlessingName}] 적용!`, 'c-gold');
+  if (combat.calcGauge > 0) addCombatLog(combat, `⚡ 전투 시작 연산 게이지 ${combat.calcGauge}/100 충전!`, 'c-gold');
   if (combat.shield > 0) addCombatLog(combat, `🛡️ 전투 시작 보호막 +${combat.shield} 전개!`, 'c-cyan');
   addCombatLog(combat, `적 예고: ${getEnemyIntent(combat).label}`, 'c-red');
 
@@ -1765,10 +1794,11 @@ export function checkCombatEnd(ctx) {
       (e) => e.id === 'c_gold_1'
     ).length;
     if (commonGoldCount > 0) goldMult += 0.1 * commonGoldCount;
-    const gGain = Math.round(combat.enemy.gold * goldMult);
+    const gGain = Math.round(combat.enemy.gold * goldMult * 0.4);
+    const sGain = Math.round(combat.enemy.shards * 0.4);
 
     state.gold += gGain;
-    state.shards += combat.enemy.shards;
+    state.shards += sGain;
     state.exp += combat.enemy.exp;
     state.mp = Math.min(st.maxMp, state.mp + cc.mpPostCombatRegen);
 
@@ -1795,6 +1825,7 @@ export function checkCombatEnd(ctx) {
     }
 
     let droppedRelicLabel = null;
+    let droppedRelicRarity = null;
     if (!combat.enemy.noRelicDrop) {
       const dropSource = TIER_TO_DROP_SOURCE[combat.enemy.tier] || null;
       if (!dropSource) {
@@ -1809,13 +1840,18 @@ export function checkCombatEnd(ctx) {
             kind === 'gear'
               ? `${combat.floorId} 미감정 장비 유물`
               : `${combat.floorId} 미감정 각인 결정`;
-          state.unidentifiedRelics.push({
-            uid: nextUid(state, 'r'),
+          const relicMeta = {
             kind,
             source: dropSource,
             floorId: combat.floorId,
             label: droppedRelicLabel,
-          });
+            mobId: combat.enemy.id,
+          };
+          if (combat.dropDepth !== null && combat.dropDepth !== undefined) {
+            relicMeta.dropDepth = combat.dropDepth;
+          }
+          const granted = grantUnidentifiedRelic(state, relicMeta, rng);
+          droppedRelicRarity = granted?.rolledRarity || '일반';
         }
       }
     }
@@ -1878,7 +1914,7 @@ export function checkCombatEnd(ctx) {
     if (typeof combat.onWin === 'function') {
       combat.onWin({
         goldGained: gGain,
-        shardsGained: combat.enemy.shards,
+        shardsGained: sGain,
         expGained: combat.enemy.exp,
         materialGained: materialKey,
         leveledUp,
@@ -1887,32 +1923,35 @@ export function checkCombatEnd(ctx) {
         levelUpStats,
         newSkills,
         droppedRelicLabel,
+        droppedRelicRarity,
         droppedSkillBook,
       });
     }
 
-    const relicNote = droppedRelicLabel ? ` + [${droppedRelicLabel}] 득템!` : '';
+    const relicNote = droppedRelicLabel
+      ? ` + [${droppedRelicLabel}${droppedRelicRarity ? ` · ${droppedRelicRarity}` : ''}] 득템!`
+      : '';
     const bookNote = droppedSkillBook ? ` + [📘 스킬북: ${droppedSkillBook.name}]!` : '';
     const finalStats = getEffectiveStats(state, data);
     if (leveledUp) {
       emitGem(
         'overclock',
         pickDialogue(data, 'level_up', {
-          fallback: `레벨 업(Lv.${state.lv})!! 골드 +${gGain}, 파편 +${combat.enemy.shards}${relicNote}${bookNote} 역시 이 천재♡`,
+          fallback: `레벨 업(Lv.${state.lv})!! 골드 +${gGain}, 파편 +${sGain}${relicNote}${bookNote} 역시 이 천재♡`,
         })
       );
     } else if (state.hp <= finalStats.maxHp * 0.4) {
       emitGem(
         'panic',
         pickDialogue(data, 'win_close', {
-          fallback: `휴우... 아슬아슬하게 이겼네! 골드 +${gGain}, 파편 +${combat.enemy.shards}${relicNote}${bookNote}`,
+          fallback: `휴우... 아슬아슬하게 이겼네! 골드 +${gGain}, 파편 +${sGain}${relicNote}${bookNote}`,
         })
       );
     } else {
       emitGem(
         'happy',
         pickDialogue(data, 'win_easy', {
-          fallback: `전투 승리! 골드 +${gGain}, 파편 +${combat.enemy.shards}${relicNote}${bookNote} 식은 죽 먹기지♡`,
+          fallback: `전투 승리! 골드 +${gGain}, 파편 +${sGain}${relicNote}${bookNote} 식은 죽 먹기지♡`,
         })
       );
     }
@@ -1924,13 +1963,10 @@ export function checkCombatEnd(ctx) {
     combat.resolved = true;
     combat.outcome = 'defeat';
     state.winStreak = 0;
-    state.view = 'town';
-    state.tab = 'town';
-    state.townFacility = 'hub';
     state.hp = Math.round(st.maxHp * 0.5);
     state.mp = st.maxMp;
     state.gold = Math.max(0, state.gold - 15);
-    returnPlayerToFloorSpawn(state, combat.floorId);
+    returnToTown(state, 'hub');
     emitGem(
       'panic',
       pickDialogue(data, 'defeat', {

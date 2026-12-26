@@ -65,7 +65,10 @@ export function renderStatsView(container, state, data) {
     .map((g) => {
       const gdb = data.gearsById[g.id];
       const ico = SLOT_META_BY_KEY[gdb?.slot]?.icon || '⚔️';
-      return `<span class="badge">${ico} ${gdb?.name || g.id}</span>`;
+      const enh = Math.max(0, Math.trunc(Number(g.enhance) || 0));
+      const enhTag = enh > 0 ? ` +${enh}` : '';
+      const fracTag = g.fractured ? ' ⚠️ 균열' : '';
+      return `<span class="badge ${g.fractured ? 'b-danger' : ''}">${ico} ${gdb?.name || g.id}${enhTag}${fracTag}</span>`;
     })
     .join('');
 

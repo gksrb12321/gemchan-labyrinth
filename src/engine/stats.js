@@ -12,6 +12,26 @@ import {
   isCursePenaltyActive,
 } from './state.js';
 
+export function getEnhanceBonus(slot, gearOrLevel) {
+  const raw = typeof gearOrLevel === 'object' ? gearOrLevel?.enhance : gearOrLevel;
+  const L = Math.max(0, Math.min(10, Math.trunc(Number(raw) || 0)));
+  const bonus = { maxHp: 0, maxMp: 0, atk: 0, calc: 0, agi: 0, def: 0 };
+  if (L <= 0) return bonus;
+
+  if (slot === 'weapon') {
+    bonus.atk = L + (L >= 10 ? 3 : 0);
+    bonus.calc = L >= 5 ? 3 : 0;
+  } else if (slot === 'armor') {
+    bonus.maxHp = 3 * L;
+    bonus.def = (L >= 5 ? 3 : 0) + (L >= 10 ? 4 : 0);
+  } else if (slot === 'acc') {
+    bonus.maxMp = L;
+    bonus.calc = L >= 5 ? 2 : 0;
+    bonus.agi = L >= 10 ? 3 : 0;
+  }
+  return bonus;
+}
+
 export function calcMitigatedDamage(rawDamage, def, damageTakenMult = 1.0, minEffectiveDef = -40) {
   const effectiveDef = Math.max(minEffectiveDef, def);
   const mitigation = 100 / (100 + effectiveDef * 2);
@@ -64,6 +84,17 @@ export function getDetailedStatsBreakdown(state, data) {
     gearBonus.calc += s.calc || 0;
     gearBonus.agi += s.agi || 0;
     gearBonus.def += s.def || 0;
+
+    const enh = getEnhanceBonus(db.slot, gear);
+    gearBonus.maxHp += enh.maxHp;
+    gearBonus.maxMp += enh.maxMp;
+    gearBonus.atk += enh.atk;
+    gearBonus.calc += enh.calc;
+    gearBonus.agi += enh.agi;
+    gearBonus.def += enh.def;
+    if (gear.fractured) {
+      gearBonus.def -= 3;
+    }
 
     if (db.passiveId === 'staff_abyss_curse_atk') {
       gearBonus.atk += activeCurses * 6;
@@ -130,7 +161,11 @@ export function getDetailedStatsBreakdown(state, data) {
   );
   const dodgeChance = Math.min(0.75, agi * cc.dodgePerAgi + engBonus.dodgeBonus);
   const critMultiplier = cc.critMultiplier + engBonus.critDamageBonus;
-  const overclockMultiplier = hasGear(state, 'staff_astra') ? 2.0 : cc.overclockMultiplier;
+  const overclockMultiplier = hasGear(state, 'staff_zero_point')
+    ? 2.2
+    : hasGear(state, 'staff_astra')
+      ? 2.0
+      : cc.overclockMultiplier;
 
   const effectiveDef = Math.max(cc.minEffectiveDef, def);
   const defIncomingRatio = 100 / (100 + effectiveDef * 2);

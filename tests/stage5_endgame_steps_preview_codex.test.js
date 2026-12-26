@@ -5,10 +5,12 @@ import { loadGameData } from '../src/engine/dataLoader.js';
 import { createInitialState, getFloorState } from '../src/engine/state.js';
 import { generateFloorLayout } from '../src/engine/mapGenerator.js';
 import {
+  advanceExDepth,
   findPathAStar,
   resolveFloorTileEvent,
   resolveTileStepIncident,
   stepOneTile,
+  switchFloor,
 } from '../src/engine/dungeon.js';
 import {
   createCombatSession,
@@ -221,8 +223,8 @@ test('Codex kill milestones grant tiered rewards, prevent duplicate claims, and 
   assert.equal(allRes.ok, true);
   assert.equal(allRes.count, 2, 'Batch claim picks up remaining 2 milestones');
   assert.equal(state.unidentifiedRelics.length, relicsBefore, 'Regular codex milestones grant no relics');
-  assert.equal(state.gold, goldBefore + 135, 'Regular mob total 35+40+60 = 135G');
-  assert.equal(state.shards, shardsBefore + 50, 'Tiers 1 & 2 add 20+30 = 50 shards (total 65 with tier 0)');
+  assert.equal(state.gold, goldBefore + 54, 'Regular mob total 14+16+24 = 54G');
+  assert.equal(state.shards, shardsBefore + 20, 'Tiers 1 & 2 add 8+12 = 20 shards (total 26 with tier 0)');
   assert.equal(getClaimableCodexRewards(state, data).length, 0);
 
   // Mastery damage bonus (+20%) visibly increases actual combat damage!
@@ -371,9 +373,11 @@ test('Stage 5 B9F/B10F/EX gimmicks: Automaton switch, Scale Knight counter, Axio
   assert.equal(s10.endingCleared, true, 'Defeating Omega Bug unlocks Ending');
   assert.equal(s10.pendingEndingModal, true);
 
-  // 5. EX Eternal Warden defeat advances exDepth & scales higher-depth enemy HP
+  // 5. EX Eternal Warden defeat sets bossDead; advanceExDepth advances exDepth & scales higher-depth enemy HP
   const sEx = createInitialState(data);
   sEx.lv = 22;
+  sEx.b10fCleared = true;
+  assert.equal(switchFloor(sEx, 'EX').ok, true);
   const ex1Ctx = createCombatSession({ state: sEx, data, mobId: 'ex_eternal_warden', floorId: 'EX', rng: () => 0.99 });
   const hpDepth1 = ex1Ctx.combat.enemy.maxHp;
   const fExLayout = getFloorState(sEx, 'EX').layout;
@@ -396,7 +400,11 @@ test('Stage 5 B9F/B10F/EX gimmicks: Automaton switch, Scale Knight counter, Axio
   const exEvt = exModal.choices[0].action();
   assert.equal(exEvt.type, 'combat');
   exEvt.onWin();
-  assert.equal(sEx.exDepth, 2, 'Defeating EX Eternal Warden advances exDepth to 2');
+  assert.equal(sEx.exDepth, 1, 'onWin alone must not advance exDepth');
+  assert.equal(sEx.floorStates.EX.flags.bossDead, true);
+  const adv = advanceExDepth(sEx);
+  assert.equal(adv.ok, true);
+  assert.equal(sEx.exDepth, 2, 'advanceExDepth advances exDepth to 2');
   assert.equal(sEx.exMaxDepth, 2);
   const ex2Ctx = createCombatSession({ state: sEx, data, mobId: 'ex_eternal_warden', floorId: 'EX', rng: () => 0.99 });
   assert.ok(ex2Ctx.combat.enemy.maxHp > hpDepth1, `EX Depth 2 HP (${ex2Ctx.combat.enemy.maxHp}) must exceed Depth 1 (${hpDepth1})`);

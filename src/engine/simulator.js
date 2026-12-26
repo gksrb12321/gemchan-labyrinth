@@ -183,7 +183,7 @@ const BUILD_PRESETS = {
 
 function buildStateFromPreset(data, presetKey) {
   const preset = BUILD_PRESETS[presetKey] || BUILD_PRESETS.B1F;
-  const state = createInitialState(data);
+  const state = createInitialState(data, {});
   state.lv = preset.lv;
   state.potions = 3;
   state.antidotes = 2;
@@ -196,7 +196,7 @@ function buildStateFromPreset(data, presetKey) {
     const db = data.gearsById[gearId];
     if (!db) continue;
     const uid = `sg${seq++}`;
-    const item = { uid, id: gearId, extraSlots, engravings: [] };
+    const item = { uid, id: gearId, extraSlots, enhance: 0, fractured: false, engravings: [] };
     state.inventoryGear.push(item);
     if (db.slot === 'acc') {
       if (!state.equipped.acc1) state.equipped.acc1 = uid;

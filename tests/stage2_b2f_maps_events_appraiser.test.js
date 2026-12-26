@@ -152,7 +152,7 @@ test('Special Ambush Mobs: Gremlin drops gold on hit & escapes turn 3; Curse Mas
   const goldBefore = stateG.gold;
   const ctxG = createCombatSession({ state: stateG, data, mobId: 'gremlin_thief', rng: () => 0.99 });
   useCombatSkill(ctxG, 'bolt');
-  assert.equal(stateG.gold, goldBefore + 8, 'hitting gremlin thief drops +8 gold immediately');
+  assert.equal(stateG.gold, goldBefore + 3, 'hitting gremlin thief drops +3 gold immediately');
   ctxG.combat.enemy.turnIdx = 2; // escape intent
   endPlayerTurn(ctxG);
   assert.equal(ctxG.combat.outcome, 'escaped');
@@ -223,8 +223,8 @@ test('Appraiser identifies relics and Dismantle safely returns socketed engravin
   const state = createInitialState(data);
   state.gold = 200;
   state.unidentifiedRelics.push(
-    { uid: 'r1', kind: 'gear', floorId: 'B2F', label: '테스트 장비 유물' },
-    { uid: 'r2', kind: 'engraving', floorId: 'B2F', label: '테스트 각인 결정' }
+    { uid: 'r1', kind: 'gear', source: 'normal', floorId: 'B2F', label: '테스트 장비 유물', rolledRarity: '일반' },
+    { uid: 'r2', kind: 'engraving', source: 'normal', floorId: 'B2F', label: '테스트 각인 결정', rolledRarity: '고급' }
   );
 
   const gBefore = state.inventoryGear.length;

@@ -7,9 +7,11 @@
  */
 
 import { isCommonEngraving } from '../engine/state.js';
+import { getAppraisalCost, isValidRarity } from '../engine/appraiser.js';
 import {
   SLOT_META_BY_KEY,
   countItemsBySlot,
+  formatGearTitleHtml,
   getEquippedSlotLabel,
   getRarityBadgeClass,
   groupItemsBySlot,
@@ -71,7 +73,7 @@ export function renderInventoryView(container, state, data) {
                     <div class="item-row ${isEq ? 'equipped-row' : ''}">
                       <div class="row-between" style="flex-wrap: nowrap; align-items: flex-start;">
                         <div style="min-width: 0; flex: 1;">
-                          <strong>${db.name}</strong>
+                          ${formatGearTitleHtml(db, gear)}
                           <span class="badge ${rCls}">${db.rarity}</span>
                           ${renderSocketDotsHtml((gear.engravings || []).length, maxSlots)}
                         </div>
@@ -171,17 +173,24 @@ export function renderInventoryView(container, state, data) {
       relics.length === 0
         ? '<div class="muted">미감정 유물이 없어. B1F~B10F·EX 몬스터, 한 칸 탐색, 보라 상자, 도감 보상에서 파밍해 봐~</div>'
         : relics
-            .map(
-              (r) => `
+            .map((r) => {
+              const valid = isValidRarity(r.rolledRarity);
+              const cost = getAppraisalCost(r);
+              const rCls = valid ? getRarityBadgeClass(r.rolledRarity) : 'b-danger';
+              const rarityBadge = valid
+                ? `<span class="badge ${rCls}">${r.rolledRarity}</span>`
+                : `<span class="badge b-danger">손상</span>`;
+              const costText = valid && cost !== null ? `감정료 ${cost}G` : '손상/감정불가';
+              return `
             <div class="item-row row-between">
               <div>
-                <strong>❓ ${r.label}</strong>
-                <div class="muted">${r.floorId} 출토 · 종류: ${r.kind === 'gear' ? '장비' : r.kind === 'engraving' ? '각인 결정' : '유물 보따리'}</div>
+                <strong>❓ ${r.label}</strong> ${rarityBadge}
+                <div class="muted">${r.floorId} 출토 · 종류: ${r.kind === 'gear' ? '장비' : r.kind === 'engraving' ? '각인 결정' : '유물 보따리'} · ${costText}</div>
               </div>
               <button type="button" class="btn btn-sm btn-gold" data-action="open-facility" data-facility="appraiser">감정소로 →</button>
             </div>
-          `
-            )
+          `;
+            })
             .join('');
 
     container.innerHTML = `
@@ -284,6 +293,20 @@ export function renderInventoryView(container, state, data) {
           <div class="muted">3턴간 매 턴 시작 시 MP 자연 회복 +6 추가 (전투 중 AP 1)</div>
         </div>
         <span class="muted">전투 전용</span>
+      </div>
+      <div class="item-row row-between">
+        <div>
+          <strong>강화 안정제</strong> <span class="badge b-shield mono">${state.stabilizers || 0}개</span>
+          <div class="muted">+7~+10 술식 조율 시 하락 방지 (결과 무관 1개 소모)</div>
+        </div>
+        <button type="button" class="btn btn-sm" data-action="open-facility" data-facility="workshop">공방 →</button>
+      </div>
+      <div class="item-row row-between">
+        <div>
+          <strong>과부하 억제제</strong> <span class="badge b-danger mono">${state.suppressants || 0}개</span>
+          <div class="muted">균열 장비 1개에 사용해 즉시 수리 (DEF -3 해제)</div>
+        </div>
+        <button type="button" class="btn btn-sm" data-action="open-facility" data-facility="workshop">공방 →</button>
       </div>
     </section>
 

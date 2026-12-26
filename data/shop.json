@@ -63,6 +63,22 @@
       "cost": 55,
       "currency": "gold",
       "desc": "3턴간 매 턴 시작 시 MP 자연 회복 +6 추가 (AP 1)"
+    },
+    {
+      "id": "shop_stabilizer",
+      "kind": "stabilizer",
+      "name": "강화 안정제",
+      "cost": 80,
+      "currency": "gold",
+      "desc": "+7~10 술식 조율 시 선택 사용 · 단계 하락만 방지 (결과 무관 1개 소모)"
+    },
+    {
+      "id": "shop_suppressant",
+      "kind": "suppressant",
+      "name": "과부하 억제제",
+      "cost": 45,
+      "currency": "gold",
+      "desc": "과부하 균열이 발생한 장비에 사용해 균열을 즉시 해제 (DEF -3 제거)"
     }
   ]
 }

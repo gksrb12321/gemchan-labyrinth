@@ -9,6 +9,7 @@ import {
   findPathAStar,
   getFloorExplorationStats,
   stepAlongPath,
+  switchFloor,
 } from '../src/engine/dungeon.js';
 import {
   applyPlayerDamage,
@@ -24,13 +25,13 @@ import { countItemsBySlot, groupItemsBySlot } from '../src/ui/gearSlots.js';
 
 const data = await loadGameData();
 
-test('Stage 5.5 Step C catalog: 11 zones (B1F~B10F+EX), 60 gears (20W/18A/22Acc), 44 engravings (24+12+8), 25 events, 5 ambushes', () => {
+test('Stage 6-1 catalog: 11 zones (B1F~B10F+EX), 63 gears (21W/19A/23Acc), 44 engravings (24+12+8), 25 events, 5 ambushes', () => {
   assert.equal(data.floorOrder.length, 11);
-  assert.equal(data.gears.length, 60);
+  assert.equal(data.gears.length, 63);
   const slotCounts = countItemsBySlot(data.gears, (g) => g.slot);
-  assert.equal(slotCounts.weapon, 20, '20 weapons');
-  assert.equal(slotCounts.armor, 18, '18 armors');
-  assert.equal(slotCounts.acc, 22, '22 accessories');
+  assert.equal(slotCounts.weapon, 21, '21 weapons');
+  assert.equal(slotCounts.armor, 19, '19 armors');
+  assert.equal(slotCounts.acc, 23, '23 accessories');
 
   assert.equal(data.engravings.length, 44);
   assert.equal(data.engravings.filter((e) => !e.mutated && e.tier !== 'common').length, 24);
@@ -56,6 +57,8 @@ test('B5F-B8F procedural maps vary across seeds, stay reachable, and track floor
   }
 
   const state = createInitialState(data);
+  state.b4fCleared = true;
+  assert.equal(switchFloor(state, 'B5F').ok, true);
   const fState = getFloorState(state, 'B5F');
   const before = getFloorExplorationStats(state, 'B5F');
   assert.equal(before.visited, 1, 'spawn initializes only the spawn room as entered');
@@ -270,9 +273,9 @@ test('All 25 events resolve cleanly and gearSlots helper separates weapon/armor/
     groupedAll.map((g) => g.meta.key),
     ['weapon', 'armor', 'acc']
   );
-  assert.equal(groupedAll[0].items.length, 20);
-  assert.equal(groupedAll[1].items.length, 18);
-  assert.equal(groupedAll[2].items.length, 22);
+  assert.equal(groupedAll[0].items.length, 21);
+  assert.equal(groupedAll[1].items.length, 19);
+  assert.equal(groupedAll[2].items.length, 23);
 
   const weaponOnly = groupItemsBySlot(data.gears, (g) => g.slot, 'weapon');
   assert.equal(weaponOnly.length, 1);

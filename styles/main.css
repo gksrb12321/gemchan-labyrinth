@@ -611,22 +611,91 @@ nav.bottom-nav button.active {
 .tone-teal { --tone: var(--teal); }
 .tone-emerald { --tone: var(--emerald); }
 
-.rarity-common { --tone: #c9c5d1; }
-.rarity-uncommon { --tone: var(--emerald); }
-.rarity-rare { --tone: #6aa9ff; }
-.rarity-epic { --tone: #c08bff; }
-.rarity-legendary { --tone: var(--gold); }
+.rarity-common { --tone: #FFFFFF; }
+.rarity-uncommon { --tone: #54D88A; }
+.rarity-rare { --tone: #6AA9FF; }
+.rarity-epic { --tone: #C08BFF; }
+.rarity-legendary { --tone: #FF963D; }
+.rarity-mythic { --tone: #FF525F; }
+
+.badge.rarity-common,
+.badge.rarity-uncommon,
+.badge.rarity-rare,
+.badge.rarity-epic,
+.badge.rarity-legendary,
+.badge.rarity-mythic {
+  border-color: var(--tone);
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+}
 
 .rarity-uncommon,
 .rarity-rare,
 .rarity-epic,
-.rarity-legendary {
+.rarity-legendary,
+.rarity-mythic {
   border-color: var(--tone);
 }
 
 .rarity-epic,
-.rarity-legendary {
+.rarity-legendary,
+.rarity-mythic {
   background: var(--surface-2);
+}
+
+.enhance-panel {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-inset);
+}
+
+.boss-clear-banner {
+  margin-top: 9px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--gold);
+  background: var(--gold-soft);
+}
+
+.floor-select-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.floor-select-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.floor-select-card:hover:not(:disabled) {
+  border-color: var(--gold);
+}
+
+.floor-select-card.is-locked,
+.floor-select-card:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.stab-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-secondary);
 }
 
 /* Toasts: small, non-blocking */

@@ -9,6 +9,7 @@ import {
   isRoomEntered,
   resolveTileStepIncident,
   stepOneTile,
+  switchFloor,
 } from '../src/engine/dungeon.js';
 import { createCombatSession, endPlayerTurn, fleeCombat } from '../src/engine/combat.js';
 
@@ -59,7 +60,7 @@ test('markTilesVisited records only (x, y) and ensureNodeFloor does not leak fog
 });
 
 test('getLinkState and stepOneTile enforce link connectivity, shortcut lock, and hostile-room blocking', () => {
-  const state = createInitialState(data);
+  const state = createInitialState(data, {});
   const fState = ensureNodeFloor(state, 'B1F');
   const { layout } = fState;
 
@@ -73,6 +74,7 @@ test('getLinkState and stepOneTile enforce link connectivity, shortcut lock, and
   // Move to one side of the locked shortcut -> stepOneTile must block crossing while locked
   fState.playerPos = { x: ax, y: ay };
   fState.flags.roomsEntered[gate.a] = true;
+  fState.flags.mobsCleared[gate.a] = true;
   assert.equal(stepOneTile(state, layout, { x: bx, y: by }).moved, false);
 
   // Opening the gate allows crossing
@@ -105,9 +107,10 @@ test('getLinkState and stepOneTile enforce link connectivity, shortcut lock, and
   assert.equal(stepOneTile(state, layout, { x: px, y: py }).moved, true, 'retreat to entered room stays allowed');
 });
 
-test('flee and defeat return to spawn without triggering spawn room rewards or incidents', () => {
+test('flee stays in dungeon at spawn; defeat returns to town with floor reset and quiet re-entry spawn', () => {
   // 1. Flee return
   const s1 = createInitialState(data);
+  assert.equal(switchFloor(s1, 'B1F').ok, true);
   const f1 = ensureNodeFloor(s1, 'B1F');
   const spawn1 = f1.layout.spawnPos;
   const spawnKey1 = `${spawn1.x},${spawn1.y}`;
@@ -122,6 +125,7 @@ test('flee and defeat return to spawn without triggering spawn room rewards or i
   const ctx1 = createCombatSession({ state: s1, data, mobId: 'goblin_raider', floorId: 'B1F', rng: () => 0.99 });
   const fleeRes = fleeCombat(ctx1);
   assert.equal(fleeRes.fled, true);
+  assert.equal(s1.inDungeon, true);
   assert.deepEqual(f1.playerPos, spawn1);
   assert.equal(f1.flags.roomsEntered[spawnKey1], true);
   assert.equal(f1.flags.stepIncidents[spawnKey1], true);
@@ -135,29 +139,40 @@ test('flee and defeat return to spawn without triggering spawn room rewards or i
   assert.equal(s1.shards, shardsBeforeFlee);
   assert.equal(s1.unidentifiedRelics.length, relicsBeforeFlee);
 
-  // 2. Defeat return
+  // 2. Defeat return (auto returnToTown + needsReroll)
   const s2 = createInitialState(data);
+  assert.equal(switchFloor(s2, 'B1F').ok, true);
   const f2 = ensureNodeFloor(s2, 'B1F');
   const spawn2 = f2.layout.spawnPos;
-  const spawnKey2 = `${spawn2.x},${spawn2.y}`;
   const away2 = findRoom(f2.layout, (ch, x, y) => ch === '.' && (x !== spawn2.x || y !== spawn2.y));
   f2.playerPos = { ...away2 };
-  delete f2.flags.stepIncidents[spawnKey2];
   s2.gold = 60;
   s2.hp = 1;
+  s2.winStreak = 3;
 
   const ctx2 = createCombatSession({ state: s2, data, mobId: 'mirror_warden', floorId: 'B1F', rng: () => 0.99 });
   ctx2.combat.shield = 0;
   endPlayerTurn(ctx2);
   assert.equal(ctx2.combat.outcome, 'defeat');
-  assert.deepEqual(f2.playerPos, spawn2);
-  assert.equal(f2.flags.roomsEntered[spawnKey2], true);
-  assert.equal(f2.flags.stepIncidents[spawnKey2], true);
+  assert.equal(s2.inDungeon, false);
+  assert.equal(s2.view, 'town');
+  assert.equal(s2.tab, 'town');
+  assert.equal(s2.townFacility, 'hub');
+  assert.equal(s2.floorStates.B1F.needsReroll, true);
   assert.equal(s2.gold, 45, 'defeat applies 15G hospital fee once without spawn rewards');
+  assert.equal(s2.winStreak, 0);
 
   const shardsAfterDefeat = s2.shards;
   const relicsAfterDefeat = s2.unidentifiedRelics.length;
-  const postDefeatInc = resolveTileStepIncident({ state: s2, data, floorId: 'B1F', ...spawn2, rng: () => 0.05 });
+  assert.equal(switchFloor(s2, 'B1F').ok, true);
+  const f2Reentered = ensureNodeFloor(s2, 'B1F');
+  const postDefeatInc = resolveTileStepIncident({
+    state: s2,
+    data,
+    floorId: 'B1F',
+    ...f2Reentered.layout.spawnPos,
+    rng: () => 0.05,
+  });
   assert.equal(postDefeatInc.quiet, true);
   assert.equal(s2.gold, 45);
   assert.equal(s2.shards, shardsAfterDefeat);

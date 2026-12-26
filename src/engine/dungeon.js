@@ -9,16 +9,20 @@
 import {
   FLOOR_IDS,
   createFloorRunState,
+  generateRandomSeed,
   getActiveCurseCount,
   getFloorState,
+  getFloorUnlockRequirementText,
   hasActiveCursePenalty,
+  isFloorUnlocked,
   markTilesVisited,
-  nextUid,
 } from './state.js';
 import { getEffectiveStats } from './stats.js';
 import { resolveDungeonEvent } from './events.js';
 import { tryDropSkillBook } from './library.js';
 import { pickDialogue } from './dataLoader.js';
+import { grantUnidentifiedRelic } from './appraiser.js';
+import { INN_BLESSINGS } from './workshop.js';
 
 export const VALID_FLOORS = [...FLOOR_IDS];
 
@@ -59,8 +63,8 @@ export const EVENT_TILES = new Set([
   ...Object.keys(MOB_TILE_MAP),
 ]);
 
-/** Multiplier for the gold/shards found in plain rooms on the first visit (tuning knob). */
-const ROOM_LOOT_SCALE = 1;
+/** Multiplier for the gold/shards found in plain rooms on the first visit (Stage 6-1: 40%). */
+const ROOM_LOOT_SCALE = 0.4;
 
 const roomKey = (x, y) => `${x},${y}`;
 
@@ -194,9 +198,7 @@ export function getTileChar(state, floorOrLayout, x, y) {
 
   if (ch === 'L' && flags.gateOpen) return baseFloor;
   if (ch === 'E' && flags.eliteDead) return baseFloor;
-  const clearKey = fId === 'EX' ? null : `${fId.toLowerCase()}Cleared`;
-  if (ch === 'B' && clearKey && state[clearKey]) return baseFloor;
-  if (ch === 'B' && fId === 'EX' && flags.bossDead) return baseFloor;
+  if (ch === 'B' && flags.bossDead) return baseFloor;
   if (MOB_TILE_MAP[ch] && flags.mobsCleared?.[key]) return baseFloor;
   if (['N', 'C', 'A', 'T', '?', 'D'].includes(ch) && flags.clearedTiles?.[key]) return baseFloor;
   if (ch === 'P' && flags.chestOpen) return baseFloor;
@@ -529,7 +531,7 @@ export function resolveTileStepIncident({
       pushStepFeed(state, entry);
       return { ...entry, haltWalk: false };
     }
-    const bonusG = 6 + floorIdx;
+    const bonusG = Math.round((6 + floorIdx) * ROOM_LOOT_SCALE);
     state.gold += bonusG;
     const entry = {
       floorId,
@@ -547,7 +549,7 @@ export function resolveTileStepIncident({
     const hazardName = FLOOR_HAZARD_FLAVOR[floorId] || '미세 함정';
     const evadeChance = Math.min(0.85, 0.35 + st.dodgeChance);
     if (rng() < evadeChance) {
-      const sh = 4 + Math.floor(floorIdx / 2);
+      const sh = Math.round((4 + Math.floor(floorIdx / 2)) * ROOM_LOOT_SCALE);
       state.shards += sh;
       const entry = {
         floorId,
@@ -593,25 +595,29 @@ export function resolveTileStepIncident({
     const kind = rng() < 0.8 ? 'gear' : 'engraving';
     const label =
       kind === 'gear' ? `${floorId} 바닥 발굴 장비 유물` : `${floorId} 바닥 발굴 각인 결정`;
-    state.unidentifiedRelics.push({
-      uid: nextUid(state, 'r'),
-      kind,
-      source: 'chest',
-      floorId,
-      label,
-    });
+    const relic = grantUnidentifiedRelic(
+      state,
+      {
+        kind,
+        source: 'chest',
+        floorId,
+        label,
+      },
+      rng
+    );
     const entry = {
       floorId,
       x,
       y,
       kind: 'relic',
       icon: '💎',
-      text: `대박 발굴!! [${label}] 획득! (감정소에서 확인)`,
+      text: `대박 발굴!! [${label}] (${relic?.rolledRarity || '일반'}) 획득! (감정소에서 확인)`,
     };
     pushStepFeed(state, entry);
     return {
       ...entry,
       relicLabel: label,
+      relicRarity: relic?.rolledRarity || '일반',
       haltWalk: false,
       gem: {
         mood: 'happy',
@@ -655,24 +661,68 @@ export function resolveTileStepIncident({
 }
 
 export function getFloorExplorationStats(state, floorId = state.currentFloor || 'B1F') {
-  const fState = ensureNodeFloor(state, floorId);
+  const fState = state.floorStates?.[floorId];
+  if (!fState?.layout?.map) {
+    return { visited: 0, total: 0, pct: 0 };
+  }
   let total = 0;
   let visited = 0;
+  const isActive = Boolean(state.inDungeon && state.currentFloor === floorId && !fState.needsReroll);
   fState.layout.map.forEach((row, y) => {
     [...row].forEach((ch, x) => {
       if (ch === '#') return;
       total += 1;
-      if (fState.flags.roomsEntered[roomKey(x, y)]) visited += 1;
+      if (isActive && fState.flags?.roomsEntered?.[roomKey(x, y)]) visited += 1;
     });
   });
-  const pct = total > 0 ? Math.min(100, Math.round((visited / total) * 100)) : 0;
+  const pct = isActive && total > 0 ? Math.min(100, Math.round((visited / total) * 100)) : 0;
   return { visited, total, pct };
 }
 
 export function switchFloor(state, floorId) {
-  if (!VALID_FLOORS.includes(floorId)) return { ok: false };
+  if (!VALID_FLOORS.includes(floorId)) {
+    return {
+      ok: false,
+      reason: 'invalid_floor',
+      gem: { mood: 'annoyed', text: '존재하지 않는 층이야!' },
+    };
+  }
+  if (!isFloorUnlocked(state, floorId)) {
+    const req = getFloorUnlockRequirementText(floorId);
+    return {
+      ok: false,
+      reason: 'floor_locked',
+      gem: { mood: 'annoyed', text: `아직 잠긴 층이야! (${req})` },
+    };
+  }
+  if (state.inDungeon) {
+    return {
+      ok: false,
+      reason: 'already_in_dungeon',
+      gem: { mood: 'annoyed', text: '이미 던전 탐사 중이거든? 다른 층으로 가려면 도시로 귀환하거나 보스를 꺾어!' },
+    };
+  }
+
+  const fState = getFloorState(state, floorId);
+  if (fState.needsReroll) {
+    regenerateFloor(state, floorId, undefined, { force: true });
+  } else {
+    ensureNodeFloor(state, floorId);
+  }
+
   state.currentFloor = floorId;
-  ensureNodeFloor(state, floorId);
+  state.inDungeon = true;
+  state.view = 'dungeon';
+  state.tab = 'dungeon';
+
+  if (state.pendingBlessing && INN_BLESSINGS[state.pendingBlessing]) {
+    state.runBlessing = {
+      id: state.pendingBlessing,
+      remaining: INN_BLESSINGS[state.pendingBlessing].uses || 3,
+    };
+    state.pendingBlessing = null;
+  }
+
   const quips = {
     B1F: { mood: 'smug', text: '지하 1층 [무너진 외곽 회랑]으로 이동했어!' },
     B2F: {
@@ -713,16 +763,60 @@ export function switchFloor(state, floorId) {
     },
     EX: {
       mood: 'overclock',
-      text: `EX 심층 균열 [폐기된 영원회랑 · 심도 ${state.exDepth || 1}] 돌입!! 무한 심도 전설 파밍 시작하자♡`,
+      text: `EX 심층 균열 [폐기된 영원회랑 · 심도 ${state.exDepth || 1}] 돌입!! 무한 심도 전설·신화 파밍 시작하자♡`,
     },
   };
   return { ok: true, floorId, gem: quips[floorId] };
 }
 
-export function regenerateFloor(state, floorId = state.currentFloor, newSeed) {
+export function returnToTown(state, facility = 'hub') {
+  const floorId = state.currentFloor || 'B1F';
+  const prevFloor = state.floorStates?.[floorId];
+  const oldSeed = prevFloor?.layout?.seed ?? prevFloor?.seed;
+  if (!state.floorStates) state.floorStates = {};
+  const resetFloor = createFloorRunState(floorId, oldSeed);
+  resetFloor.needsReroll = true;
+  state.floorStates[floorId] = resetFloor;
+
+  state.stepFeed = [];
+  state.runBlessing = null;
+  state.exDepth = 1;
+  state.inDungeon = false;
+  state.view = 'town';
+  state.tab = 'town';
+  state.townFacility = facility || 'hub';
+  return {
+    ok: true,
+    floorId,
+    facility: state.townFacility,
+    gem: { mood: 'happy', text: '미궁도시로 무사히 귀환했어! 획득한 보상은 전부 안전하게 챙겨 뒀어♡' },
+  };
+}
+
+export function regenerateFloor(state, floorId = state.currentFloor, newSeed, { force = false } = {}) {
+  if (state.inDungeon && !force) {
+    return {
+      ok: false,
+      reason: 'in_dungeon',
+      gem: { mood: 'annoyed', text: '탐사 중에는 층 구조를 바꿀 수 없어! 도시로 귀환한 뒤 다시 출정해 줘~' },
+    };
+  }
   const fState = getFloorState(state, floorId);
-  const seed = newSeed ?? ((fState.seed || 1000) + 173 + Math.floor(Math.random() * 500));
-  state.floorStates[floorId] = createFloorRunState(floorId, seed);
+  const prevSeed = fState.layout?.seed ?? fState.seed ?? 1000;
+  let nextFloor = null;
+  if (newSeed !== undefined && newSeed !== null) {
+    nextFloor = createFloorRunState(floorId, newSeed);
+  } else if (state.seedMode === 'fixed') {
+    nextFloor = createFloorRunState(floorId, prevSeed + 173);
+  } else {
+    for (let attempt = 0; attempt < 16; attempt += 1) {
+      const candidate = createFloorRunState(floorId, generateRandomSeed());
+      nextFloor = candidate;
+      if (candidate.layout.seed !== prevSeed) break;
+    }
+  }
+  nextFloor.needsReroll = false;
+  state.floorStates[floorId] = nextFloor;
   ensureNodeFloor(state, floorId);
   return {
     ok: true,
@@ -731,6 +825,38 @@ export function regenerateFloor(state, floorId = state.currentFloor, newSeed) {
     gem: {
       mood: 'happy',
       text: `${floorId} 지형 재탐색 완료! [${state.floorStates[floorId].layout.layoutLabel}] — 방 구조랑 파밍 배치가 싹 바뀌었어♡`,
+    },
+  };
+}
+
+export function advanceExDepth(state) {
+  if (!state.inDungeon || state.currentFloor !== 'EX') {
+    return {
+      ok: false,
+      reason: 'not_in_ex',
+      gem: { mood: 'annoyed', text: 'EX 영원회랑 탐사 중에만 심도를 내릴 수 있어!' },
+    };
+  }
+  const fState = getFloorState(state, 'EX');
+  if (!fState.flags?.bossDead) {
+    return {
+      ok: false,
+      reason: 'boss_alive',
+      gem: { mood: 'annoyed', text: '먼저 이 심도의 파수 기둥을 꺾어야 다음 심도가 열려!' },
+    };
+  }
+  state.exDepth = (state.exDepth || 1) + 1;
+  state.exMaxDepth = Math.max(state.exMaxDepth || 1, state.exDepth);
+  const res = regenerateFloor(state, 'EX', undefined, { force: true });
+  return {
+    ...res,
+    exDepth: state.exDepth,
+    exMaxDepth: state.exMaxDepth,
+    gem: {
+      mood: 'overclock',
+      text: `EX 심층 균열 [심도 ${state.exDepth}] 새 구역 전개!! (${res.layoutLabel})${
+        state.exDepth >= 3 ? ' 이제 신화 유물도 노려 볼 수 있어♡' : ''
+      }`,
     },
   };
 }
@@ -838,12 +964,12 @@ export function resolveFloorTileEvent({
       B2F: {
         mobId: 'vial_chimera',
         title: '⚠️ B2F 정예: 시험관 키메라',
-        body: 'HP 50% 이하 시 독을 흡수해 공격력 1.75배로 폭주하는 변이 실험체! (미감정 유물 100%)',
+        body: 'HP 50% 이하 시 독을 흡수해 공격력 1.75배로 폭주하는 변이 실험체!',
       },
       B3F: {
         mobId: 'reactor_overseer',
         title: '⚠️ B3F 정예: 폭주 동력 감독관',
-        body: '고압 전자 방벽을 두른 기관실 수호자. 보호막 유지 중 공격력 +30% & MP 강탈! (미감정 유물 100%)',
+        body: '고압 전자 방벽을 두른 기관실 수호자. 보호막 유지 중 공격력 +30% & MP 강탈!',
       },
       B4F: {
         mobId: 'ice_golem',
@@ -878,12 +1004,12 @@ export function resolveFloorTileEvent({
       B10F: {
         mobId: 'gold_automaton',
         title: '⚠️ B10F 코어 정예: 황금 자동인형 (코어형)',
-        body: '디버그 제로 코어 보라 상자를 수호하는 면역 스위칭 정예! 처치 시 최상위 유물 100%!',
+        body: '디버그 제로 코어 보라 상자를 수호하는 면역 스위칭 정예!',
       },
       EX: {
         mobId: 'ex_rift_stalker',
         title: `⚠️ EX 정예(심도 ${state.exDepth || 1}): 균열의 영원 추적자`,
-        body: '짝수 턴 회피 +50% + 보호막 관통 기습! 처치 시 전설급 유물 100% 파밍!',
+        body: '짝수 턴 회피 +50% + 보호막 관통 기습! (심도 3+ 신화 장비 유물 출현 가능)',
       },
     }[floorId];
 
@@ -928,7 +1054,7 @@ export function resolveFloorTileEvent({
         title: '👑 B1F 수문장: 거울 결계 파수꾼',
         body: '2턴마다 마법 반사 결계와 보호막을 전개한다. 물리 스킬로 결계를 부수자!',
         introGem: { mood: 'smug', text: '고작 1층 문지기 따위, 마법 반사만 물리 스킬로 깨고 싹 밀어 버리지~' },
-        winGem: { mood: 'happy', text: '푸흡! B1F 수문장 디버깅 완료♡ 심연의 촉매 획득! B2F 온실로 내려가 보자~' },
+        winGem: { mood: 'happy', text: '푸흡! B1F 수문장 디버깅 완료♡ B2F 온실로 내려가 보자~' },
         flag: 'b1fCleared',
       },
       B2F: {
@@ -936,7 +1062,7 @@ export function resolveFloorTileEvent({
         title: "👑 B2F 수문장: 온실의 여왕 '베노마'",
         body: '매 턴 독안개 농도 상승! 3단계 도달 시 78 극딜 [맹독 개화]. 베노마의 결계 파쇄로 환기하라!',
         introGem: { mood: 'overclock', text: '온실의 여왕 [베노마] 등장! 독안개 3단계 전에 결계 깨서 환기시켜♡' },
-        winGem: { mood: 'overclock', text: 'B2F [베노마] 격파!! 심연의 촉매 +1 & 포자핵 획득! 이제 B3F 마력 기관실로 가자♡' },
+        winGem: { mood: 'overclock', text: 'B2F [베노마] 격파!! 이제 B3F 마력 기관실로 가자♡' },
         flag: 'b2fCleared',
       },
       B3F: {
@@ -944,7 +1070,7 @@ export function resolveFloorTileEvent({
         title: "👑 B3F 수문장: 폭주 동력핵 '프로토타입-03'",
         body: '보스도 연산 게이지(0~100)를 충전해 68 오버클럭 광선을 쏜다! 치명타·결계 파쇄·술식 교란파로 집중을 붕괴시켜라!',
         introGem: { mood: 'overclock', text: '보스 주제에 연산 게이지를 써?! 누가 진짜 오버클럭의 천재인지 거울전으로 보여 주지♡' },
-        winGem: { mood: 'overclock', text: 'B3F [프로토타입-03] 셧다운 완료!! 심연의 촉매 +1! 드디어 B4F 영창 보존고 개방이야♡' },
+        winGem: { mood: 'overclock', text: 'B3F [프로토타입-03] 셧다운 완료!! 드디어 B4F 영창 보존고 개방이야♡' },
         flag: 'b3fCleared',
       },
       B4F: {
@@ -960,7 +1086,7 @@ export function resolveFloorTileEvent({
         title: "👑 B5F 수문장: 중력 사령관 '그라비온'",
         body: '홀수 턴 보호막 관통 ↔ 짝수 턴 회피 무시(필중)를 교차 시전한다! 턴 기우에 맞춰 방어와 폭딜을 스위칭하라!',
         introGem: { mood: 'overclock', text: '홀수 턴엔 피하고 짝수 턴엔 막으라고? 좋아, 중력 계산쯤이야 내 암산으로 씹어 먹어 주지♡' },
-        winGem: { mood: 'overclock', text: 'B5F [그라비온] 중력 반전 파훼 완료!! 촉매 +1 & 중력 렌즈 획득! B6F 기억 저수조로 가자♡' },
+        winGem: { mood: 'overclock', text: 'B5F [그라비온] 중력 반전 파훼 완료!! B6F 기억 저수조로 가자♡' },
         flag: 'b5fCleared',
       },
       B6F: {
@@ -968,7 +1094,7 @@ export function resolveFloorTileEvent({
         title: "👑 B6F 수문장: 가라앉은 기억의 마녀 '미라주'",
         body: 'HP 50% 이하 시 환영 분신 2체를 소환해 받는 피해를 50% 감쇄한다! 치명타 2회로 분신을 간파·붕괴시켜라!',
         introGem: { mood: 'smug', text: '분신 따위로 나를 속이겠다고? 치명타 두 방이면 가짜는 싹 다 증발하거든~' },
-        winGem: { mood: 'overclock', text: 'B6F 기억의 마녀 [미라주] 격파!! 심연의 촉매 +1! 이제 B7F 소각 폐기장으로 돌입이야♡' },
+        winGem: { mood: 'overclock', text: 'B6F 기억의 마녀 [미라주] 격파!! 이제 B7F 소각 폐기장으로 돌입이야♡' },
         flag: 'b6fCleared',
       },
       B7F: {
@@ -976,7 +1102,7 @@ export function resolveFloorTileEvent({
         title: "👑 B7F 수문장: 폐기장 소각로 '인페르노 코어'",
         body: '11턴 타임어택!! 2턴마다 적 DEF가 깎이고 공격력이 최대 4중첩(+60%) 상승한다. 11턴 과열 폭격(120) 전에 녹여 버려라!',
         introGem: { mood: 'overclock', text: '11턴 타임어택 극딜 레이스?! 내 유리대포 오버클럭 화력 뽐내기에 딱 좋은 무대잖아♡' },
-        winGem: { mood: 'overclock', text: 'B7F [인페르노 코어] 11턴 내 완전 소각 완료!! 촉매 +1! B8F 무음 회랑으로 가자♡' },
+        winGem: { mood: 'overclock', text: 'B7F [인페르노 코어] 11턴 내 완전 소각 완료!! B8F 무음 회랑으로 가자♡' },
         flag: 'b7fCleared',
       },
       B8F: {
@@ -992,7 +1118,7 @@ export function resolveFloorTileEvent({
         title: "👑 B9F 수문장: 황금률의 집행자 '액시엄'",
         body: 'HP 페이즈마다 황금 공리를 선포한다! (1P: 3행동째 반격 18 (턴당 1회) / 2P: 보호막 관통 / 3P: 비치명타 -50% · 치명타 +40%)',
         introGem: { mood: 'overclock', text: '황금률의 공리? 규율 따위 내 천재적 반례 하나로 싹 뒤집어 주지♡' },
-        winGem: { mood: 'overclock', text: 'B9F [액시엄] 논파 완료!! 심연의 촉매 +1! 드디어 최심부 B10F [디버그 제로]로 내려가자!!' },
+        winGem: { mood: 'overclock', text: 'B9F [액시엄] 논파 완료!! 드디어 최심부 B10F [디버그 제로]로 내려가자!!' },
         flag: 'b9fCleared',
       },
       B10F: {
@@ -1006,9 +1132,9 @@ export function resolveFloorTileEvent({
       EX: {
         mobId: 'ex_eternal_warden',
         title: `🌌 EX 수호자 (심도 ${state.exDepth || 1}): 영원회랑의 파수 기둥`,
-        body: '심도에 비례해 강해지는 엔드게임 수호자! 격파 시 심도 +1 상승, 심연의 촉매 +1 획득!',
+        body: '심도에 비례해 강해지는 엔드게임 수호자! 격파 후 [⬇️ 다음 층으로 내려가기]로 다음 심도에 진입할 수 있다. 심연의 촉매 +1!',
         introGem: { mood: 'overclock', text: `영원회랑 심도 ${state.exDepth || 1} 수호자 등장! 끝없이 파밍해서 최강 빌드 한계까지 찍어 보자♡` },
-        winGem: { mood: 'overclock', text: `EX 영원회랑 심도 돌파!! 심연의 촉매 +1 획득! 다음 심도로 내려갈 준비됐지?` },
+        winGem: { mood: 'overclock', text: `EX 영원회랑 심도 ${state.exDepth || 1} 수호자 격파!! 심연의 촉매 +1 획득! 다음 심도로 내려갈 준비됐지?` },
         flag: null,
       },
     }[floorId];
@@ -1028,15 +1154,21 @@ export function resolveFloorTileEvent({
             floorId,
             inToxicMist: floorId === 'B2F',
             onWin: () => {
-              if (bossConfig.flag) state[bossConfig.flag] = true;
-              state.catalysts += 1;
-              if (floorId === 'B10F') {
-                state.endingCleared = true;
-                state.pendingEndingModal = true;
+              if (fState.flags.bossDead) return;
+              fState.flags.bossDead = true;
+              if (bossConfig.flag) {
+                const firstClear = !state[bossConfig.flag];
+                state[bossConfig.flag] = true;
+                if (firstClear) state.catalysts += 1;
+                if (floorId === 'B10F') {
+                  const firstEnding = !state.endingCleared;
+                  state.endingCleared = true;
+                  if (firstClear && firstEnding) {
+                    state.pendingEndingModal = true;
+                  }
+                }
               } else if (floorId === 'EX') {
-                fState.flags.bossDead = true;
-                state.exDepth = (state.exDepth || 1) + 1;
-                state.exMaxDepth = Math.max(state.exMaxDepth || 1, state.exDepth);
+                state.catalysts += 1;
               }
             },
             winGem: bossConfig.winGem,
@@ -1096,15 +1228,18 @@ export function resolveFloorTileEvent({
     const droppedBook = tryDropSkillBook(state, data, { floorId, source: 'purple', rng });
     const bookNote = droppedBook ? ` + [📘 스킬북: ${droppedBook.name}]` : '';
     const label = `${floorId} 봉인 보라 보따리`;
-    state.unidentifiedRelics.push({
-      uid: nextUid(state, 'r'),
-      kind: 'relic_box',
-      source: 'purple',
-      floorId,
-      label,
-    });
+    const relic = grantUnidentifiedRelic(
+      state,
+      {
+        kind: 'relic_box',
+        source: 'purple',
+        floorId,
+        label,
+      },
+      rng
+    );
     const gemLine = pickDialogue(data, 'loot_rare', {
-      fallback: `${floorId} 보라 상자 개봉! [${label}] 1개 획득${bookNote}! 감정소에서 확인해 보자♡`,
+      fallback: `${floorId} 보라 상자 개봉! [${label}] (${relic?.rolledRarity || '일반'}) 1개 획득${bookNote}! 감정소에서 확인해 보자♡`,
     });
     return {
       type: 'message',
@@ -1112,7 +1247,13 @@ export function resolveFloorTileEvent({
         source: 'chest',
         title: `${floorId} 보라 상자 개봉`,
         items: [
-          { type: 'relic', name: label, desc: '감정소에서 개봉', amount: 1 },
+          {
+            type: 'relic',
+            name: label,
+            rarity: relic?.rolledRarity || '일반',
+            desc: '감정소에서 개봉',
+            amount: 1,
+          },
           ...(droppedBook
             ? [{ type: 'skillbook', name: droppedBook.name, desc: '도서관에서 해독 가능', amount: 1 }]
             : []),
@@ -1121,7 +1262,7 @@ export function resolveFloorTileEvent({
       },
       gem: {
         mood: 'overclock',
-        text: `${floorId} 보라 상자 개봉! [${label}] 1개 획득${bookNote}! 감정소에서 확인해 보자♡`,
+        text: `${floorId} 보라 상자 개봉! [${label}] (${relic?.rolledRarity || '일반'}) 1개 획득${bookNote}! 감정소에서 확인해 보자♡`,
       },
     };
   }

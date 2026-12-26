@@ -1,10 +1,10 @@
 /**
- * Monster Codex Kill-Count Milestone Rewards & Mastery Damage Bonus Engine (Stage 5.5 Step C).
+ * Monster Codex Kill-Count Milestone Rewards & Mastery Damage Bonus Engine (Stage 6-1).
  * - Mastery damage bonus (+10% / +20%) is derived purely from kill count (highest tier only, never sums to 30%).
- * - Claimable milestones grant fixed gold/shards (+1 catalyst and 1 codex gear relic on high-tier 3rd milestone).
+ * - Claimable milestones grant 40% gold/shards (+1 catalyst and 1 pre-rolled codex gear relic on high-tier 3rd milestone).
  */
 
-import { nextUid } from './state.js';
+import { grantUnidentifiedRelic } from './appraiser.js';
 
 export function getMobMilestones(mob) {
   if (!mob) return [];
@@ -13,8 +13,10 @@ export function getMobMilestones(mob) {
 
   if (isHighTier) {
     const scale = mob.tier === '최종 보스' ? 2.0 : mob.tier === '수문장' ? 1.5 : 1.0;
-    const g0 = Math.round(80 * scale);
-    const s0 = Math.round(35 * scale);
+    const g0 = Math.round(32 * scale);
+    const s0 = Math.round(14 * scale);
+    const g1 = 32;
+    const s1 = 16;
     return [
       {
         tierIdx: 0,
@@ -31,11 +33,11 @@ export function getMobMilestones(mob) {
         tierIdx: 1,
         killsReq: 2,
         label: '2회 숙달',
-        rewardText: '80G + ◆40 + 해당 적 피해 +10%',
+        rewardText: `${g1}G + ◆${s1} + 해당 적 피해 +10%`,
         masteryBonus: 0.1,
         apply: (state) => {
-          state.gold += 80;
-          state.shards += 40;
+          state.gold += g1;
+          state.shards += s1;
         },
       },
       {
@@ -44,55 +46,43 @@ export function getMobMilestones(mob) {
         label: '3회 해부',
         rewardText: '❖ 촉매 +1 + 미감정 일반·고급 장비 + 피해 +20%',
         masteryBonus: 0.2,
-        apply: (state) => {
+        apply: (state, rng = Math.random) => {
           state.catalysts += 1;
-          state.unidentifiedRelics.push({
-            uid: nextUid(state, 'r'),
-            kind: 'gear',
-            source: 'codex',
-            floorId,
-            label: `[도감] ${mob.name} 미감정 일반·고급 장비`,
-          });
+          grantUnidentifiedRelic(
+            state,
+            {
+              kind: 'gear',
+              source: 'codex',
+              floorId,
+              label: `[도감] ${mob.name} 미감정 일반·고급 장비`,
+            },
+            rng
+          );
         },
       },
     ];
   }
 
-  return [
-    {
-      tierIdx: 0,
-      killsReq: 1,
-      label: '1회 처치',
-      rewardText: '35G + ◆15',
-      masteryBonus: 0,
-      apply: (state) => {
-        state.gold += 35;
-        state.shards += 15;
-      },
-    },
-    {
-      tierIdx: 1,
-      killsReq: 3,
-      label: '3회 숙달',
-      rewardText: '40G + ◆20 + 해당 적 피해 +10%',
-      masteryBonus: 0.1,
-      apply: (state) => {
-        state.gold += 40;
-        state.shards += 20;
-      },
-    },
-    {
-      tierIdx: 2,
-      killsReq: 5,
-      label: '5회 마스터',
-      rewardText: '60G + ◆30 + 해당 적 피해 +20%',
-      masteryBonus: 0.2,
-      apply: (state) => {
-        state.gold += 60;
-        state.shards += 30;
-      },
-    },
+  const normalRewards = [
+    { gold: 14, shards: 6, killsReq: 1, label: '1회 처치', masteryBonus: 0 },
+    { gold: 16, shards: 8, killsReq: 3, label: '3회 숙달', masteryBonus: 0.1 },
+    { gold: 24, shards: 12, killsReq: 5, label: '5회 마스터', masteryBonus: 0.2 },
   ];
+
+  return normalRewards.map((cfg, tierIdx) => ({
+    tierIdx,
+    killsReq: cfg.killsReq,
+    label: cfg.label,
+    rewardText:
+      cfg.masteryBonus > 0
+        ? `${cfg.gold}G + ◆${cfg.shards} + 해당 적 피해 +${Math.round(cfg.masteryBonus * 100)}%`
+        : `${cfg.gold}G + ◆${cfg.shards}`,
+    masteryBonus: cfg.masteryBonus,
+    apply: (state) => {
+      state.gold += cfg.gold;
+      state.shards += cfg.shards;
+    },
+  }));
 }
 
 /**
@@ -131,7 +121,14 @@ export function getClaimableCodexRewards(state, data) {
   return list;
 }
 
-export function claimCodexReward(state, data, mobId, tierIdx) {
+export function claimCodexReward(state, data, mobId, tierIdx, rng = Math.random) {
+  if (state?.inDungeon) {
+    return {
+      ok: false,
+      reason: 'in_dungeon',
+      gem: { mood: 'annoyed', text: '던전 탐사 중엔 도감 보상을 받을 수 없어! 도시로 귀환한 뒤에 수령해 줘~' },
+    };
+  }
   const mob = data?.monstersById?.[mobId];
   if (!mob) return { ok: false, reason: 'unknown_mob' };
   const milestones = getMobMilestones(mob);
@@ -151,13 +148,15 @@ export function claimCodexReward(state, data, mobId, tierIdx) {
   const preCatalysts = state.catalysts || 0;
   const preRelicLen = (state.unidentifiedRelics || []).length;
 
-  ms.apply(state);
+  ms.apply(state, rng);
   state.codex.claimedRewards[key] = true;
+  const newRelics = (state.unidentifiedRelics || []).slice(preRelicLen);
   const rewards = {
     gold: Math.max(0, (state.gold || 0) - preGold),
     shards: Math.max(0, (state.shards || 0) - preShards),
     catalysts: Math.max(0, (state.catalysts || 0) - preCatalysts),
-    relics: (state.unidentifiedRelics || []).slice(preRelicLen).map((r) => r.label),
+    relics: newRelics.map((r) => r.label),
+    relicRarities: newRelics.map((r) => r.rolledRarity),
   };
   return {
     ok: true,
@@ -171,26 +170,36 @@ export function claimCodexReward(state, data, mobId, tierIdx) {
   };
 }
 
-export function claimAllCodexRewards(state, data) {
+export function claimAllCodexRewards(state, data, rng = Math.random) {
+  if (state?.inDungeon) {
+    return {
+      ok: false,
+      count: 0,
+      reason: 'in_dungeon',
+      rewards: { gold: 0, shards: 0, catalysts: 0, relics: [], relicRarities: [] },
+      gem: { mood: 'annoyed', text: '던전 탐사 중엔 도감 보상을 받을 수 없어! 도시로 귀환한 뒤에 수령해 줘~' },
+    };
+  }
   const claimable = getClaimableCodexRewards(state, data);
   if (claimable.length === 0) {
     return {
       ok: false,
       count: 0,
-      rewards: { gold: 0, shards: 0, catalysts: 0, relics: [] },
+      rewards: { gold: 0, shards: 0, catalysts: 0, relics: [], relicRarities: [] },
       gem: { mood: 'smug', text: '받을 도감 보상이 아직 없어~ 몬스터 더 해부하고 와!' },
     };
   }
   let count = 0;
-  const totals = { gold: 0, shards: 0, catalysts: 0, relics: [] };
+  const totals = { gold: 0, shards: 0, catalysts: 0, relics: [], relicRarities: [] };
   for (const { mob, milestone } of claimable) {
-    const res = claimCodexReward(state, data, mob.id, milestone.tierIdx);
+    const res = claimCodexReward(state, data, mob.id, milestone.tierIdx, rng);
     if (res.ok) {
       count += 1;
       totals.gold += res.rewards.gold;
       totals.shards += res.rewards.shards;
       totals.catalysts += res.rewards.catalysts;
       totals.relics.push(...res.rewards.relics);
+      totals.relicRarities.push(...res.rewards.relicRarities);
     }
   }
   return {

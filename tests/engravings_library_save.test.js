@@ -19,7 +19,7 @@ import { purifyEngraving, restInTown, synthesizeMutation } from '../src/engine/w
 
 const data = await loadGameData();
 
-test('Stage 5.5 Step C data contains 60 gears (36+12+12), 44 engravings (24 cursed + 12 common + 8 mutated), and 16 skills', () => {
+test('Stage 6-1 data contains 63 gears (60+3 mythic), 44 engravings (24 cursed + 12 common + 8 mutated), and 16 skills', () => {
   const cursedEngs = data.engravings.filter((e) => !e.mutated && e.tier !== 'common');
   const commonEngs = data.engravings.filter((e) => e.tier === 'common');
   const mutEngs = data.engravings.filter((e) => e.mutated);
@@ -27,7 +27,7 @@ test('Stage 5.5 Step C data contains 60 gears (36+12+12), 44 engravings (24 curs
   assert.equal(commonEngs.length, 12, '12 basic common engravings');
   assert.equal(mutEngs.length, 8, '8 hidden mutations');
   assert.equal(data.mutationRecipes.length, 8);
-  assert.equal(data.gears.length, 60);
+  assert.equal(data.gears.length, 63);
   assert.equal(data.skills.length, 16);
 });
 
@@ -171,7 +171,7 @@ test('Town Library unlocks skills, swaps 4-slot deck without duplicates, and com
   assert.equal(unequippedCast.reason, 'not_equipped');
 });
 
-test('SaveManager handles blocked localStorage without throwing and migrates v1-v5 to v6', () => {
+test('SaveManager handles blocked localStorage without throwing and migrates v1-v6 to v7', () => {
   const brokenStorage = {
     getItem() {
       throw new Error('SecurityError: localStorage disabled in content://');
@@ -193,7 +193,7 @@ test('SaveManager handles blocked localStorage without throwing and migrates v1-
   assert.equal(saveRes.ok, false);
   assert.equal(saveRes.fallback, 'memory');
   assert.equal(sm.getStatus().storageAvailable, false);
-  assert.equal(sm.getStatus().saveVersion, 6);
+  assert.equal(sm.getStatus().saveVersion, 7);
 
   const loadRes = sm.load();
   assert.equal(loadRes.ok, true);
@@ -202,11 +202,11 @@ test('SaveManager handles blocked localStorage without throwing and migrates v1-
 
   const code = encodeSaveCode(state);
   const decoded = decodeSaveCode(code, data);
-  assert.equal(decoded.saveVersion, 6);
+  assert.equal(decoded.saveVersion, 7);
   assert.equal(decoded.gold, 321);
   assert.deepEqual(decoded.equippedSkills, ['focus_pulse', 'shield', 'blade', 'burst']);
 
-  // Legacy v2 save migrates cleanly to v6 with all 11 procedural zones + Codex rewards + stepFeed
+  // Legacy v2 save migrates cleanly to v7 with all 11 procedural zones + Codex rewards + stepFeed
   const legacyV2Json = JSON.stringify({
     saveVersion: 2,
     tab: 'workshop',
@@ -216,7 +216,7 @@ test('SaveManager handles blocked localStorage without throwing and migrates v1-
     mp: 40,
   });
   const migrated = decodeSaveCode(legacyV2Json, data);
-  assert.equal(migrated.saveVersion, 6);
+  assert.equal(migrated.saveVersion, 7);
   assert.equal(migrated.view, 'town');
   assert.equal(migrated.townFacility, 'workshop');
   assert.equal(migrated.gearSlotFilter, 'all');

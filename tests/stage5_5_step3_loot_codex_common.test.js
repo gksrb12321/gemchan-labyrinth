@@ -26,6 +26,7 @@ import {
   getAppraisalPoolForBucket,
   getPrimaryDropDistribution,
   getRelicEyeMultiplier,
+  grantUnidentifiedRelic,
   rollAppraisalBucket,
   rollPrimaryRelicDrop,
   validateAppraiserPools,
@@ -190,7 +191,7 @@ test('C1: 10,000-slot exhaustive primary & appraisal tables, boundary rolls, rel
     assert.deepEqual(counts, expectedWeights, `10k-slot counts mismatch for ${key}`);
   }
 
-  // Floor lock fold-down: B1F elite gear -> 5500 / 4100 / 400 / 0 / 0; B4F -> 5500 / 4010 / 400 / 90 / 0
+  // Floor lock fold-down: B1F elite gear -> 5500 / 4100 / 400 / 0 / 0 / 0; B4F -> 5500 / 4010 / 400 / 90 / 0 / 0
   const b1Elite = getAppraisalDistribution('elite', 'gear', 'B1F').weights;
   assert.deepEqual(b1Elite, {
     commonGear: 5500,
@@ -200,6 +201,7 @@ test('C1: 10,000-slot exhaustive primary & appraisal tables, boundary rolls, rel
     legendaryGear: 0,
     commonEng: 0,
     cursedEng: 0,
+    mythicGear: 0,
   });
   const b4Elite = getAppraisalDistribution('elite', 'gear', 'B4F').weights;
   assert.deepEqual(b4Elite, {
@@ -210,9 +212,10 @@ test('C1: 10,000-slot exhaustive primary & appraisal tables, boundary rolls, rel
     legendaryGear: 0,
     commonEng: 0,
     cursedEng: 0,
+    mythicGear: 0,
   });
 
-  // purple relic_box independent 5% catalyst roll (500 / 10,000)
+  // purple relic_box independent 5% catalyst roll (500 / 10,000) using 3 RNG calls (id, shards, catalyst)
   let catHits = 0;
   const rbState = createInitialState(data);
   for (let i = 0; i < 10000; i += 1) {
@@ -228,8 +231,9 @@ test('C1: 10,000-slot exhaustive primary & appraisal tables, boundary rolls, rel
       source: 'purple',
       floorId: 'B5F',
       label: '보따리',
+      rolledRarity: '일반',
     });
-    const res = appraiseRelic(rbState, data, 'rb', seqRng([0.1, 0.0, 0.0, (i + 0.5) / 10000]));
+    const res = appraiseRelic(rbState, data, 'rb', seqRng([0.0, 0.0, (i + 0.5) / 10000]));
     assert.equal(res.ok, true);
     assert.equal(res.rewardType, 'relic_box');
     assert.equal(res.itemKind, 'gear');
@@ -238,10 +242,10 @@ test('C1: 10,000-slot exhaustive primary & appraisal tables, boundary rolls, rel
   assert.equal(catHits, 500, 'relic_box catalyst chance must be exactly 5% (500/10,000)');
 
   // 3. Failure paths incur zero resource/state loss
-  // (a) insufficient_gold
+  // (a) insufficient_gold (일반 costs 20G -> 19G fails)
   const f1 = createInitialState(data);
-  f1.gold = 24;
-  f1.unidentifiedRelics.push({ uid: 'r1', kind: 'gear', source: 'normal', floorId: 'B1F', label: 'x' });
+  f1.gold = 19;
+  f1.unidentifiedRelics.push({ uid: 'r1', kind: 'gear', source: 'normal', floorId: 'B1F', label: 'x', rolledRarity: '일반' });
   const snap1 = structuredClone({
     gold: f1.gold,
     shards: f1.shards,
@@ -275,7 +279,7 @@ test('C1: 10,000-slot exhaustive primary & appraisal tables, boundary rolls, rel
   // (b) invalid_kind
   const f2 = createInitialState(data);
   f2.gold = 100;
-  f2.unidentifiedRelics.push({ uid: 'r2', kind: 'unknown_kind', source: 'normal', floorId: 'B1F', label: 'x' });
+  f2.unidentifiedRelics.push({ uid: 'r2', kind: 'unknown_kind', source: 'normal', floorId: 'B1F', label: 'x', rolledRarity: '일반' });
   const rKind = appraiseRelic(f2, data, 'r2', () => {
     rngCalled = true;
     return 0;
@@ -289,7 +293,7 @@ test('C1: 10,000-slot exhaustive primary & appraisal tables, boundary rolls, rel
   // (c) empty_pool
   const f3 = createInitialState(data);
   f3.gold = 100;
-  f3.unidentifiedRelics.push({ uid: 'r3', kind: 'gear', source: 'normal', floorId: 'B1F', label: 'x' });
+  f3.unidentifiedRelics.push({ uid: 'r3', kind: 'gear', source: 'normal', floorId: 'B1F', label: 'x', rolledRarity: '일반' });
   const emptyData = { ...data, gearsById: {} };
   const rEmpty = appraiseRelic(f3, emptyData, 'r3', () => 0.1);
   assert.equal(rEmpty.ok, false);
@@ -341,20 +345,21 @@ test('C2: pool integrity, floor locks, starter/mutation exclusion, legacy fallba
   const legState = createInitialState(data);
   legState.gold = 300;
   legState.currentFloor = 'B10F';
-  legState.unidentifiedRelics.push(
-    { uid: 'l1', kind: 'gear', floorId: 'B10F', label: '전설 보따리' },
-    { uid: 'l2', kind: 'engraving', source: 'bogus', floorId: 'B10F', label: '전설 각인' },
-    { uid: 'l3', kind: 'gear', source: 'final', floorId: 'INVALID_FLOOR', label: '오염층' }
-  );
+  const gl1 = grantUnidentifiedRelic(legState, { kind: 'gear', floorId: 'B10F', label: '전설 보따리' }, () => 0.99);
+  const gl2 = grantUnidentifiedRelic(legState, { kind: 'engraving', source: 'bogus', floorId: 'B10F', label: '전설 각인' }, () => 0.99);
+  const gl3 = grantUnidentifiedRelic(legState, { kind: 'gear', source: 'final', floorId: 'INVALID_FLOOR', label: '오염층' }, () => 0.99);
+  assert.equal(gl1.rolledRarity, '고급');
+  assert.equal(gl2.rolledRarity, '고급');
+  assert.equal(gl3.rolledRarity, '고급');
   assert.equal(getAppraisalDistribution(undefined, 'gear', 'B10F').effectiveSource, 'legacy');
   assert.equal(getAppraisalDistribution('bogus', 'engraving', 'B10F').effectiveSource, 'legacy');
   assert.equal(getAppraisalDistribution('final', 'gear', 'INVALID_FLOOR').effectiveSource, 'legacy');
-  const lr1 = appraiseRelic(legState, data, 'l1', () => 0.99);
+  const lr1 = appraiseRelic(legState, data, gl1.uid, () => 0.99);
   assert.ok(UNCOMMON_GEAR_POOL.includes(lr1.itemId), 'missing source uses legacy common/uncommon only');
-  const lr2 = appraiseRelic(legState, data, 'l2', () => 0.99);
+  const lr2 = appraiseRelic(legState, data, gl2.uid, () => 0.99);
   assert.ok(COMMON_ENGRAVING_POOL.includes(lr2.itemId), 'invalid source engraving uses commonEng only');
   assert.ok(!lr2.gem.text.includes('저주') && !lr2.gem.text.includes('변이'), 'common engraving text omits curse/mutation');
-  const lr3 = appraiseRelic(legState, data, 'l3', () => 0.99);
+  const lr3 = appraiseRelic(legState, data, gl3.uid, () => 0.99);
   assert.ok(UNCOMMON_GEAR_POOL.includes(lr3.itemId), 'invalid floor uses legacy common/uncommon only');
 
   // Verify no mutated engraving ever appears in engraving pools
@@ -385,16 +390,16 @@ test('C3: codex mastery decoupled from claims, exact reward totals, codex gear r
   assert.equal(claimCodexReward(state, data, 'mirror_warden', 0).ok, true);
   const gAfter0 = state.gold;
   const sAfter0 = state.shards;
-  assert.equal(gAfter0, 100 + 35 + 120);
-  assert.equal(sAfter0, 15 + 53);
+  assert.equal(gAfter0, 100 + 14 + 48);
+  assert.equal(sAfter0, 6 + 21);
 
   const firstBatch = claimAllCodexRewards(state, data);
   assert.equal(firstBatch.ok, true);
   assert.equal(firstBatch.count, 7); // goblin(2) + warden(2) + mimic(3)
 
-  // Totals: goblin 135G/65◆, warden 200G/93◆/+1 catalyst/+1 codex gear, mimic 160G/75◆/+1 catalyst/+1 codex gear
-  assert.equal(state.gold, 100 + 135 + 200 + 160);
-  assert.equal(state.shards, 65 + 93 + 75);
+  // Totals (0.4x): goblin 54G/26◆, warden 80G/37◆/+1 catalyst/+1 codex gear, mimic 64G/30◆/+1 catalyst/+1 codex gear
+  assert.equal(state.gold, 298);
+  assert.equal(state.shards, 93);
   assert.equal(state.catalysts, 2);
   assert.equal(state.unidentifiedRelics.length, 2);
   for (const r of state.unidentifiedRelics) {
@@ -422,17 +427,17 @@ test('C3: codex mastery decoupled from claims, exact reward totals, codex gear r
 
 test('Step C extras: uncommon badge/dismantle, purple chest P, all event sources, and all 12 common engravings exclusion + effects', () => {
   // 1. Uncommon badge & dismantle reward
-  assert.equal(RARITY_BADGE_CLASS['고급'], 'b-good');
-  assert.equal(getRarityBadgeClass('고급'), 'b-good');
-  assert.deepEqual(DISMANTLE_REWARDS['고급'], { gold: 22, shards: 12 });
+  assert.equal(RARITY_BADGE_CLASS['고급'], 'rarity-uncommon');
+  assert.equal(getRarityBadgeClass('고급'), 'rarity-uncommon');
+  assert.deepEqual(DISMANTLE_REWARDS['고급'], { gold: 9, shards: 5 });
   const disState = createInitialState(data);
   disState.gold = 0;
   disState.shards = 0;
-  disState.inventoryGear.push({ uid: 'gu1', id: 'staff_silver', extraSlots: 0, engravings: [] });
+  disState.inventoryGear.push({ uid: 'gu1', id: 'staff_silver', extraSlots: 0, enhance: 0, fractured: false, engravings: [] });
   const disRes = dismantleGear(disState, data, 'gu1');
   assert.equal(disRes.ok, true);
-  assert.equal(disRes.gold, 22);
-  assert.equal(disRes.shards, 12);
+  assert.equal(disRes.gold, 9);
+  assert.equal(disRes.shards, 5);
 
   // 2. Purple chest P across ALL floors gives exactly 1 source='purple' kind='relic_box' (no gear/eng/catalyst)
   for (const floorId of LOOT_FLOOR_ORDER) {
@@ -591,6 +596,6 @@ test('Step C extras: uncommon badge/dismantle, purple chest P, all event sources
   cg1.combat.enemy.hp = 0;
   checkCombatEnd(cg0);
   checkCombatEnd(cg1);
-  assert.equal(gBase.gold - g0Before, Math.round(enemyGold));
-  assert.equal(gBuff.gold - g1Before, Math.round(enemyGold * 1.1));
+  assert.equal(gBase.gold - g0Before, Math.round(enemyGold * 0.4));
+  assert.equal(gBuff.gold - g1Before, Math.round(enemyGold * 1.1 * 0.4));
 });

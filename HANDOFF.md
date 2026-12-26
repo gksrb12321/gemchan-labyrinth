@@ -1,29 +1,13 @@
-# Stage 5.5 완료 인수인계 (1~4단계 통합 완료)
-- **상태**: **Stage 5.5 완료** (1~3단계 코어/노드맵/AP2/확률표/일반·고급 24종/기초 각인 12종 + **4단계 UI 보상 팝업·미니 EXP 바·상황별 대사·마력 회복 포션 4종** 모두 반영 완료)
-- **4단계 완료 내용**:
-  - **`_incoming/` 6개 파일 반영**: `index.html`, `styles/main.css`, `src/ui/renderHeader.js`, `src/ui/rewardPopup.js`, `data/shop.json`(보급품 8종), `data/dialogues.json`(34개 상황 키).
-  - **필수 버그 수정**:
-    - `src/ui/renderHeader.js` `getExpProgress()`: `const next = (state.lv || 1) * 50;`으로 수정하여 상단 미니 EXP 바 정상 표시.
-    - `styles/main.css` `.toast-stack`: `top: 124px;`으로 조정하여 확장된 상단 헤더와 겹침 방지.
-  - **보상 팝업 & 레벨업 배너 연결 (`src/main.js`, `codex.js`, `dungeon.js`, `combat.js`)**:
-    - 전투 승리(`source:'combat'`, 골드/파편/EXP/촉매/소재/유물/스킬북) 및 레벨업 배너(`showLevelUpBanner`: 상승 스탯 before→after + 새로 해독 가능해진 도서관 스킬 목록).
-    - 보라 상자(`source:'chest'`, `dungeon.js` `reward` 카드), 바닥 유물 발굴 토스트(`mode:'toast'`), 이벤트 모달 보상(`source:'chest'`/`'event'`), 장비 분해 토스트.
-    - 감정 완료(`source:'appraisal'`, 유물 보따리 파편·촉매 보너스 포함) 및 도감 단건/일괄 수령(`source:'codex'`, `codex.js` 구조화 `rewards` 반환).
-  - **상황별 젬쨩 랜덤 대사 (`src/engine/dataLoader.js` 등)**:
-    - `data/dialogues.json` 로딩 및 `pickDialogue(data, key, { rng, fallback })` 추가(게임플레이 결정론 `rng`를 소비하지 않도록 기본 `Math.random` 사용).
-    - 전투 시작(일반/정예/보스/도플갱어), 스킬/치명타/오버클럭/회피/방어/집중 붕괴/반사/자해 저주/MP 부족/저체력/승리(여유/위기)/도주/패배/레벨업, 탐색 진입/숏컷/함정 회피·피격/희귀 획득, 여관/상점(구매·잔액 부족 분리)/강화·정화·전승·극복·변이 전 구간 연결. (기초 각인 전승·감정 문구에는 `'저주'` 미포함 규칙 유지)
-  - **마력 회복 포션 4종 구현 (`state.js`, `save.js`, `workshop.js`, `combat.js`, `engravingHooks.js`, `renderInventory.js`, `renderCombat.js`, `renderTown.js`)**:
-    - `mana_potion` (`manaPotions`, 25G): 즉시 MP +20 (전투 AP 1 / 플라스크 AP 0, 가방 사용 가능).
-    - `ether_ampoule` (`etherAmpoules`, 60G): 즉시 MP +38 (전투 AP 1 / 플라스크 AP 0, 가방 사용 가능).
-    - `unstable_mana_drink` (`unstableManaDrinks`, 35G): 즉시 MP +30, 연산 게이지 +20, HP -6 **`self_curse`** 태그 자해 (항상 **AP 0**, `freePotionUsedThisTurn` 미소모, 연산 집중 미파괴 & `pain_circuit`/`vestment_blood` 훅 정상 발동).
-    - `chant_elixir` (`chantElixirs`, 55G): 3턴간 매 턴 시작 시 MP 자연 회복 +6 추가 (전투 AP 1 / 플라스크 AP 0, `chantElixirTurns` 배지 표시).
-- **1~3단계 누적 요약**:
-  - 11개 구역(B1F~B10F + EX), 노드-링크 맵, AP 2 전투·심연의 인장 반지·도서관 요구 레벨/스킬북, 10,000칸 확률표·감정·분해(`고급 = 22G/◆12`), 장비 60종(20W/18A/22Acc)·각인 44종(저주 24 + 기초 12 + 변이 8), 출처 통일·보라 상자(`relic_box` 1개)·도감 숙련/보상 분리.
-- **검증 결과**:
-  - 문법 체크: `node --check src/main.js src/ui/rewardPopup.js src/ui/renderHeader.js` 통과.
-  - `npm test`: **64/64 통과** (fail 0, 56.5s, 신규 `tests/stage5_5_step4_ui_dialogues_mana.test.js` 6건 포함).
-  - `npm run sim`: **1,000판 통과** (61,724 이벤트 · 최고 깊이 5 · 루프 차단 0 · AP0 시작 0 · NaN 0 / 기존 보스 승률 78~100%, B7F 78%, 외 100%, 중앙 3~10턴 / 일반 B1F 고블린 100%·2.0턴 / 고급 B1F 파수꾼 100%·3.0턴 / 고급 B3F 감독관 74%·13.0턴).
-- **패키징 & 정리**:
-  - `_incoming/` 폴더 삭제 완료.
-  - `node_modules/` 및 `_incoming/` 제외 최종 패키징: `gemchan_labyrinth_stage5_5.zip`.
-  - 연결된 GitHub 저장소 `gksrb12321/gemchan-labyrinth` `main` 브랜치 루트에 하위 폴더 없이 반영 및 푸시.
+# Stage 6-1 완료 인수인계
+- **상태**: Stage 6-1 완료 (`main` 반영 · 세이브 `v7` · `gemchan_labyrinth_save_v7`)
+- **던전 루프 (`state.js`, `dungeon.js`, `renderDungeon.js`, `main.js`)**: B1F 기본 해금, 직전 층 보스 격파 시 순차 해금(EX=`b10fCleared`).
+- **`state.inDungeon` / 출정·귀환**: 도시에서 던전 진입 시 해금 층 선택 화면 표시, 탐사 중 11층 바·`regen-floor` 제거, 도시 이동 시 초기화 확인 모달 → `returnToTown`(`needsReroll=true`).
+- **보스·EX·시드**: 보스 격파 시 `다음 층으로 내려가기`/`도시로 귀환` 표시(촉매·엔딩 1회 제한), EX 심도 +1은 `advanceExDepth` 버튼 확정 시점. `seeds` 생략 시 `crypto.getRandomValues` 랜덤 시드, 명시 전달 시 `fixed` 결정론 유지.
+- **6등급·신화·유물 선추첨 (`gears.json`, `appraiser.js`, `stats.js`, `combat.js`)**: 신화 3종 추가(총 63종: 21W/19A/23Acc), `grantUnidentifiedRelic`에서 등급 선추첨·저장(`B10F boss_omega_bug` 20/10k, `EX 3+` 수호자 10/정예 3), 등급별 감정료(20~350G)·분해(6/3~90/45).
+- **경제 40% & 여관 (`dungeon.js`, `combat.js`, `events.js`, `codex.js`, `engravingHooks.js`, `workshop.js`)**: 골드·파편·도감·그렘린·이벤트 추가금 0.4배 조정(일반 도감 54/26, 수문장 80/37), 여관 숙박비 `3×(n−1)G` & 축복 2종(`meal` 35G / `warmup` 40G, 3전투).
+- **술식 조율 & 상점 (`workshop.js`, `shop.json`, `stats.js`, `renderWorkshop.js`)**: +1~+10 강화(안전 +5 누계 300/120·0 RNG, +10 누계 1700/680·촉매 6), 균열(DEF -3) 및 보급품 2종(`shop_stabilizer` 80G, `shop_suppressant` 45G, 총 10종).
+- **세이브 v7 호환 (`save.js`)**: v1~v6 자동 마이그레이션(FNV-1a 결정론 유물 선추첨·신화 소급 금지, `enhance` 0–10 클램프, `endingCleared→b10fCleared`, 로드 직후 v7 저장, `raw` 원본 비변경 및 누락층 `seedMode` 준수).
+- **UI 동기화**: 6등급 색(`#FFFFFF/#54D88A/#6AA9FF/#C08BFF/#FF963D/#FF525F`) 통일, 감정 후보 풀 빈 유물 비활성, 도감 잠금 표시, 가방/스탯/분해에 `+단계`/`⚠️ 균열` 및 안정제·억제제 표시, 강화/신화 분해 확인 모달.
+- **검증**: `node --check src/main.js src/engine/*.js src/ui/*.js` 통과.
+- **`npm test`**: **70/70 통과** (`fail 0`, 56.4s, 신규 `tests/stage6_1_loop_enhance_mythic.test.js` 6건 포함).
+- **`npm run sim`**: **1,000판 통과** (61,724 이벤트 · 최고 깊이 5 · 루프 차단 0 · AP0 시작 0 · NaN 0).

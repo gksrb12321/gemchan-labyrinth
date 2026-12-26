@@ -1019,6 +1019,57 @@
       "slots": 1,
       "passiveId": null,
       "passive": ""
+    },
+    {
+      "id": "staff_zero_point",
+      "slot": "weapon",
+      "name": "영점의 연산봉",
+      "rarity": "신화",
+      "stats": {
+        "atk": 19,
+        "calc": 20,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 12
+      },
+      "slots": 3,
+      "passiveId": "staff_zero_point_passive",
+      "passive": "오버클럭 배율 2.2배"
+    },
+    {
+      "id": "mantle_infinite",
+      "slot": "armor",
+      "name": "무한회랑의 외투",
+      "rarity": "신화",
+      "stats": {
+        "atk": 0,
+        "calc": 8,
+        "agi": 0,
+        "def": 18,
+        "maxHp": 40,
+        "maxMp": 0
+      },
+      "slots": 3,
+      "passiveId": "mantle_infinite_passive",
+      "passive": "전투 시작 시 보호막 +32"
+    },
+    {
+      "id": "compass_worldline",
+      "slot": "acc",
+      "name": "세계선의 나침반",
+      "rarity": "신화",
+      "stats": {
+        "atk": 8,
+        "calc": 10,
+        "agi": 6,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 10
+      },
+      "slots": 2,
+      "passiveId": "compass_worldline_passive",
+      "passive": "전투 시작 시 연산 +25 (합산 상한 100)"
     }
   ]
 }

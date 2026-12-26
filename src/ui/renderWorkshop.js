@@ -5,14 +5,44 @@
  */
 
 import { isActiveCurse, isCommonEngraving } from '../engine/state.js';
+import { getEnhanceQuote } from '../engine/workshop.js';
 import {
   countItemsBySlot,
+  formatGearTitleHtml,
   getEquippedSlotLabel,
   getRarityBadgeClass,
   groupItemsBySlot,
   renderSlotFilterBarHtml,
   renderSocketDotsHtml,
 } from './gearSlots.js';
+
+const MAT_LABELS = Object.freeze({
+  spore_core: '포자핵',
+  power_coil: '동력 코일',
+  frost_prism: '동토 프리즘',
+  gravity_lens: '중력 렌즈',
+  memory_drop: '기억 물방울',
+  ash_ember: '소각 잔불핵',
+  silent_chime: '무음 종편',
+  golden_scale: '황금 천칭',
+  debug_fragment: '코어 조각',
+  eternal_shard: '영원 파편',
+});
+
+const STAT_SHORT = [
+  ['atk', '출력'],
+  ['calc', '연산'],
+  ['agi', '민첩'],
+  ['def', '내구'],
+  ['maxHp', 'HP'],
+  ['maxMp', 'MP'],
+];
+
+function formatBonusSummary(bonus) {
+  if (!bonus) return '—';
+  const parts = STAT_SHORT.filter(([k]) => bonus[k]).map(([k, lbl]) => `${lbl}+${bonus[k]}`);
+  return parts.length > 0 ? parts.join(' ') : '없음';
+}
 
 function formatEngravingTag(eng, db) {
   if (db.mutated) return '<span class="badge b-overclock">★변이완성</span>';
@@ -22,7 +52,12 @@ function formatEngravingTag(eng, db) {
   return `<span class="badge b-curse">💜저주활성(${eng.progress || 0}/${db.target})</span>`;
 }
 
-export function renderWorkshopView(container, state, data, { showBackBar = false } = {}) {
+export function renderWorkshopView(
+  container,
+  state,
+  data,
+  { showBackBar = false, stabilizerChoices = {} } = {}
+) {
   const activeSlot = state.workshopSlotFilter || 'all';
   const validGear = state.inventoryGear.filter((g) => Boolean(data.gearsById[g.id]));
   const slotCounts = countItemsBySlot(validGear, (g) => data.gearsById[g.id].slot);
@@ -56,6 +91,71 @@ export function renderWorkshopView(container, state, data, { showBackBar = false
                 const isEq = Boolean(eqLabel);
                 const maxSlots = db.slots + (gear.extraSlots || 0);
                 const rCls = getRarityBadgeClass(db.rarity);
+                const wantStab = Boolean(stabilizerChoices[gear.uid]);
+                const quote = getEnhanceQuote(state, data, gear.uid, { useStabilizer: wantStab });
+
+                let enhancePanelHtml = '';
+                if (gear.fractured) {
+                  enhancePanelHtml = `
+                    <div class="enhance-panel">
+                      <div class="row-between">
+                        <div>
+                          <strong style="color: var(--crimson);">⚠️ 과부하 균열 발생</strong>
+                          <div class="muted">장착 시 DEF -3 · 수리 전 재조율 금지 (억제제 보유 ${state.suppressants || 0})</div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-danger" data-action="clear-fracture" data-gear-uid="${gear.uid}" ${(state.suppressants || 0) < 1 ? 'disabled' : ''}>
+                          🔧 균열 수리 (억제제 1)
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                } else if (quote.reason === 'max_level') {
+                  enhancePanelHtml = `
+                    <div class="enhance-panel">
+                      <div class="row-between">
+                        <strong style="color: var(--gold);">✦ 술식 조율 최고 단계 (+10)</strong>
+                        <span class="badge b-overclock">${formatBonusSummary(quote.currentBonus)}</span>
+                      </div>
+                    </div>
+                  `;
+                } else if (quote.ok && quote.cost) {
+                  const matText =
+                    quote.cost.materials.length > 0
+                      ? ` · ${quote.cost.materials.map((m) => `${MAT_LABELS[m] || m}(${state.materials?.[m] || 0}/1)`).join(', ')}`
+                      : '';
+                  const catText = quote.cost.catalysts > 0 ? ` · ❖${quote.cost.catalysts}` : '';
+                  const rateText = quote.useStabilizer
+                    ? `성공 ${quote.rates.success}% / 보호 ${quote.rates.protected}% / 균열 ${quote.rates.fracture}%`
+                    : `성공 ${quote.rates.success}% / 하락 ${quote.rates.downgrade}% / 균열 ${quote.rates.fracture}%`;
+                  const stabHtml = quote.canUseStabilizer
+                    ? `<label class="stab-toggle" for="stab-${gear.uid}">
+                        <input type="checkbox" id="stab-${gear.uid}" data-action="toggle-stabilizer" data-gear-uid="${gear.uid}" ${wantStab ? 'checked' : ''} />
+                        안정제 사용 (보유 ${state.stabilizers || 0})
+                      </label>`
+                    : '';
+                  enhancePanelHtml = `
+                    <div class="enhance-panel">
+                      <div class="row-between" style="align-items: flex-start;">
+                        <div style="flex: 1; min-width: 170px;">
+                          <div style="font-size: 12px; font-weight: 700;">
+                            🛠️ 술식 조율 <span class="mono">+${quote.currentLevel} → +${quote.targetLevel}</span>
+                          </div>
+                          <div class="muted" style="font-size: 11px;">
+                            효과: ${formatBonusSummary(quote.currentBonus)} → <strong>${formatBonusSummary(quote.nextBonus)}</strong>
+                          </div>
+                          <div class="muted mono" style="font-size: 10.5px;">
+                            비용: ${quote.cost.gold}G · ◆${quote.cost.shards}${catText}${matText}
+                          </div>
+                          <div class="muted mono" style="font-size: 10.5px;">확률: ${rateText}</div>
+                          ${stabHtml}
+                        </div>
+                        <button type="button" class="btn btn-sm btn-gold" data-action="enhance-gear" data-gear-uid="${gear.uid}" data-expected-level="${quote.currentLevel}" ${quote.canEnhance ? '' : 'disabled'}>
+                          조율 +${quote.targetLevel}
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }
 
                 const engsHtml = (gear.engravings || [])
                   .map((eng) => {
@@ -89,20 +189,21 @@ export function renderWorkshopView(container, state, data, { showBackBar = false
                   <div class="item-row ${isEq ? 'equipped-row' : ''}">
                     <div class="row-between" style="flex-wrap: nowrap; align-items: flex-start;">
                       <div style="min-width: 0; flex: 1;">
-                        <strong>${db.name}</strong>
+                        ${formatGearTitleHtml(db, gear)}
                         <span class="badge ${rCls}">${db.rarity}</span>
                         ${renderSocketDotsHtml((gear.engravings || []).length, maxSlots)}
                       </div>
-                      <div class="row-gap" style="flex-shrink: 0;">
+                      <div class="row-gap" style="flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end;">
                         <button type="button" class="btn btn-sm ${isEq ? 'btn-gold' : ''}" data-action="equip-gear" data-gear-uid="${gear.uid}">
                           ${eqLabel || '장착'}
                         </button>
                         <button type="button" class="btn btn-sm btn-primary" data-action="expand-slot" data-gear-uid="${gear.uid}" ${state.catalysts < 1 ? 'disabled' : ''}>
-                          ❖ +1
+                          ❖ 각인 슬롯 +1
                         </button>
                       </div>
                     </div>
                     <div class="muted" style="margin-top: 3px;">${db.passive}</div>
+                    ${enhancePanelHtml}
                     ${engsHtml}
                     ${
                       gear.engravings.length < maxSlots && state.engravingsBag.length > 0
@@ -164,8 +265,8 @@ export function renderWorkshopView(container, state, data, { showBackBar = false
     ${backBarHtml}
     <section class="card">
       <div class="card-head">
-        <span>⚔️ 부위별 각인 전승 & 정화</span>
-        <span class="muted">보관함 각인 ${state.engravingsBag.length}개</span>
+        <span>🛠️ 술식 조율 · 각인 전승 & 정화</span>
+        <span class="muted">안정제 ${state.stabilizers || 0} · 억제제 ${state.suppressants || 0} · 각인 ${state.engravingsBag.length}</span>
       </div>
       ${renderSlotFilterBarHtml(activeSlot, 'workshop-slot-filter', slotCounts)}
       ${groupedGearHtml}

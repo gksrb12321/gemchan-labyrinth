@@ -21,8 +21,7 @@
       "shards": 115,
       "exp": 230,
       "passive": "even_turn_evasion",
-      "passiveDesc": "짝수 턴 회피 +50% · 처치 시 100% 미감정 고급 유물 드랍!",
-      "relicDropChance": 1.0,
+      "passiveDesc": "짝수 턴 회피 +50% · 보호막 관통 기습 (심도 3+ 신화 유물 출현 가능)",
       "pattern": [
         {
           "type": "attack",
@@ -47,8 +46,7 @@
       "shards": 360,
       "exp": 600,
       "passive": "eternal_scaling",
-      "passiveDesc": "심도에 비례해 강화되는 엔드게임 수호자! 격파 시 심도 +1 상승 & 심연의 촉매 +1 + 전설 유물!",
-      "relicDropChance": 1.0,
+      "passiveDesc": "심도에 비례해 강화되는 엔드게임 수호자! 격파 후 다음 심도 전진 가능 · 심연의 촉매 +1 (심도 3+ 신화 유물 출현 가능)",
       "pattern": [
         {
           "type": "guard",

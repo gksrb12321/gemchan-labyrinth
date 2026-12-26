@@ -6,6 +6,11 @@
  */
 
 import {
+  FLOOR_IDS,
+  getFloorUnlockRequirementText,
+  isFloorUnlocked,
+} from '../engine/state.js';
+import {
   canEnterRoom,
   ensureNodeFloor,
   findPathAStar,
@@ -16,6 +21,7 @@ import {
   isRoomEntered,
   isZoneTile,
 } from '../engine/dungeon.js';
+import { INN_BLESSINGS } from '../engine/workshop.js';
 
 const FLOOR_TABS = [
   { id: 'B1F', short: 'B1F', sub: '외곽 회랑', theme: 'ruins', flag: 'b1fCleared' },
@@ -31,7 +37,55 @@ const FLOOR_TABS = [
   { id: 'EX', short: 'EX', sub: '영원 균열', theme: 'eternal', flag: null },
 ];
 
+function renderFloorSelectionView(container, state, data) {
+  const pendingCfg = state.pendingBlessing ? INN_BLESSINGS[state.pendingBlessing] : null;
+  const blessingBanner = pendingCfg
+    ? `<div class="gimmick-banner theme-tribunal" id="pending-blessing-banner">✨ <strong>출정 축복 예약 중</strong>: ${pendingCfg.name} (${pendingCfg.desc})</div>`
+    : '';
+
+  const cardsHtml = FLOOR_TABS.map((ft) => {
+    const unlocked = isFloorUnlocked(state, ft.id);
+    const cleared = ft.flag ? Boolean(state[ft.flag]) : Boolean(state.exMaxDepth > 1);
+    const meta = data.floors?.[ft.id];
+    const reqText = unlocked ? '' : getFloorUnlockRequirementText(ft.id);
+    const badge = unlocked
+      ? cleared
+        ? '<span class="badge b-overclock">★ 클리어</span>'
+        : '<span class="badge b-good">출정 가능</span>'
+      : '<span class="badge b-danger">🔒 잠김</span>';
+    return `
+      <button type="button" class="floor-select-card theme-${ft.theme} ${unlocked ? '' : 'is-locked'}" id="btn-floor-${ft.id.toLowerCase()}" data-action="switch-floor" data-floor="${ft.id}" ${unlocked ? '' : 'disabled'}>
+        <div class="row-between" style="width: 100%;">
+          <strong>${ft.short} · ${ft.sub}</strong>
+          ${badge}
+        </div>
+        <div class="muted" style="font-size: 11px;">${unlocked ? meta?.name || ft.id : reqText}</div>
+        ${ft.id === 'EX' && unlocked ? `<div class="muted mono" style="font-size: 10.5px;">최고 심도 ${state.exMaxDepth || 1} (심도 3+ 신화 출현)</div>` : ''}
+      </button>
+    `;
+  }).join('');
+
+  container.innerHTML = `
+    <section class="card" id="floor-select-screen">
+      <div class="card-head">
+        <span>🗺️ 출정 층 선택</span>
+        <button type="button" class="btn btn-sm" data-action="open-view" data-view="town">🏛️ 도시로</button>
+      </div>
+      <p class="muted" style="margin: 0 0 8px;">해금된 층 중 도전할 구역을 골라 출정해 줘. 도시로 귀환하면 현재 층 탐사는 초기화되지만 획득한 보상은 모두 유지돼!</p>
+      ${blessingBanner}
+      <div class="floor-select-grid" role="list" aria-label="출정 가능 층 목록">
+        ${cardsHtml}
+      </div>
+    </section>
+  `;
+}
+
 export function renderDungeonView(container, state, data, { isWalking = false } = {}) {
+  if (!state.inDungeon) {
+    renderFloorSelectionView(container, state, data);
+    return;
+  }
+
   const floorId = state.currentFloor || 'B1F';
   const floorMeta = data.floors[floorId];
   const fState = ensureNodeFloor(state, floorId);
@@ -39,6 +93,9 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
   const theme = floorMeta.theme || 'ruins';
   const expStats = getFloorExplorationStats(state, floorId);
   const exDepth = state.exDepth || 1;
+  const floorIdx = FLOOR_IDS.indexOf(floorId);
+  const nextFloorId = floorIdx >= 0 && floorIdx < FLOOR_IDS.length - 1 ? FLOOR_IDS[floorIdx + 1] : null;
+  const bossDead = Boolean(fState.flags?.bossDead);
 
   const eliteIcons = {
     B1F: '👹',
@@ -182,6 +239,12 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
       </div>`
     : '';
 
+  const runBlessingCfg =
+    state.runBlessing && state.runBlessing.remaining > 0 ? INN_BLESSINGS[state.runBlessing.id] : null;
+  const runBlessingBadge = runBlessingCfg
+    ? `<span class="badge b-good" id="ui-run-blessing">✨ ${runBlessingCfg.name} (${state.runBlessing.remaining}전투)</span>`
+    : '';
+
   const floorSpecificLegend = {
     B1F: '<span>👺고블린</span><span>🟢거울슬라임</span><span>👹파수병(정예)</span><span>👑파수꾼(보스)</span>',
     B2F: '<span>🟩독안개 방</span><span>🌿포자덩굴</span><span>🧪호문쿨루스</span><span>🧬키메라(정예)</span><span>🌺베노마(보스)</span>',
@@ -204,18 +267,6 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
       </div>`
     : '';
 
-  const switcherHtml = FLOOR_TABS.map((ft) => {
-    const fExp = getFloorExplorationStats(state, ft.id);
-    const cleared = ft.flag ? Boolean(state[ft.flag]) : Boolean(state.exMaxDepth > 1);
-    const subText = ft.id === 'EX' ? `심도 ${exDepth} · ${fExp.pct}%` : `${ft.sub} · ${fExp.pct}%`;
-    return `
-      <button type="button" class="floor-pill theme-${ft.theme} ${floorId === ft.id ? 'active' : ''}" id="btn-floor-${ft.id.toLowerCase()}" data-action="switch-floor" data-floor="${ft.id}">
-        <div class="floor-pill-top"><span>${ft.short}</span>${cleared ? '<span style="color:var(--gold)">★</span>' : ''}</div>
-        <div class="floor-pill-sub">${subText}</div>
-      </button>
-    `;
-  }).join('');
-
   const feedEntries = (state.stepFeed || []).slice(0, 4);
   const stepFeedHtml =
     feedEntries.length === 0
@@ -232,9 +283,25 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
           )
           .join('');
 
+  const bossClearHtml = bossDead
+    ? `<div class="boss-clear-banner" id="boss-clear-panel">
+        <div style="font-weight: 800; color: var(--gold); margin-bottom: 6px;">🎉 ${floorId} 수문장 격파 완료!</div>
+        <div class="row-gap" style="flex-wrap: wrap;">
+          ${
+            floorId === 'EX'
+              ? `<button type="button" class="btn btn-gold" style="flex: 1;" id="btn-descend-floor" data-action="next-ex-depth">⬇️ 다음 층으로 내려가기 (심도 ${exDepth + 1})</button>`
+              : nextFloorId
+                ? `<button type="button" class="btn btn-gold" style="flex: 1;" id="btn-descend-floor" data-action="descend-next-floor" data-floor="${nextFloorId}">⬇️ 다음 층으로 내려가기 (${nextFloorId})</button>`
+                : ''
+          }
+          <button type="button" class="btn btn-primary" style="flex: 1;" id="btn-boss-return-town" data-action="open-view" data-view="town">🚪 도시로 귀환</button>
+        </div>
+      </div>`
+    : '';
+
   const exAdvanceBtn =
-    floorId === 'EX'
-      ? `<button type="button" class="btn btn-sm btn-primary" id="btn-next-ex-depth" data-action="next-ex-depth">🌌 EX 심도 ${exDepth} 재입장</button>`
+    floorId === 'EX' && !bossDead
+      ? `<button type="button" class="btn btn-sm btn-primary" id="btn-next-ex-depth" data-action="next-ex-depth" disabled>🌌 EX 심도 ${exDepth + 1} (수호자 처치 후)</button>`
       : '';
 
   const endingBtn = state.endingCleared
@@ -242,19 +309,17 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
     : '';
 
   container.innerHTML = `
-    <div class="floor-switcher" role="tablist" aria-label="던전 층 선택 (B1F~B10F + EX)">
-      ${switcherHtml}
-    </div>
-
     <section class="card">
       <div class="card-head">
         <span>${floorId}: ${floorMeta.name}</span>
-        <div class="row-gap">
+        <div class="row-gap" style="flex-wrap: wrap; justify-content: flex-end;">
+          ${runBlessingBadge}
           <span class="badge b-overclock mono" id="ui-floor-exp">탐사 ${expStats.pct}%</span>
           <span class="badge mono">${layout.layoutLabel}</span>
         </div>
       </div>
       ${gimmickHtml}
+      ${bossClearHtml}
       <div class="map-wrap">
         <div class="map-grid theme-${theme}" id="dungeon-map-grid" style="--links: ${layout.width - 1};">
           ${gridHtml}
@@ -280,9 +345,7 @@ export function renderDungeonView(container, state, data, { isWalking = false } 
       </div>
 
       <div class="row-gap" style="margin-top: 9px; flex-wrap: wrap;">
-        <button type="button" class="btn btn-primary" style="flex: 1;" data-action="open-view" data-view="town">🏛️ 도시</button>
-        <button type="button" class="btn btn-gold" data-action="open-facility" data-facility="codex">📖 도감</button>
-        <button type="button" class="btn" data-action="regen-floor" title="새로운 구조의 맵으로 재탐색">🔄 구조</button>
+        <button type="button" class="btn btn-primary" style="flex: 1;" data-action="open-view" data-view="town">🚪 도시로 귀환</button>
         <button type="button" class="btn" data-action="toggle-legend">${state.showLegend ? '닫기' : '❓ 범례'}</button>
         ${exAdvanceBtn}
         ${endingBtn}

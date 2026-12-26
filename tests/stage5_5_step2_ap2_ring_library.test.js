@@ -408,7 +408,7 @@ test('A8: Sealed taboo_greed & overload, basic/mutated exclusion, purify/unequip
   const gBefore = s1.gold;
   c1w.combat.enemy.hp = 1;
   useCombatSkill(c1w, 'bolt');
-  assert.equal(s1.gold - gBefore, Math.round(baseGold * 1.3), 'taboo_greed gold bonus preserved when sealed');
+  assert.equal(s1.gold - gBefore, Math.round(baseGold * 1.3 * 0.4), 'taboo_greed gold bonus preserved when sealed (0.4x economy)');
 
   // 2. Sealed overload: self-damage 0, onSelfDamage 0
   const s2 = createInitialState(data);

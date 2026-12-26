@@ -333,9 +333,9 @@ export function registerCombatHooks(bus, actions) {
 
       // Ambush: gremlin_thief hit loot
       if (combat.enemy.passive === 'gremlin_loot_flee' && dealt > 0) {
-        state.gold += 8;
-        state.shards += 3;
-        addLog(combat, '🪙 [술식 도둑 그렘린] 전리품 짤랑! 골드 +8, 파편 +3!', 'c-gold');
+        state.gold += 3;
+        state.shards += 1;
+        addLog(combat, '🪙 [술식 도둑 그렘린] 전리품 짤랑! 골드 +3, 파편 +1!', 'c-gold');
       }
     },
     { id: 'eng_and_mob_on_hit', priority: 10 }

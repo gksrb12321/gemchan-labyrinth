@@ -52,6 +52,7 @@ export function updateHeaderView(state, data, isCombat) {
     else if (state.view === 'inventory') locEl.textContent = '가방';
     else if (state.view === 'stats') locEl.textContent = `Lv.${state.lv}`;
     else if (state.view === 'system') locEl.textContent = '시스템';
+    else if (!state.inDungeon) locEl.textContent = '출정 선택';
     else locEl.textContent = fLabel;
   }
 
