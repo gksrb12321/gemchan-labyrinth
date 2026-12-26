@@ -7,7 +7,7 @@
 - **확률 표기 (`gearSlots.js`)**: 치명타율·회피율은 스탯 칸에서 빼고 `치명타율 총 +N%` 한 줄로 합쳤다. 출처가 둘 이상일 때만 `연산 +4 효과 +2% · 각인·패시브 +4%`로 나눠 적는다. 교체 비교도 같다.
 - **공용 헬퍼 (`gearSlots.js`)**: `renderKeepingScroll`은 `data-scroll-key`가 같은 영역의 스크롤을 다시 그린 뒤에도 유지한다. `getEngravingLook`은 가방과 공방이 함께 쓴다.
 - **핸들러 (`main.js`)**: `select-library-slot`, `select-library-skill`, `select-workshop-gear`, `select-workshop-eng`를 추가했다. `socket-eng`는 버튼의 `data-eng-uid`를 읽는다. `equip-skill-select` change 핸들러는 삭제했다.
-- **검증**: 신규 `tests/stage7_4_pickers.test.js`(6개)를 포함해 `npm test` 116개가 통과했다. Chromium `320×640`, `375×667`, `390×844`에서 두 화면 모두 페이지 가로·세로 넘침이 없었다. 상세를 연 작은 화면이나 술식·각인이 많을 때는 타일 영역 안에서만 스크롤된다.
+- **검증**: 신규 `tests/stage7_4_pickers.test.js`(6개)를 포함해 `npm test` 116개가 통과했다. Chromium `320×640`, `375×667`, `390×844`에서 두 화면 모두 페이지 가로·세로 넘침이 없었다. 상세를 연 작은 화면이나 술식·각인이 많을 때는 타일 영역 안에서만 스크롤된다. 주소창이 보이는 `360×570`에서도 장착·해독·전승 버튼이 하단 메뉴에 가려지지 않는다.
 
 # Stage 7-3 격자 가방 & 양방향 스탯 인스펙터 완료
 

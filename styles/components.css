@@ -2455,7 +2455,7 @@ textarea.save-area {
 .engrave-screen .inv-grid .inv-cell { aspect-ratio: auto; height: 58px; gap: 1px; padding: 4px 3px 3px; }
 .engrave-screen .inv-grid .cell-ico { font-size: 17px; }
 .engrave-screen .inv-grid .cell-count { top: 0; bottom: auto; border-radius: 0 0 0 var(--radius-sm); }
-.engrave-screen > .inspect-card { position: relative; flex-shrink: 0; }
+.engrave-screen > .inspect-card { flex-shrink: 0; }
 .engrave-screen .inspect-close { top: 0; right: 0; z-index: 1; }
 .engrave-screen .inspect-card .inspect-body { margin-top: 0; }
 .engrave-screen .inspect-card .eng-slot-card { padding: 0; border: 0; background: none; }
@@ -2602,12 +2602,22 @@ textarea.save-area {
   font-weight: 600;
 }
 
-/* Smallest phones (320x640) */
+/* The close button is placed inside the card. Below 561px the card is already sticky. */
+@media (min-height: 561px) {
+  .engrave-screen > .inspect-card { position: relative; }
+}
+
+/* Smallest phones and phones with the address bar showing */
 @media (max-height: 650px) {
+  #app:has(.library-screen .inspect-card) .gem-strip,
+  #app:has(.engrave-screen .inspect-card) .gem-strip { display: none; } /* The open card needs the room */
   .library-screen:has(.inspect-card) .loadout-grid ~ .inv-scroll { min-height: 64px; }
   .library-screen .loadout-slot { padding-block: 4px; gap: 0; }
-  .gear-strip .inv-cell { height: 50px; padding-top: 5px; }
+  .gear-strip .inv-cell { height: 52px; gap: 0; padding: 5px 3px 2px; }
   .gear-strip .cell-ico { font-size: 14px; }
+  .gear-strip .cell-name { flex-shrink: 0; }
   .engrave-screen .inv-scroll { min-height: 60px; }
+  .engrave-screen > .inspect-card { flex-shrink: 0.05; min-height: 100px; padding-block: 6px; }
+  .engrave-screen .inspect-actions { margin-top: 5px; }
   .socket-panel { min-height: 68px; }
 }
