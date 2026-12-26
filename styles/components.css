@@ -568,6 +568,7 @@
 }
 
 .paperdoll-slot {
+  min-width: 0;
   background: var(--surface-inset);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
@@ -617,6 +618,7 @@
 
 .paperdoll-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
   font-size: 10.5px;
@@ -650,6 +652,8 @@
 
 .socket-dots {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: calc(100% - 3px);
   align-items: center;
   gap: 2px;
   font-size: 10px;
@@ -1096,3 +1100,262 @@ textarea.save-area {
   color: var(--emerald);
 }
 
+/* Stage 6.0: 6-tier rarity colours from tokens.css. */
+.rarity-common { --tone: var(--rarity-common); }
+.rarity-uncommon { --tone: var(--rarity-uncommon); }
+.rarity-rare { --tone: var(--rarity-rare); }
+.rarity-epic { --tone: var(--rarity-epic); }
+.rarity-legendary { --tone: var(--rarity-legendary); }
+.rarity-mythic { --tone: var(--rarity-mythic); }
+
+.rarity-name {
+  color: var(--tone, var(--text-primary));
+  background: none;
+}
+
+.rarity-name.rarity-mythic,
+.paperdoll-slot.rarity-mythic .paperdoll-name,
+.reward-row.rarity-mythic .reward-name {
+  text-shadow: 0 0 8px var(--rarity-mythic-glow);
+}
+
+.item-row.rarity-card,
+.paperdoll-slot.filled.rarity-card,
+.inspect-card.rarity-card,
+.reward-panel .reward-row[class*='rarity-'] {
+  border-color: color-mix(in srgb, var(--tone) 55%, transparent);
+}
+
+.item-row.rarity-card,
+.inspect-card.rarity-card,
+.reward-panel .reward-row[class*='rarity-'] {
+  border-left: 3px solid var(--tone);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--tone) 10%, var(--surface-inset)) 0%, var(--surface-inset) 60%);
+}
+
+.item-row.rarity-mythic,
+.paperdoll-slot.filled.rarity-mythic,
+.inspect-card.rarity-mythic,
+.reward-panel .reward-row.rarity-mythic {
+  box-shadow: 0 0 12px var(--rarity-mythic-glow);
+}
+
+.badge.rarity-mythic {
+  box-shadow: 0 0 6px var(--rarity-mythic-glow);
+}
+
+.paperdoll-slot.rarity-card .paperdoll-name {
+  color: var(--tone);
+}
+
+/* Unidentified relic icon: a tinted "?" tile, because emoji ignore text colour */
+.relic-ico,
+.reward-ico.is-relic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--tone, var(--border-strong));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone, var(--text-dim)) 18%, var(--surface-inset));
+  color: var(--tone, var(--text-dim));
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.relic-ico.rarity-mythic,
+.rarity-mythic .reward-ico.is-relic {
+  box-shadow: 0 0 9px var(--rarity-mythic-glow);
+}
+
+.reward-toast .reward-ico.is-relic {
+  width: 20px;
+  height: 20px;
+  font-size: 12px;
+}
+
+.reward-name .badge {
+  margin-left: 5px;
+  font-size: 10px;
+  padding: 1px 5px;
+  vertical-align: 1px;
+}
+
+.relic-main {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 150px;
+}
+
+/* Stage 6.0: equipped gear inspect card (bag) */
+.paperdoll-slot.active,
+.paperdoll-slot.filled.rarity-card.active {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+.inspect-card {
+  margin-top: 9px;
+  padding: 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
+  animation: inspect-open 0.18s ease-out;
+}
+
+.inspect-card.is-empty {
+  border-style: dashed;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.inspect-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 14.5px;
+}
+
+.inspect-label {
+  margin: 10px 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.inspect-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.inspect-stat {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 12px;
+}
+
+.inspect-stat strong {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--emerald);
+}
+
+.inspect-stat strong.is-minus { color: var(--crimson); }
+
+.inspect-stat small {
+  grid-column: 1 / -1;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.inspect-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 11px;
+}
+
+.inspect-actions .btn { padding: 9px 4px; }
+
+@keyframes inspect-open {
+  from { opacity: 0; transform: translateY(-5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inspect-card { animation: none; }
+}
+
+/* Stage 6.0: facility lobby menu, repair alert, inn */
+.menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.menu-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 13px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: linear-gradient(155deg, var(--surface-2) 0%, var(--surface-1) 100%);
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-card:active { transform: scale(0.985); }
+.menu-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+
+.menu-ico {
+  width: 28px;
+  font-size: 22px;
+  line-height: 1;
+  text-align: center;
+  color: var(--teal);
+}
+
+.menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.menu-text strong {
+  font-size: 14px;
+  color: var(--gold);
+}
+
+.menu-arrow { color: var(--text-dim); }
+
+.stock-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.repair-alert {
+  margin-bottom: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--crimson);
+  border-radius: var(--radius-sm);
+  background: var(--crimson-soft);
+}
+
+.repair-alert .row-between + .row-between { margin-top: 7px; }
+
+.blessing-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.blessing-grid .btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.blessing-grid small {
+  font-size: 10.5px;
+  font-weight: 600;
+}

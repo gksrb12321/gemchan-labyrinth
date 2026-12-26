@@ -49,6 +49,7 @@ body {
 
 .top-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 6px;
@@ -93,6 +94,11 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+}
+
+@media (max-width: 360px) {
+  .app-title { font-size: 13px; }
+  .currency-pill { padding-inline: 5px; }
 }
 
 .pill-gold { color: var(--gold); }
@@ -610,13 +616,6 @@ nav.bottom-nav button.active {
 .tone-curse { --tone: var(--curse); }
 .tone-teal { --tone: var(--teal); }
 .tone-emerald { --tone: var(--emerald); }
-
-.rarity-common { --tone: #FFFFFF; }
-.rarity-uncommon { --tone: #54D88A; }
-.rarity-rare { --tone: #6AA9FF; }
-.rarity-epic { --tone: #C08BFF; }
-.rarity-legendary { --tone: #FF963D; }
-.rarity-mythic { --tone: #FF525F; }
 
 .badge.rarity-common,
 .badge.rarity-uncommon,

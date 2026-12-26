@@ -395,7 +395,7 @@ export function buyShopItem(state, data, shopItemId) {
   return { ok: false, reason: 'invalid_kind' };
 }
 
-export function equipGear(state, data, gearUid) {
+export function equipGear(state, data, gearUid, preferredSlot = null) {
   const gear = state.inventoryGear.find((x) => x.uid === gearUid);
   if (!gear) return { ok: false, reason: 'not_found' };
 
@@ -405,6 +405,7 @@ export function equipGear(state, data, gearUid) {
   if (db.slot === 'acc') {
     if (state.equipped.acc1 === gearUid) state.equipped.acc1 = null;
     else if (state.equipped.acc2 === gearUid) state.equipped.acc2 = null;
+    else if (preferredSlot === 'acc1' || preferredSlot === 'acc2') state.equipped[preferredSlot] = gearUid;
     else if (!state.equipped.acc1) state.equipped.acc1 = gearUid;
     else state.equipped.acc2 = gearUid;
   } else {

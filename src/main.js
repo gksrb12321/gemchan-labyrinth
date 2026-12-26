@@ -1,5 +1,5 @@
 /**
- * Main entry point wiring Stage 6-1 layered views (B1F~B10F + EX),
+ * Main entry point wiring Stage 6.0 layered views (B1F~B10F + EX),
  * floor unlocks, exit confirmation, random-seed loop, Inn blessings, Workshop enhancement,
  * 6-tier pre-rolled relics, reward popups, Ending modal, and v7 save manager.
  */
@@ -216,7 +216,22 @@ async function boot() {
     }
   }
 
-  function requestExit(facility = 'hub', { onAfterReturn = null, title = '🚪 도시로 귀환', confirmLabel = '귀환한다' } = {}) {
+  function setFacilitySubView(facility, sub) {
+    if (facility === 'workshop') state.workshopSubView = sub || 'menu';
+    if (facility === 'appraiser') state.appraiserSubView = sub || 'appraise';
+    if (facility === 'library') state.librarySubView = sub || 'loadout';
+    if (facility === 'shop') state.shopSubView = sub || 'potions';
+  }
+
+  function enterFacility(facility, sub, slot) {
+    state.townFacility = facility;
+    setFacilitySubView(facility, sub);
+    if (facility === 'workshop') state.workshopSlotFilter = slot || 'all';
+  }
+
+  function requestExit(facility = 'hub', {
+    sub, slot, onAfterReturn = null, title = '🚪 도시로 귀환', confirmLabel = '귀환한다',
+  } = {}) {
     if (combatCtx) {
       setGem('annoyed', '잠깐! 지금 전투 중이거든? 빠지려면 도주 버튼을 눌러!');
       return;
@@ -231,6 +246,7 @@ async function boot() {
           cls: 'btn-primary',
           onSelect: () => {
             const ret = returnToTown(state, facility);
+            enterFacility(facility, sub, slot);
             if (typeof onAfterReturn === 'function') {
               onAfterReturn(ret);
             } else if (ret.gem) {
@@ -238,6 +254,7 @@ async function boot() {
             }
             persist();
             render();
+            window.scrollTo(0, 0);
           },
         },
         { label: '취소', onSelect: () => {} },
@@ -574,23 +591,24 @@ async function boot() {
     render();
   }
 
-  function openView(nextView, { facility = null } = {}) {
+  function openView(nextView, { facility = 'hub', sub, slot } = {}) {
     if (combatCtx) {
       setGem('annoyed', '잠깐! 지금 전투 중이거든? 빠지려면 도주 버튼을 눌러!');
       return;
     }
     if (nextView === 'town' && state.inDungeon) {
-      requestExit(facility || 'hub');
+      requestExit(facility, { sub, slot });
       return;
     }
     cancelWalk();
     state.view = nextView;
     state.tab = nextView;
     if (nextView === 'town') {
-      state.townFacility = facility || 'hub';
+      enterFacility(facility, sub, slot);
     }
     persist();
     render();
+    window.scrollTo(0, 0);
   }
 
   // Bottom Navigation listener
@@ -611,12 +629,34 @@ async function boot() {
       openView(target.dataset.view);
       return;
     }
-    if (action === 'open-facility') {
-      openView('town', { facility: target.dataset.facility });
+    if (action === 'open-facility' || action === 'town-facility') {
+      openView('town', target.dataset);
       return;
     }
-    if (action === 'town-facility') {
-      openView('town', { facility: target.dataset.facility });
+    if (action === 'facility-sub') {
+      setFacilitySubView(state.townFacility, target.dataset.sub);
+      persist();
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (action === 'inspect-equipped') {
+      const { eqSlot, slot } = target.dataset;
+      const closing = state.selectedEquippedSlot === eqSlot;
+      state.selectedEquippedSlot = closing ? null : eqSlot;
+      state.gearSlotFilter = closing ? 'all' : slot;
+      persist();
+      render();
+      return;
+    }
+    if (action === 'unequip-gear') {
+      const { eqSlot } = target.dataset;
+      if (eqSlot !== state.selectedEquippedSlot || !state.equipped[eqSlot]) return;
+      state.equipped[eqSlot] = null;
+      state.selectedEquippedSlot = null;
+      clampVitals(state, data);
+      persist();
+      render();
       return;
     }
     if (action === 'inv-tab') {
@@ -626,6 +666,7 @@ async function boot() {
       return;
     }
     if (action === 'gear-slot-filter') {
+      state.selectedEquippedSlot = null;
       state.gearSlotFilter = target.dataset.slot || 'all';
       persist();
       render();
@@ -851,7 +892,8 @@ async function boot() {
       return;
     }
     if (action === 'equip-gear') {
-      equipGear(state, data, target.dataset.gearUid);
+      const preferredSlot = state.view === 'inventory' ? state.selectedEquippedSlot : null;
+      equipGear(state, data, target.dataset.gearUid, preferredSlot);
       persist();
       render();
       return;
@@ -864,10 +906,9 @@ async function boot() {
       return;
     }
     if (action === 'enhance-gear') {
-      const uid = target.dataset.gearUid;
-      const expectedLevel = Number(target.dataset.expectedLevel);
+      const { gearUid: uid, expectedLevel } = target.dataset;
       const res = enhanceGear(state, data, uid, {
-        expectedLevel,
+        expectedLevel: Number(expectedLevel),
         useStabilizer: Boolean(stabilizerChoices[uid]),
       });
       if (res.gem) setGem(res.gem.mood, res.gem.text);
@@ -1065,7 +1106,7 @@ async function boot() {
   setGem(
     'smug',
     pickDialogue(data, 'explore_enter', {
-      fallback: 'Stage 6-1 완성!! 층 해금 출정, 랜덤 시드 루프, 술식 조율 강화, 6등급 신화 유물까지 준비 완료♡',
+      fallback: '장착한 장비를 눌러 봐! 능력치를 확인하고 바로 공방에서 강화할 수 있어♡',
     })
   );
   render();

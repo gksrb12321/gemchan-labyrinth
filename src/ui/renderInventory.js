@@ -1,12 +1,12 @@
 /**
  * Dedicated Inventory Screen (가방) with 4 clean sub-tabs:
- * 1) Gear — 4-slot Equipped Paperdoll + Body-Slot Filter (Weapon / Armor / Acc) + Slot-Grouped Cards
+ * 1) Gear — 4-slot Equipped Paperdoll (tap = inspect card) + Body-Slot Filter + Slot-Grouped Cards
  * 2) Engravings — bag + curse/overcome progress
  * 3) Unidentified Relics — jump straight to Appraiser
- * 4) Consumables & B2F~B8F Floor Materials
+ * 4) Consumables & Floor Materials — items with zero stock are not rendered
  */
 
-import { isCommonEngraving } from '../engine/state.js';
+import { isActiveCurse } from '../engine/state.js';
 import { getAppraisalCost, isValidRarity } from '../engine/appraiser.js';
 import {
   SLOT_META_BY_KEY,
@@ -15,7 +15,10 @@ import {
   getEquippedSlotLabel,
   getRarityBadgeClass,
   groupItemsBySlot,
+  renderEngravingStateBadgeHtml,
+  renderEquippedInspectHtml,
   renderEquippedPaperdollHtml,
+  renderRelicMainHtml,
   renderSlotFilterBarHtml,
   renderSocketDotsHtml,
 } from './gearSlots.js';
@@ -32,6 +35,35 @@ function formatStatBadges(stats = {}) {
   return map
     .filter(([k]) => stats[k])
     .map(([k, label]) => `<span class="badge">${label} +${stats[k]}</span>`)
+    .join('');
+}
+
+const USE_POTION =
+  '<button type="button" class="btn btn-sm btn-primary" data-action="use-field-potion">사용</button>';
+const BATTLE_ONLY = '<span class="muted">전투 전용</span>';
+const TO_ENHANCE =
+  '<button type="button" class="btn btn-sm" data-action="open-facility" data-facility="workshop" data-sub="enhance">공방 →</button>';
+
+function useManaBtn(kind) {
+  return `<button type="button" class="btn btn-sm btn-primary" data-action="use-field-mana" data-mana-kind="${kind}">사용</button>`;
+}
+
+/** Renders only the items in stock, or one short line when the whole section is empty. */
+function renderOwnedRows(items, emptyText) {
+  const owned = items.filter((it) => (it.count || 0) > 0);
+  if (owned.length === 0) return `<div class="muted">${emptyText}</div>`;
+  return owned
+    .map(
+      (it) => `
+      <div class="item-row row-between">
+        <div style="flex: 1; min-width: 150px;">
+          <strong>${it.name}</strong> <span class="badge ${it.badge || ''} mono">${it.count}개</span>
+          ${it.desc ? `<div class="muted">${it.desc}</div>` : ''}
+        </div>
+        ${it.action || ''}
+      </div>
+    `
+    )
     .join('');
 }
 
@@ -70,7 +102,7 @@ export function renderInventoryView(container, state, data) {
                     .map((e) => data.engravingsById[e.id]?.name || e.id)
                     .join(', ');
                   return `
-                    <div class="item-row ${isEq ? 'equipped-row' : ''}">
+                    <div class="item-row rarity-card ${rCls} ${isEq ? 'equipped-row' : ''}">
                       <div class="row-between" style="flex-wrap: nowrap; align-items: flex-start;">
                         <div style="min-width: 0; flex: 1;">
                           ${formatGearTitleHtml(db, gear)}
@@ -106,9 +138,10 @@ export function renderInventoryView(container, state, data) {
       <section class="card">
         <div class="card-head">
           <span>🧙‍♀️ 장착 중인 장비 슬롯 (4부위)</span>
-          <button type="button" class="btn btn-sm btn-primary" data-action="open-facility" data-facility="workshop">공방 전승 →</button>
+          <button type="button" class="btn btn-sm btn-primary" data-action="open-facility" data-facility="workshop">공방 →</button>
         </div>
-        ${renderEquippedPaperdollHtml(state, data, { filterAction: 'gear-slot-filter', activeFilter: activeSlot })}
+        ${renderEquippedPaperdollHtml(state, data, { inspectedSlot: state.selectedEquippedSlot })}
+        ${renderEquippedInspectHtml(state, data, state.selectedEquippedSlot)}
       </section>
 
       <section class="card">
@@ -130,18 +163,9 @@ export function renderInventoryView(container, state, data) {
         : state.engravingsBag
             .map((e) => {
               const db = data.engravingsById[e.id];
-              const isCommon = isCommonEngraving(db);
-              const badge = db.mutated
-                ? '<span class="badge b-overclock">★변이</span>'
-                : isCommon
-                  ? '<span class="badge b-good">✨기초</span>'
-                  : e.state === 'overcome'
-                    ? '<span class="badge b-overclock">🌟해저주</span>'
-                    : e.state === 'purified'
-                      ? '<span class="badge b-shield">💧정화(50%)</span>'
-                      : `<span class="badge b-curse">💜저주(${e.progress || 0}/${db.target})</span>`;
+              const badge = renderEngravingStateBadgeHtml(e, db);
               const subText =
-                !isCommon && !db.mutated && e.state === 'active'
+                isActiveCurse(e, data)
                   ? `저주: ${db.curseDesc} · 극복: ${db.overcomeDesc}`
                   : '저주 페널티 없음';
               return `
@@ -159,7 +183,7 @@ export function renderInventoryView(container, state, data) {
       <section class="card">
         <div class="card-head">
           <span>💜 각인 보관함 (${state.engravingsBag.length}개)</span>
-          <button type="button" class="btn btn-sm btn-primary" data-action="open-facility" data-facility="workshop">전승·변이 →</button>
+          <button type="button" class="btn btn-sm btn-primary" data-action="open-facility" data-facility="workshop" data-sub="engrave">각인 전승 →</button>
         </div>
         ${bagHtml}
       </section>
@@ -176,18 +200,12 @@ export function renderInventoryView(container, state, data) {
             .map((r) => {
               const valid = isValidRarity(r.rolledRarity);
               const cost = getAppraisalCost(r);
-              const rCls = valid ? getRarityBadgeClass(r.rolledRarity) : 'b-danger';
-              const rarityBadge = valid
-                ? `<span class="badge ${rCls}">${r.rolledRarity}</span>`
-                : `<span class="badge b-danger">손상</span>`;
+              const kindLabel = r.kind === 'gear' ? '장비' : r.kind === 'engraving' ? '각인 결정' : '유물 보따리';
               const costText = valid && cost !== null ? `감정료 ${cost}G` : '손상/감정불가';
               return `
-            <div class="item-row row-between">
-              <div>
-                <strong>❓ ${r.label}</strong> ${rarityBadge}
-                <div class="muted">${r.floorId} 출토 · 종류: ${r.kind === 'gear' ? '장비' : r.kind === 'engraving' ? '각인 결정' : '유물 보따리'} · ${costText}</div>
-              </div>
-              <button type="button" class="btn btn-sm btn-gold" data-action="open-facility" data-facility="appraiser">감정소로 →</button>
+            <div class="item-row row-between ${valid ? `rarity-card ${getRarityBadgeClass(r.rolledRarity)}` : ''}">
+              ${renderRelicMainHtml(r, `${r.floorId} 출토 · ${kindLabel} · ${costText}`)}
+              <button type="button" class="btn btn-sm btn-gold" data-action="open-facility" data-facility="appraiser" data-sub="appraise">감정소로 →</button>
             </div>
           `;
             })
@@ -220,23 +238,12 @@ export function renderInventoryView(container, state, data) {
     { key: 'eternal_shard', icon: '🌌', name: 'EX 영원 균열 파편', badge: 'b-shield' },
   ];
 
-  const matsHtml = floorMats
-    .map(
-      (m) => `
-    <div class="item-row row-between">
-      <div><strong>${m.icon} ${m.name}</strong></div>
-      <span class="badge ${m.badge} mono">${state.materials?.[m.key] || 0}개</span>
-    </div>
-  `
-    )
-    .join('');
-
   const ownedBooks = (state.skillBooks || [])
     .map((id) => data.skillsById?.[id])
     .filter(Boolean);
   const booksHtml =
     ownedBooks.length === 0
-      ? '<div class="muted">보유 중인 스킬북이 없어. 정예·보스나 보라 상자에서 획득해 봐!</div>'
+      ? '<div class="muted">스킬북이 없어. 정예·보스·보라 상자를 노려 봐!</div>'
       : ownedBooks
           .map(
             (sk) => `
@@ -248,80 +255,44 @@ export function renderInventoryView(container, state, data) {
           )
           .join('');
 
+  // Every row below renders only when its count is above zero.
+  const supplies = [
+    { count: state.potions, name: '회복 포션', desc: 'HP +35 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)', action: USE_POTION },
+    { count: state.antidotes, name: '연금 해독제', desc: '전투 중 본인 독 전체 해제 + HP +12', action: BATTLE_ONLY },
+    { count: state.manaPotions, name: '초급 마력 회복 포션', desc: '즉시 MP +20 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)', action: useManaBtn('mana_potion') },
+    { count: state.etherAmpoules, name: '고농축 에테르 앰플', desc: '즉시 MP +38 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)', action: useManaBtn('ether_ampoule') },
+    { count: state.unstableManaDrinks, name: '불안정 마력 드링크', desc: '즉시 MP +30, 연산 게이지 +20, HP -6 (self_curse) (AP 0)', action: BATTLE_ONLY },
+    { count: state.chantElixirs, name: '영창 가속 엘릭서', desc: '3턴간 매 턴 시작 시 MP 자연 회복 +6 추가 (전투 중 AP 1)', action: BATTLE_ONLY },
+  ];
+  const enhanceSupplies = [
+    { count: state.stabilizers, name: '강화 안정제', desc: '+7~+10 술식 조율 시 하락 방지 (결과 무관 1개 소모)', badge: 'b-shield', action: TO_ENHANCE },
+    { count: state.suppressants, name: '과부하 억제제', desc: '균열 장비 1개에 사용해 즉시 수리 (DEF -3 해제)', badge: 'b-danger', action: TO_ENHANCE },
+  ];
+  const materials = [
+    { count: state.catalysts, name: '❖ 심연의 촉매', desc: '장비 각인 슬롯 +1 확장 · +6 이상 조율 재료', badge: 'b-shield' },
+    ...floorMats.map((m) => ({ count: state.materials?.[m.key], name: `${m.icon} ${m.name}`, badge: m.badge })),
+  ];
+
   container.innerHTML = `
     ${tabsHtml}
     <section class="card">
       <div class="card-head"><span>🧪 소모품</span><span class="muted">탐사 중 즉시 사용</span></div>
-      <div class="item-row row-between">
-        <div>
-          <strong>회복 포션</strong> <span class="badge mono">${state.potions}개</span>
-          <div class="muted">HP +35 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)</div>
-        </div>
-        <button type="button" class="btn btn-sm btn-primary" data-action="use-field-potion" ${state.potions < 1 ? 'disabled' : ''}>사용</button>
-      </div>
-      <div class="item-row row-between">
-        <div>
-          <strong>연금 해독제</strong> <span class="badge mono">${state.antidotes || 0}개</span>
-          <div class="muted">전투 중 본인 독 전체 해제 + HP +12</div>
-        </div>
-        <span class="muted">전투 전용</span>
-      </div>
-      <div class="item-row row-between">
-        <div>
-          <strong>초급 마력 회복 포션</strong> <span class="badge mono">${state.manaPotions || 0}개</span>
-          <div class="muted">즉시 MP +20 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)</div>
-        </div>
-        <button type="button" class="btn btn-sm btn-primary" data-action="use-field-mana" data-mana-kind="mana_potion" ${(state.manaPotions || 0) < 1 ? 'disabled' : ''}>사용</button>
-      </div>
-      <div class="item-row row-between">
-        <div>
-          <strong>고농축 에테르 앰플</strong> <span class="badge mono">${state.etherAmpoules || 0}개</span>
-          <div class="muted">즉시 MP +38 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)</div>
-        </div>
-        <button type="button" class="btn btn-sm btn-primary" data-action="use-field-mana" data-mana-kind="ether_ampoule" ${(state.etherAmpoules || 0) < 1 ? 'disabled' : ''}>사용</button>
-      </div>
-      <div class="item-row row-between">
-        <div>
-          <strong>불안정 마력 드링크</strong> <span class="badge mono">${state.unstableManaDrinks || 0}개</span>
-          <div class="muted">즉시 MP +30, 연산 게이지 +20, HP -6 (self_curse) (AP 0)</div>
-        </div>
-        <span class="muted">전투 전용</span>
-      </div>
-      <div class="item-row row-between">
-        <div>
-          <strong>영창 가속 엘릭서</strong> <span class="badge mono">${state.chantElixirs || 0}개</span>
-          <div class="muted">3턴간 매 턴 시작 시 MP 자연 회복 +6 추가 (전투 중 AP 1)</div>
-        </div>
-        <span class="muted">전투 전용</span>
-      </div>
-      <div class="item-row row-between">
-        <div>
-          <strong>강화 안정제</strong> <span class="badge b-shield mono">${state.stabilizers || 0}개</span>
-          <div class="muted">+7~+10 술식 조율 시 하락 방지 (결과 무관 1개 소모)</div>
-        </div>
-        <button type="button" class="btn btn-sm" data-action="open-facility" data-facility="workshop">공방 →</button>
-      </div>
-      <div class="item-row row-between">
-        <div>
-          <strong>과부하 억제제</strong> <span class="badge b-danger mono">${state.suppressants || 0}개</span>
-          <div class="muted">균열 장비 1개에 사용해 즉시 수리 (DEF -3 해제)</div>
-        </div>
-        <button type="button" class="btn btn-sm" data-action="open-facility" data-facility="workshop">공방 →</button>
-      </div>
+      ${renderOwnedRows(supplies, '가진 소모품이 없어. 상점에서 챙겨 가~')}
+    </section>
+
+    <section class="card">
+      <div class="card-head"><span>🛠️ 강화 보조재</span><span class="muted">공방에서 사용</span></div>
+      ${renderOwnedRows(enhanceSupplies, '가진 강화 보조재가 없어.')}
+    </section>
+
+    <section class="card">
+      <div class="card-head"><span>📦 촉매 & 층별 핵심 소재</span></div>
+      ${renderOwnedRows(materials, '모아 둔 촉매나 소재가 없어. 파밍 고고~')}
     </section>
 
     <section class="card">
       <div class="card-head"><span>📘 보유 스킬북 (${ownedBooks.length}권)</span><span class="muted">도서관 해독용</span></div>
       ${booksHtml}
-    </section>
-
-    <section class="card">
-      <div class="card-head"><span>📦 심연의 촉매 & 층별 핵심 소재</span></div>
-      <div class="item-row row-between">
-        <div><strong>❖ 심연의 촉매</strong><div class="muted">공방에서 장비 각인 슬롯 +1 확장</div></div>
-        <span class="badge b-shield mono">${state.catalysts}개</span>
-      </div>
-      ${matsHtml}
     </section>
   `;
 }

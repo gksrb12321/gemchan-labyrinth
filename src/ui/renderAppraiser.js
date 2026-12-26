@@ -1,5 +1,6 @@
 /**
- * Dedicated Appraiser & Slot-Grouped Gear Dismantle screen inside Town (감정소 & 분해소).
+ * Appraiser & Dismantle facility inside Town (감정소 · 분해소).
+ * Two sub-views switched by the top tabs (state.appraiserSubView): 'appraise' | 'dismantle'.
  */
 
 import {
@@ -9,101 +10,110 @@ import {
   getRelicCandidates,
   isValidRarity,
 } from '../engine/appraiser.js';
-import { formatGearTitleHtml, getRarityBadgeClass, groupItemsBySlot } from './gearSlots.js';
+import {
+  formatGearTitleHtml,
+  getRarityBadgeClass,
+  groupItemsBySlot,
+  renderRelicMainHtml,
+} from './gearSlots.js';
 
-export function renderAppraiserView(container, state, data) {
-  const relics = state.unidentifiedRelics || [];
-  const equippedSet = new Set(Object.values(state.equipped || {}));
-  const spareGear = state.inventoryGear.filter((g) => !equippedSet.has(g.uid) && data.gearsById[g.id]);
+const KIND_LABELS = { gear: '장비 유물', engraving: '각인 결정', relic_box: '유물 보따리' };
 
-  const relicsHtml =
+function renderRelicRow(relic, state, data) {
+  const validRarity = isValidRarity(relic.rolledRarity);
+  const hasPool =
+    RELIC_KINDS.includes(relic.kind) && validRarity && getRelicCandidates(relic, data).length > 0;
+  const cost = getAppraisalCost(relic);
+  const canOpen = hasPool && cost !== null;
+  const canAppraise = canOpen && (state.gold || 0) >= cost;
+  const rarityCls = validRarity ? `rarity-card ${getRarityBadgeClass(relic.rolledRarity)}` : '';
+  return `
+    <div class="item-row row-between ${rarityCls}">
+      ${renderRelicMainHtml(relic, `${relic.floorId} · ${KIND_LABELS[relic.kind] || '알 수 없음'}`)}
+      <button type="button" class="btn btn-sm btn-gold" data-action="appraise-relic" data-relic-uid="${relic.uid}" ${canAppraise ? '' : 'disabled'}>
+        ${canOpen ? `🔍 감정 (${cost}G)` : '손상/감정불가'}
+      </button>
+    </div>
+  `;
+}
+
+function renderAppraiseSection(relics, state, data) {
+  const listHtml =
     relics.length === 0
       ? '<div class="muted">감정할 미감정 유물이 없어. 던전 유물 진열장, 보라 상자, B1F~EX 몬스터를 털어 와~</div>'
-      : relics
-          .map((r) => {
-            const validKind = RELIC_KINDS.includes(r.kind);
-            const validRarity = isValidRarity(r.rolledRarity);
-            const hasPool = validKind && validRarity && getRelicCandidates(r, data).length > 0;
-            const cost = getAppraisalCost(r);
-            const kindLabel =
-              r.kind === 'gear' ? '장비 유물' : r.kind === 'engraving' ? '각인 결정' : r.kind === 'relic_box' ? '유물 보따리' : '알 수 없음';
-            const rarityBadge = validRarity
-              ? `<span class="badge ${getRarityBadgeClass(r.rolledRarity)}">${r.rolledRarity}</span>`
-              : '<span class="badge b-danger">손상됨</span>';
-            const canAppraise = hasPool && cost !== null && (state.gold || 0) >= cost;
-            const btnText = hasPool && cost !== null ? `🔍 감정 (${cost}G)` : '손상/감정불가';
-            return `
-              <div class="item-row row-between">
-                <div style="flex: 1; min-width: 150px;">
-                  <strong>❓ ${r.label}</strong> ${rarityBadge}
-                  <div class="muted">${r.floorId} · ${kindLabel} · 미감정</div>
-                </div>
-                <button type="button" class="btn btn-sm btn-gold" data-action="appraise-relic" data-relic-uid="${r.uid}" ${canAppraise ? '' : 'disabled'}>
-                  ${btnText}
-                </button>
-              </div>
-            `;
-          })
-          .join('');
-
-  const dismantleGroups = groupItemsBySlot(spareGear, (g) => data.gearsById[g.id].slot, 'all').filter(
-    (grp) => grp.items.length > 0
-  );
-
-  const dismantleHtml =
-    spareGear.length === 0
-      ? '<div class="muted">분해할 여분 장비가 없어. (장착 중인 장비는 보호돼!)</div>'
-      : dismantleGroups
-          .map(
-            ({ meta, items }) => `
-          <div class="slot-group" data-slot-group="${meta.key}">
-            <div class="slot-group-head">
-              <span>${meta.icon} ${meta.label}</span>
-              <span class="muted mono">${items.length}개</span>
-            </div>
-            ${items
-              .map((g) => {
-                const db = data.gearsById[g.id];
-                const rew = DISMANTLE_REWARDS[db?.rarity] || DISMANTLE_REWARDS.일반;
-                const rCls = getRarityBadgeClass(db.rarity);
-                return `
-                  <div class="item-row row-between">
-                    <div style="flex: 1; min-width: 150px;">
-                      ${formatGearTitleHtml(db, g)} <span class="badge ${rCls}">${db.rarity}</span>
-                      <div class="muted">분해 시 골드 +${rew.gold}, 파편 +${rew.shards}${g.engravings.length > 0 ? ` (장착 각인 ${g.engravings.length}개 안전 회수)` : ''}</div>
-                    </div>
-                    <button type="button" class="btn btn-sm btn-danger" data-action="dismantle-gear" data-gear-uid="${g.uid}">
-                      🔨 분해
-                    </button>
-                  </div>
-                `;
-              })
-              .join('')}
-          </div>
-        `
-          )
-          .join('');
-
-  container.innerHTML = `
-    <div class="back-bar">
-      <button type="button" class="btn btn-sm" data-action="town-facility" data-facility="hub">← 도시 광장</button>
-      <strong style="color: var(--gold);">🔍 감정소 & 부위별 분해</strong>
-    </div>
-
+      : relics.map((r) => renderRelicRow(r, state, data)).join('');
+  return `
     <section class="card">
       <div class="card-head">
         <span>🔍 미감정 유물 감정</span>
         <span class="badge mono">${relics.length}개 대기</span>
       </div>
-      ${relicsHtml}
+      ${listHtml}
     </section>
+  `;
+}
 
+function renderDismantleRow(gear, data) {
+  const db = data.gearsById[gear.id];
+  const reward = DISMANTLE_REWARDS[db.rarity] || DISMANTLE_REWARDS.일반;
+  const rCls = getRarityBadgeClass(db.rarity);
+  const engCount = (gear.engravings || []).length;
+  return `
+    <div class="item-row row-between rarity-card ${rCls}">
+      <div style="flex: 1; min-width: 150px;">
+        ${formatGearTitleHtml(db, gear)} <span class="badge ${rCls}">${db.rarity}</span>
+        <div class="muted">분해 시 골드 +${reward.gold}, 파편 +${reward.shards}${engCount > 0 ? ` (장착 각인 ${engCount}개 안전 회수)` : ''}</div>
+      </div>
+      <button type="button" class="btn btn-sm btn-danger" data-action="dismantle-gear" data-gear-uid="${gear.uid}">
+        ♻️ 분해
+      </button>
+    </div>
+  `;
+}
+
+function renderDismantleSection(spareGear, data) {
+  const groupsHtml = groupItemsBySlot(spareGear, (g) => data.gearsById[g.id].slot)
+    .filter((grp) => grp.items.length > 0)
+    .map(
+      ({ meta, items }) => `
+        <div class="slot-group" data-slot-group="${meta.key}">
+          <div class="slot-group-head">
+            <span>${meta.icon} ${meta.label}</span>
+            <span class="muted mono">${items.length}개</span>
+          </div>
+          ${items.map((g) => renderDismantleRow(g, data)).join('')}
+        </div>
+      `
+    )
+    .join('');
+  return `
     <section class="card">
       <div class="card-head">
-        <span>🔨 여분 장비 부위별 분해</span>
+        <span>♻️ 여분 장비 분해</span>
         <span class="muted">장착 각인 안전 반환</span>
       </div>
-      ${dismantleHtml}
+      ${groupsHtml || '<div class="muted">분해할 여분 장비가 없어. (장착 중인 장비는 보호돼!)</div>'}
     </section>
+  `;
+}
+
+export function renderAppraiserView(container, state, data) {
+  const relics = state.unidentifiedRelics || [];
+  const equippedSet = new Set(Object.values(state.equipped || {}));
+  const spareGear = state.inventoryGear.filter((g) => !equippedSet.has(g.uid) && data.gearsById[g.id]);
+  const isDismantle = state.appraiserSubView === 'dismantle';
+
+  container.innerHTML = `
+    <div class="back-bar">
+      <button type="button" class="btn btn-sm" data-action="town-facility" data-facility="hub">← 도시 광장</button>
+      <strong style="color: var(--gold);">🔍 감정소 · 분해소</strong>
+    </div>
+
+    <div class="sub-tabs" style="--tabs: 2;">
+      <button type="button" class="sub-tab-btn ${isDismantle ? '' : 'active'}" data-action="facility-sub" data-sub="appraise">🔍 유물 감정 (${relics.length})</button>
+      <button type="button" class="sub-tab-btn ${isDismantle ? 'active' : ''}" data-action="facility-sub" data-sub="dismantle">♻️ 장비 분해 (${spareGear.length})</button>
+    </div>
+
+    ${isDismantle ? renderDismantleSection(spareGear, data) : renderAppraiseSection(relics, state, data)}
   `;
 }

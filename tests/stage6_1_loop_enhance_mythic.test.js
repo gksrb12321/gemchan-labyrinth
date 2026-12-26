@@ -272,7 +272,7 @@ test('Stage 6-1 §1: 18 base + 3 mythic rows (10k midpoints), depth 2→3 gate, 
   assert.equal(cs.unidentifiedRelics.length, 2);
 });
 
-test('Stage 6-1 §1: 3 Mythic passives, duplicate acc non-stacking passive, CSS colors & no 100% relic wording', async () => {
+test('Stage 6-1 §1: 3 Mythic passives, duplicate acc non-stacking passive, rarity labels & no 100% relic wording', async () => {
   const s = createInitialState(data);
   s.inventoryGear.push(
     { uid: 'mw', id: 'staff_zero_point', extraSlots: 0, enhance: 0, fractured: false, engravings: [] },
@@ -297,13 +297,9 @@ test('Stage 6-1 §1: 3 Mythic passives, duplicate acc non-stacking passive, CSS 
   const ctxCap = createCombatSession({ state: s, data, mobId: 'ex_rift_stalker', floorId: 'EX', rng: () => 0.99 });
   assert.equal(ctxCap.combat.calcGauge, 100);
 
-  // 6-tier color unification across gearSlots, main.css, rewardPopup.js
+  // Rarity labels and reward popup still use the six established tiers.
   assert.deepEqual(Object.keys(RARITY_META), ['일반', '고급', '희귀', '영웅', '전설', '신화']);
   assert.equal(getRarityBadgeClass('신화'), 'rarity-mythic');
-  const css = await fs.readFile(path.join(ROOT, 'styles/main.css'), 'utf8');
-  for (const hex of ['#FFFFFF', '#54D88A', '#6AA9FF', '#C08BFF', '#FF963D', '#FF525F']) {
-    assert.ok(css.includes(hex), `styles/main.css must define ${hex}`);
-  }
   const rp = await fs.readFile(path.join(ROOT, 'src/ui/rewardPopup.js'), 'utf8');
   assert.ok(rp.includes("mythic: '신화'"));
 
@@ -752,14 +748,24 @@ test('Stage 6-1 §5: Save v6→v7 migration, deterministic FNV-1a relic roll, ge
   uiState.inventoryGear[0].fractured = true;
   renderTownView(container, uiState, data);
   assert.ok(container.innerHTML.includes('buy-blessing'));
+  assert.match(container.innerHTML, /id="fac-workshop"/);
+  assert.doesNotMatch(container.innerHTML, /id="ws-menu-/);
+  uiState.townFacility = 'workshop';
+  renderTownView(container, uiState, data);
+  assert.match(container.innerHTML, /id="ws-menu-expand"/);
+  assert.match(container.innerHTML, /data-action="clear-fracture"/);
+  assert.doesNotMatch(container.innerHTML, /data-action="expand-slot"/);
+  uiState.workshopSubView = 'expand';
   renderWorkshopView(container, uiState, data);
-  assert.ok(container.innerHTML.includes('❖ 각인 슬롯 +1'));
-  assert.ok(container.innerHTML.includes('clear-fracture'));
+  assert.match(container.innerHTML, /data-action="expand-slot"/);
+  assert.match(container.innerHTML, /❖ 각인 슬롯 \+1/);
   renderAppraiserView(container, uiState, data);
   assert.ok(container.innerHTML.includes('손상/감정불가'));
   renderCodexView(container, uiState, data);
   assert.ok(container.innerHTML.includes('B1F 수문장 격파 필요'));
   uiState.inventoryTab = 'consumables';
+  uiState.stabilizers = 1;
+  uiState.suppressants = 1;
   renderInventoryView(container, uiState, data);
   assert.ok(container.innerHTML.includes('강화 안정제'));
   assert.ok(container.innerHTML.includes('과부하 억제제'));

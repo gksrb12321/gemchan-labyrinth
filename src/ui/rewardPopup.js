@@ -1,7 +1,7 @@
 /**
  * Standalone reward popup / toast and level-up banner.
  * No imports and no game-state access: callers pass what was gained, this file only displays it.
- * Styles live in styles/main.css under "Reward Popup & Level-up".
+ * Styles live in styles/main.css under "Reward Popup & Level-up"; rarity colours are in styles/components.css.
  *
  * - Cards and level-up overlays share one queue, so they never overlap.
  * - Toasts stack at the top and never block input.
@@ -92,12 +92,16 @@ function buildRewardRow(item) {
   const row = el('li', `reward-row${rarity ? ` rarity-${rarity}` : ''}`);
   if (type.tone) row.classList.add(`tone-${type.tone}`);
 
-  const icon = el('span', 'reward-ico', item.icon || type.icon);
+  // Relics use a "?" tile tinted by their pre-rolled rarity, since emoji ignore text colour.
+  const isRelic = item.type === 'relic' && !item.icon;
+  const icon = el('span', `reward-ico${isRelic ? ' is-relic' : ''}`, isRelic ? '?' : item.icon || type.icon);
   icon.setAttribute('aria-hidden', 'true');
 
   const text = el('div', 'reward-text');
-  text.appendChild(el('span', 'reward-name', item.name || type.label));
-  const sub = [rarity && RARITIES[rarity], item.name && type.label, item.desc].filter(Boolean);
+  const name = el('span', 'reward-name', item.name || type.label);
+  if (rarity) name.appendChild(el('span', `badge rarity-${rarity}`, RARITIES[rarity]));
+  text.appendChild(name);
+  const sub = [item.name && type.label, item.desc].filter(Boolean);
   if (sub.length) text.appendChild(el('span', 'reward-sub', sub.join(' · ')));
 
   row.append(icon, text);
@@ -218,7 +222,7 @@ function showToast(title, icon, items, duration) {
  * @param {string} [options.title] Overrides the default title.
  * @param {Array<{type: string, amount?: number, name?: string, rarity?: string, desc?: string, icon?: string}>} options.items
  *   type: gold | shards | catalysts | exp | skillbook | gear | engraving | relic | item
- *   rarity: common | uncommon | rare | epic | legendary (or the Korean label)
+ *   rarity: common | uncommon | rare | epic | legendary | mythic (or the Korean label)
  *   Entries whose amount is 0 or less are skipped. If nothing is left, no popup appears.
  * @param {string} [options.gemLine] Optional Gem-chan line under the list.
  * @param {'card'|'toast'} [options.mode] card = centered, waits for a tap. toast = small, auto-hides.

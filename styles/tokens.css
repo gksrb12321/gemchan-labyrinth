@@ -26,6 +26,15 @@
   --amber: #eea243;
   --amber-soft: rgba(238, 162, 67, 0.16);
 
+  /* Stage 6.0: single source for the 6 rarity tiers */
+  --rarity-common: #f1f3f5;
+  --rarity-uncommon: #52cf8e;
+  --rarity-rare: #4da6ff;
+  --rarity-epic: #b97aff;
+  --rarity-legendary: #ff922b;
+  --rarity-mythic: #ff4757;
+  --rarity-mythic-glow: rgba(255, 71, 87, 0.38);
+
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
