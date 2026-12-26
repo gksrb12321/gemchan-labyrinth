@@ -3,15 +3,18 @@
  * - Hub screen shows the Inn (paid rest + sortie blessings), the dungeon gate, and 5 facility cards.
  * - Each facility has its own sub-view:
  *   Workshop uses a lobby menu; Library, Shop and Appraiser use two tabs under the back bar.
+ * - Library is one screen without OS dropdowns: state.librarySlotIndex is the slot to fill,
+ *   state.librarySkillId is the open skill tile (shared by the loadout and decode tabs).
  * - Stage 5 Farming-Only Policy: Shop sells ONLY expedition supplies (no weapons, armors, accessories, or engravings!).
  */
 
 import { FLOOR_IDS } from '../engine/state.js';
-import { getEffectiveStats } from '../engine/stats.js';
+import { describeSkillStatScaling, getEffectiveStats } from '../engine/stats.js';
 import { getFloorExplorationStats } from '../engine/dungeon.js';
 import { getClaimableCodexRewards } from '../engine/codex.js';
 import { getLibrarySnapshot } from '../engine/library.js';
 import { INN_BLESSINGS, getRestCost } from '../engine/workshop.js';
+import { renderKeepingScroll } from './gearSlots.js';
 import { renderWorkshopView } from './renderWorkshop.js';
 import { renderAppraiserView } from './renderAppraiser.js';
 import { renderCodexView } from './renderCodex.js';
@@ -234,122 +237,192 @@ function renderShopScreen(container, state, data) {
   `;
 }
 
+/* ---------- Library: one screen, no page scroll ---------- */
+
 function renderLibraryScreen(container, state, data) {
   const snap = getLibrarySnapshot(state, data);
+  const stats = getEffectiveStats(state, data);
   const sub = state.librarySubView === 'decode' ? 'decode' : 'loadout';
   const bodyHtml =
-    sub === 'decode' ? renderDecodeSection(snap) : renderLoadoutSection(snap, state, data);
+    sub === 'decode' ? renderDecodeSection(snap, state, stats, data) : renderLoadoutSection(snap, state, stats, data);
 
-  container.innerHTML = `
-    ${renderFacilityHeadHtml(
-      '📚 마법 도서관',
-      [
-        { sub: 'loadout', label: '⚡ 전투 4슬롯 편성' },
-        { sub: 'decode', label: `📖 고대 서적 해독 (${snap.locked.length})` },
-      ],
-      sub
-    )}
-    ${bodyHtml}
+  renderKeepingScroll(
+    container,
+    `
+    <div class="one-screen library-screen" data-tab="${sub}">
+      ${renderFacilityHeadHtml(
+        '📚 마법 도서관',
+        [
+          { sub: 'loadout', label: '⚡ 전투 4슬롯 편성' },
+          { sub: 'decode', label: `📖 고대 서적 해독 (${snap.visibleDecode.length})` },
+        ],
+        sub
+      )}
+      ${bodyHtml}
+    </div>
+  `
+  );
+}
+
+function kindBadgeHtml(skill) {
+  return `<span class="kind-badge">${KIND_LABELS[skill.kind] || skill.kind}</span>`;
+}
+
+function costHtml(skill) {
+  return `<span class="skill-cost">AP${skill.ap}·MP${skill.mp}</span>`;
+}
+
+/** One skill in a 3-column grid. The kind colours the tile, `badge` is the equipped slot or the decode cost. */
+function renderSkillTileHtml(skill, { open, badge = '', extraClass = '' }) {
+  return `
+    <button type="button" class="skill-tile kind-${skill.kind} ${extraClass} ${open ? 'is-open' : ''}" data-action="select-library-skill" data-skill-id="${skill.id}" aria-expanded="${open}">
+      <span class="skill-tile-name">${skill.name}</span>
+      ${costHtml(skill)}
+      ${badge}
+    </button>
   `;
 }
 
-function renderLoadoutSection(snap, state, data) {
-  const allUnlocked = state.unlockedSkills.map((id) => data.skillsById[id]).filter(Boolean);
+/** Short skill card: description, stat ratio, and what that ratio is worth with the current stats. */
+function renderSkillDetailHtml(skill, stats, data, { badge = '', actionHtml }) {
+  const scaling = describeSkillStatScaling(skill, stats, data);
+  const [current, ...rest] = scaling?.detailLines || [];
+  return `
+    <div class="inspect-card skill-detail kind-${skill.kind}" id="library-skill-detail">
+      <div class="inspect-title">
+        <strong>${skill.name}</strong> ${kindBadgeHtml(skill)} ${costHtml(skill)} ${badge}
+        <button type="button" class="inspect-close" data-action="select-library-skill" data-skill-id="" aria-label="상세 닫기">✕</button>
+      </div>
+      <div class="inspect-body" data-scroll-key="skill-${skill.id}">
+        <div class="inspect-text">${skill.desc}</div>
+        ${
+          scaling
+            ? `<div class="skill-ratio"><span>스탯 반영</span><strong>${scaling.shortLabel}</strong><b>${current}</b></div>
+               ${rest.length > 0 ? `<div class="muted">${rest.join(' / ')}</div>` : ''}`
+            : ''
+        }
+      </div>
+      <div class="inspect-actions">${actionHtml}</div>
+    </div>
+  `;
+}
 
-  const equippedHtml = snap.equipped
-    .map(({ slotIndex, skill }) => {
-      if (!skill) return '';
-      const optionsHtml = allUnlocked
-        .map(
-          (s) =>
-            `<option value="${s.id}" ${s.id === skill.id ? 'selected' : ''}>${s.name} (AP${s.ap}/MP${s.mp} · ${KIND_LABELS[s.kind] || s.kind})</option>`
-        )
-        .join('');
-      return `
-        <div class="item-row">
-          <div class="row-between">
-            <div>
-              <span class="slot-num">${slotIndex + 1}</span>
-              <strong>${skill.name}</strong>
-              <span class="badge">${KIND_LABELS[skill.kind] || skill.kind}</span>
-            </div>
-            <span class="skill-cost">AP${skill.ap} · MP${skill.mp}</span>
-          </div>
-          <div class="muted" style="margin: 4px 0 7px;">${skill.desc}</div>
-          <div class="row-gap">
-            <select class="select-input" data-action="equip-skill-select" data-slot-index="${slotIndex}" aria-label="${slotIndex + 1}번 스킬 슬롯 선택">
-              ${optionsHtml}
-            </select>
-          </div>
-        </div>
-      `;
+/** Slot that the next equip goes to. Out-of-range values from old saves fall back to slot 1. */
+function getSelectedSlot(state, maxSlots) {
+  const index = state.librarySlotIndex;
+  return Number.isInteger(index) && index >= 0 && index < maxSlots ? index : 0;
+}
+
+function renderLoadoutSlotHtml(skill, index, selected, stats, data) {
+  const common = `data-action="select-library-slot" data-slot-index="${index}" aria-pressed="${selected}"`;
+  const cls = `loadout-slot ${selected ? 'is-selected' : ''}`;
+  if (!skill) {
+    return `
+      <button type="button" class="${cls} is-empty" ${common}>
+        <span class="loadout-top"><span class="slot-num">${index + 1}</span><strong>빈 슬롯</strong></span>
+      </button>
+    `;
+  }
+  const scaling = describeSkillStatScaling(skill, stats, data);
+  return `
+    <button type="button" class="${cls} kind-${skill.kind}" ${common}>
+      <span class="loadout-top"><span class="slot-num">${index + 1}</span><strong>${skill.name}</strong>${kindBadgeHtml(skill)}</span>
+      <span class="loadout-scale">${costHtml(skill)} ${scaling?.shortLabel || ''}</span>
+    </button>
+  `;
+}
+
+function renderEquipButtonHtml(skill, slotIndex, equippedIds) {
+  const slotNo = slotIndex + 1;
+  const equippedAt = equippedIds.indexOf(skill.id);
+  if (equippedAt === slotIndex) {
+    return `<button type="button" class="btn btn-gold" disabled>✓ ${slotNo}번 슬롯에 장착 중</button>`;
+  }
+  const label =
+    equippedAt !== -1
+      ? `선택 슬롯(${slotNo}번)과 자리 교체 · ${equippedAt + 1}번 ↔ ${slotNo}번`
+      : `선택 슬롯(${slotNo}번)에 ${equippedIds[slotIndex] ? '교체' : '장착'}`;
+  return `<button type="button" class="btn btn-gold" data-action="quick-equip-skill" data-slot-index="${slotIndex}" data-skill-id="${skill.id}">${label}</button>`;
+}
+
+function renderLoadoutSection(snap, state, stats, data) {
+  const slotIndex = getSelectedSlot(state, snap.maxSlots);
+  const equippedIds = state.equippedSkills;
+  const owned = data.skills.filter((sk) => state.unlockedSkills.includes(sk.id));
+  const picked = owned.find((sk) => sk.id === state.librarySkillId);
+
+  const slotsHtml = Array.from({ length: snap.maxSlots }, (_, i) =>
+    renderLoadoutSlotHtml(data.skillsById[equippedIds[i]], i, i === slotIndex, stats, data)
+  ).join('');
+
+  const tilesHtml = owned
+    .map((sk) => {
+      const at = equippedIds.indexOf(sk.id);
+      return renderSkillTileHtml(sk, {
+        open: sk === picked,
+        badge: at === -1 ? '' : `<span class="tile-slot">${at + 1}번</span>`,
+        extraClass: at === -1 ? '' : 'is-equipped',
+      });
     })
     .join('');
 
-  const reserveHtml =
-    snap.reserve.length === 0
-      ? '<div class="muted">대기 중인 보유 스킬이 없어. 고대 서적을 해독해 봐!</div>'
-      : snap.reserve
-          .map(
-            (sk) => `
-          <div class="item-row">
-            <div class="row-between">
-              <div><strong>${sk.name}</strong> <span class="badge">${KIND_LABELS[sk.kind] || sk.kind}</span></div>
-              <span class="skill-cost">AP${sk.ap} · MP${sk.mp}</span>
-            </div>
-            <div class="muted" style="margin: 3px 0 7px;">${sk.desc}</div>
-            <div class="row-gap" style="flex-wrap: wrap;">
-              ${[0, 1, 2, 3]
-                .map(
-                  (idx) =>
-                    `<button type="button" class="btn btn-sm" data-action="quick-equip-skill" data-slot-index="${idx}" data-skill-id="${sk.id}">${idx + 1}번 슬롯</button>`
-                )
-                .join('')}
-            </div>
-          </div>
-        `
-          )
-          .join('');
-
   return `
-    <section class="card">
-      <div class="card-head"><span>장착 중인 전투 술식 (${snap.equipped.length}/${snap.maxSlots})</span></div>
-      ${equippedHtml}
-    </section>
-
-    <section class="card">
-      <div class="card-head"><span>보유 예비 술식 (${snap.reserve.length}종)</span></div>
-      ${reserveHtml}
-    </section>
+    <div class="loadout-grid" role="group" aria-label="전투 4슬롯">${slotsHtml}</div>
+    ${
+      picked
+        ? renderSkillDetailHtml(picked, stats, data, { actionHtml: renderEquipButtonHtml(picked, slotIndex, equippedIds) })
+        : `<div class="pick-hint">바꿀 칸을 고르고 아래 술식을 눌러 봐~ <b>지금 ${slotIndex + 1}번 선택</b></div>`
+    }
+    <div class="section-line"><strong>보유 술식</strong><span>${owned.length}종</span></div>
+    <div class="inv-scroll" data-scroll-key="owned-skills">
+      <div class="skill-tiles" role="group" aria-label="보유 술식">${tilesHtml}</div>
+    </div>
   `;
 }
 
-function renderDecodeSection(snap) {
-  const emptyText = snap.nextUnlockLv === null ? '일반 스킬 해독 완료' : `다음 해독 Lv.${snap.nextUnlockLv}`;
-  const lockedHtml =
-    snap.locked.length === 0
-      ? `<div class="muted">${emptyText}</div>`
-      : snap.locked
-          .map((sk, index) => {
-            const elig = snap.lockedDetails[index];
-            return `
-          <div class="item-row row-between">
-            <div style="flex: 1; min-width: 170px;">
-              <strong>📖 ${sk.name}</strong> <span class="badge">${KIND_LABELS[sk.kind] || sk.kind}</span> <span class="badge b-good mono">Lv.${elig.reqLv}</span>
-              <div class="muted">AP${sk.ap} · MP${sk.mp} — ${sk.desc}</div>
-            </div>
-            <button type="button" class="btn btn-sm btn-primary" data-action="learn-skill" data-skill-id="${sk.id}" ${elig.canLearn ? '' : 'disabled'}>
-              ◆ ${elig.cost} 해독
-            </button>
-          </div>
-        `;
-          })
-          .join('');
+/** Only ordinary skills the current level can decode. Later levels are one teaser line, skill books one notice. */
+function renderDecodeSection(snap, state, stats, data) {
+  const skills = snap.visibleDecode;
+  const picked = skills.find((sk) => sk.id === state.librarySkillId);
+  const eligibility = new Map(snap.lockedDetails.map((elig) => [elig.skill.id, elig]));
+
+  const tilesHtml = skills
+    .map((sk) => {
+      const { cost, canLearn } = eligibility.get(sk.id);
+      return renderSkillTileHtml(sk, {
+        open: sk === picked,
+        badge: `<span class="tile-cost ${canLearn ? '' : 'is-short'}">◆${cost}</span>`,
+      });
+    })
+    .join('');
+
+  let detailHtml = '';
+  if (picked) {
+    const { cost, canLearn, reqLv } = eligibility.get(picked.id);
+    detailHtml = renderSkillDetailHtml(picked, stats, data, {
+      badge: `<span class="badge b-good mono">Lv.${reqLv}</span>`,
+      actionHtml: `<button type="button" class="btn btn-primary" data-action="learn-skill" data-skill-id="${picked.id}" ${canLearn ? '' : 'disabled'}>${canLearn ? `◆${cost}로 해독하기` : `파편 부족 · ◆${state.shards || 0}/${cost}`}</button>`,
+    });
+  } else if (skills.length > 0) {
+    detailHtml = '<div class="pick-hint">서적을 누르면 효과와 해독 버튼이 나와~</div>';
+  }
+
+  const emptyText =
+    snap.nextUnlockLv === null ? '일반 스킬 해독 완료! 역시 천재라니까♡' : '지금 레벨에서 읽을 수 있는 서적은 다 해독했어~';
 
   return `
-    <section class="card">
-      <div class="card-head"><span>미해독 고대 술식 서적 (${snap.locked.length}종)</span></div>
-      ${lockedHtml}
-    </section>
+    <div class="section-line"><strong>지금 해독 가능한 서적</strong><span>보유 ◆${state.shards || 0}</span></div>
+    ${
+      skills.length > 0
+        ? `<div class="inv-scroll is-fit" data-scroll-key="decode-skills">
+             <div class="skill-tiles" role="group" aria-label="해독 가능한 서적">${tilesHtml}</div>
+           </div>`
+        : `<div class="pick-hint">${emptyText}</div>`
+    }
+    ${detailHtml}
+    <div class="library-notes">
+      ${snap.nextUnlockLv === null ? '' : `<div class="library-note is-locked">🔒 Lv.${snap.nextUnlockLv} 달성 시 새로운 고대 술식 해방!</div>`}
+      <div class="library-note">📘 희귀 스킬북은 가방에서 직접 사용해 습득할 수 있어!</div>
+    </div>
   `;
 }

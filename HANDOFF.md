@@ -1,3 +1,14 @@
+# Stage 7-4 도서관·공방 인게임 선택 UI 완료
+
+기준 커밋은 `fa97dbc`(Stage 7-3)이다. 세이브 v7과 스킬·각인·강화 규칙은 그대로이며, OS 팝업을 띄우는 드롭다운은 `src/ui`에 하나도 없다.
+
+- **마법 도서관 (`renderTown.js`)**: 두 탭 모두 한 화면이다. 편성 탭은 2×2 슬롯(`state.librarySlotIndex`), 선택한 술식의 상세 카드(`state.librarySkillId`), 3열 보유 술식 타일 순서다. 장착은 기존 `quick-equip-skill`을 쓰고, 다른 칸에 있는 술식이면 두 칸이 자리를 바꾼다. 해독 탭은 `getLibrarySnapshot().visibleDecode`만 타일로 보여 주고, 다음 레벨 예고 1줄과 스킬북 안내 1줄을 붙인다.
+- **각인 전승 (`renderWorkshop.js`)**: 위는 대상 장비 띠와 소켓 패널(`state.workshopGearUid`), 아래는 각인 보관함 4열과 상세(`state.workshopEngUid`)다. 걸러지거나 사라진 uid는 무시하고 화면의 첫 장비를 쓴다. 가방의 `각인 공방 →`은 `data-gear-uid`로 보던 장비를 바로 연다.
+- **확률 표기 (`gearSlots.js`)**: 치명타율·회피율은 스탯 칸에서 빼고 `치명타율 총 +N%` 한 줄로 합쳤다. 출처가 둘 이상일 때만 `연산 +4 효과 +2% · 각인·패시브 +4%`로 나눠 적는다. 교체 비교도 같다.
+- **공용 헬퍼 (`gearSlots.js`)**: `renderKeepingScroll`은 `data-scroll-key`가 같은 영역의 스크롤을 다시 그린 뒤에도 유지한다. `getEngravingLook`은 가방과 공방이 함께 쓴다.
+- **핸들러 (`main.js`)**: `select-library-slot`, `select-library-skill`, `select-workshop-gear`, `select-workshop-eng`를 추가했다. `socket-eng`는 버튼의 `data-eng-uid`를 읽는다. `equip-skill-select` change 핸들러는 삭제했다.
+- **검증**: 신규 `tests/stage7_4_pickers.test.js`(6개)를 포함해 `npm test` 116개가 통과했다. Chromium `320×640`, `375×667`, `390×844`에서 두 화면 모두 페이지 가로·세로 넘침이 없었다. 상세를 연 작은 화면이나 술식·각인이 많을 때는 타일 영역 안에서만 스크롤된다.
+
 # Stage 7-3 격자 가방 & 양방향 스탯 인스펙터 완료
 
 기준 커밋은 `6641103`(Stage 7-2)이다. 세이브 v7과 엔진(`src/engine/*`의 계산·드롭 규칙), 전투 콕핏은 그대로이며 `state.js`에는 UI 선택 상태 기본값만 추가했다.

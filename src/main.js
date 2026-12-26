@@ -283,14 +283,19 @@ async function boot() {
     if (facility === 'shop') state.shopSubView = sub || 'potions';
   }
 
-  function enterFacility(facility, sub, slot) {
+  function enterFacility(facility, sub, slot, gearUid) {
     state.townFacility = facility;
     setFacilitySubView(facility, sub);
-    if (facility === 'workshop') state.workshopSlotFilter = slot || 'all';
+    state.librarySkillId = null;
+    state.workshopEngUid = null;
+    if (facility === 'workshop') {
+      state.workshopSlotFilter = slot || 'all';
+      if (gearUid) state.workshopGearUid = gearUid;
+    }
   }
 
   function requestExit(facility = 'hub', {
-    sub, slot, onAfterReturn = null, title = '🚪 도시로 귀환', confirmLabel = '귀환한다',
+    sub, slot, gearUid, onAfterReturn = null, title = '🚪 도시로 귀환', confirmLabel = '귀환한다',
   } = {}) {
     if (combatCtx) {
       setGem('annoyed', '잠깐! 지금 전투 중이거든? 빠지려면 도주 버튼을 눌러!');
@@ -306,7 +311,7 @@ async function boot() {
           cls: 'btn-primary',
           onSelect: () => {
             const ret = returnToTown(state, facility);
-            enterFacility(facility, sub, slot);
+            enterFacility(facility, sub, slot, gearUid);
             if (typeof onAfterReturn === 'function') {
               onAfterReturn(ret);
             } else if (ret.gem) {
@@ -652,20 +657,20 @@ async function boot() {
     render();
   }
 
-  function openView(nextView, { facility = 'hub', sub, slot } = {}) {
+  function openView(nextView, { facility = 'hub', sub, slot, gearUid } = {}) {
     if (combatCtx) {
       setGem('annoyed', '잠깐! 지금 전투 중이거든? 빠지려면 도주 버튼을 눌러!');
       return;
     }
     if (nextView === 'town' && state.inDungeon) {
-      requestExit(facility, { sub, slot });
+      requestExit(facility, { sub, slot, gearUid });
       return;
     }
     cancelWalk();
     state.view = nextView;
     state.tab = nextView;
     if (nextView === 'town') {
-      enterFacility(facility, sub, slot);
+      enterFacility(facility, sub, slot, gearUid);
     }
     persist();
     render();
@@ -710,6 +715,32 @@ async function boot() {
       persist();
       render();
       window.scrollTo(0, 0);
+      return;
+    }
+    if (action === 'select-library-slot') {
+      state.librarySlotIndex = Number(target.dataset.slotIndex);
+      persist();
+      render();
+      return;
+    }
+    if (action === 'select-library-skill') {
+      const { skillId } = target.dataset;
+      state.librarySkillId = !skillId || skillId === state.librarySkillId ? null : skillId;
+      persist();
+      render();
+      return;
+    }
+    if (action === 'select-workshop-gear') {
+      state.workshopGearUid = target.dataset.gearUid;
+      persist();
+      render();
+      return;
+    }
+    if (action === 'select-workshop-eng') {
+      const { engUid } = target.dataset;
+      state.workshopEngUid = !engUid || engUid === state.workshopEngUid ? null : engUid;
+      persist();
+      render();
       return;
     }
     if (action === 'inspect-equipped') {
@@ -1052,10 +1083,9 @@ async function boot() {
       return;
     }
     if (action === 'socket-eng') {
-      const gearUid = target.dataset.gearUid;
-      const sel = document.getElementById(`sel-${gearUid}`);
-      if (!sel) return;
-      const res = socketEngraving(state, data, gearUid, sel.value);
+      const { gearUid, engUid } = target.dataset;
+      const res = socketEngraving(state, data, gearUid, engUid);
+      if (res.ok) state.workshopEngUid = null;
       if (res.gem) setGem(res.gem.mood, res.gem.text);
       persist();
       render();
@@ -1215,16 +1245,8 @@ async function boot() {
 
   mainEl.addEventListener('change', (ev) => {
     const stab = ev.target.closest('[data-action="toggle-stabilizer"]');
-    if (stab) {
-      stabilizerChoices[stab.dataset.gearUid] = Boolean(stab.checked);
-      render();
-      return;
-    }
-    const sel = ev.target.closest('[data-action="equip-skill-select"]');
-    if (!sel) return;
-    const res = equipSkillToSlot(state, data, Number(sel.dataset.slotIndex), sel.value);
-    if (res.gem) setGem(res.gem.mood, res.gem.text);
-    persist();
+    if (!stab) return;
+    stabilizerChoices[stab.dataset.gearUid] = Boolean(stab.checked);
     render();
   });
 

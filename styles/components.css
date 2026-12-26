@@ -1165,18 +1165,6 @@
 .eng-slot-card.state-overcome { border-left: 3px solid var(--gold); }
 .eng-slot-card.state-purified { border-left: 3px solid var(--teal); }
 
-.select-input {
-  flex: 1;
-  min-width: 0;
-  background: var(--surface-2);
-  color: var(--text-primary);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  padding: 5px 7px;
-  font-size: 12px;
-  font-family: inherit;
-}
-
 .slot-num {
   display: inline-flex;
   align-items: center;
@@ -1629,7 +1617,7 @@ textarea.save-area {
   min-width: 150px;
 }
 
-/* One-screen views (bag, stats): the page is locked, only the marked middle area scrolls when it must */
+/* One-screen views (bag, stats, library, engraving workshop): the page is locked, only the marked middle area scrolls when it must */
 @media (min-height: 561px) {
   html:has(.one-screen),
   body:has(.one-screen) {
@@ -1689,13 +1677,15 @@ textarea.save-area {
 .one-screen .sub-tabs { margin-bottom: 7px; }
 
 /* Bag: 4-column square slot grid */
-.bag-screen .filter-chips {
+.bag-screen .filter-chips,
+.engrave-screen .filter-chips {
   display: grid;
   grid-template-columns: repeat(4, auto);
   margin-bottom: 7px;
 }
 
-.bag-screen .chip-btn {
+.bag-screen .chip-btn,
+.engrave-screen .chip-btn {
   padding: 5px 2px;
   white-space: nowrap;
 }
@@ -1948,6 +1938,33 @@ textarea.save-area {
   color: var(--text-secondary);
 }
 
+/* Crit and dodge: one total per line, with its sources underneath */
+.rate-rows {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.rate-row {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 3px 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.rate-row strong {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  color: var(--emerald);
+}
+
+.rate-row strong.is-minus { color: var(--crimson); }
+.rate-row small { font-size: 10.5px; color: var(--text-secondary); text-align: right; }
+
 .diff-row {
   display: flex;
   flex-wrap: wrap;
@@ -2160,6 +2177,298 @@ textarea.save-area {
   cursor: pointer;
 }
 
+/* Library and engraving workshop: in-game pickers instead of OS dropdowns */
+.library-screen .back-bar,
+.engrave-screen .back-bar {
+  margin-bottom: 6px;
+  padding-bottom: 5px;
+}
+
+.kind-magic { --tone: #8fa9ff; }
+.kind-physical { --tone: var(--amber); }
+.kind-defense { --tone: var(--teal); }
+.kind-utility { --tone: var(--emerald); }
+
+.kind-badge {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tone) 20%, transparent);
+  color: var(--tone);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.section-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 7px 2px 4px;
+  font-size: 12px;
+}
+
+.section-line strong { color: var(--gold); }
+.section-line span { color: var(--text-secondary); font-size: 11px; }
+
+.pick-hint {
+  margin-top: 6px;
+  padding: 7px 9px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.pick-hint b { color: var(--gold); white-space: nowrap; }
+
+/* 2x2 battle slots */
+.loadout-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.loadout-slot {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  background: linear-gradient(140deg, color-mix(in srgb, var(--tone, var(--border-strong)) 15%, var(--surface-inset)) 0%, var(--surface-inset) 65%);
+  border: 1.5px solid color-mix(in srgb, var(--tone, var(--border-strong)) 45%, transparent);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.loadout-slot.is-empty { border-style: dashed; color: var(--text-secondary); }
+
+.loadout-slot.is-selected {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 10px var(--gold-soft);
+}
+
+.loadout-slot.is-selected .slot-num { background: var(--gold); color: #191512; }
+
+.loadout-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.loadout-top .slot-num { flex-shrink: 0; margin: 0; width: 18px; height: 18px; }
+.loadout-top strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+
+.loadout-top .kind-badge { margin-left: auto; }
+
+.loadout-scale {
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--text-secondary);
+  word-break: keep-all;
+}
+
+/* 3-column skill tiles */
+.skill-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.skill-tile {
+  position: relative;
+  min-width: 0;
+  min-height: 42px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 4px 6px 4px 8px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--tone);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.skill-tile.is-equipped { background: color-mix(in srgb, var(--tone) 12%, var(--surface-inset)); }
+.skill-tile.is-open { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+
+.skill-tile-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.skill-tile .skill-cost { font-size: 10px; color: var(--text-secondary); }
+
+.tile-slot,
+.tile-cost {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 5px;
+  border-radius: var(--radius-sm) 0 0 0;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.tile-slot { background: var(--gold); color: #191512; }
+.tile-cost { background: var(--surface-2); color: var(--curse); font-family: var(--font-mono); }
+.tile-cost.is-short { color: var(--text-dim); }
+
+.skill-detail { border-color: color-mix(in srgb, var(--tone) 60%, transparent); }
+
+.skill-ratio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.skill-ratio span { flex-shrink: 0; font-size: 11px; font-weight: 700; color: var(--text-secondary); }
+.skill-ratio strong { color: var(--tone); }
+.skill-ratio b { color: var(--gold); }
+.skill-detail .muted { font-size: 11px; line-height: 1.4; }
+
+.library-screen .inv-scroll.is-fit { flex: 0 1 auto; min-height: 50px; }
+
+.library-notes { margin-top: 8px; display: grid; gap: 4px; }
+
+.library-note {
+  padding: 5px 8px;
+  background: var(--surface-inset);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.library-note.is-locked { background: var(--gold-soft); color: var(--gold); font-weight: 700; }
+
+/* Target gear strip: one row, swipes sideways when there is a lot of gear */
+.gear-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 74px;
+  gap: 5px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.gear-strip .inv-cell { aspect-ratio: auto; height: 62px; padding: 8px 3px 4px; gap: 1px; }
+.gear-strip .cell-ico { font-size: 17px; }
+.gear-strip .cell-name { -webkit-line-clamp: 1; font-size: 10.5px; }
+
+.socket-panel {
+  flex-shrink: 1; /* Gives way to the storage grid and the preview, then scrolls inside */
+  min-height: 84px;
+  display: flex;
+  flex-direction: column;
+  margin-top: 5px;
+  padding: 6px 8px;
+  background: var(--surface-inset);
+  border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent);
+  border-radius: var(--radius-sm);
+}
+
+.socket-head {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 5px;
+  font-size: 12.5px;
+}
+
+.socket-count { margin-left: auto; font-size: 11px; color: var(--text-secondary); }
+
+.socket-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.socket-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  padding: 5px 7px;
+  line-height: 1.4;
+}
+
+.socket-main { flex: 1; min-width: 0; word-break: keep-all; }
+.socket-main .is-curse { color: #f6b6ca; }
+.socket-main .muted { font-size: 11px; }
+.socket-name { font-size: 12.5px; }
+.socket-actions { flex-shrink: 0; display: grid; gap: 4px; }
+.socket-actions .btn { min-height: 32px; line-height: 1.15; }
+.socket-actions small { display: block; font-size: 10px; }
+
+.socket-empties {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.socket-empty {
+  min-height: 34px;
+  background: none;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.socket-empty.is-ready { border-color: var(--gold); background: var(--gold-soft); color: var(--gold); cursor: pointer; }
+
+.socket-full {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 5px;
+}
+
+.engrave-screen .inv-scroll { min-height: 122px; }
+.engrave-screen .inv-grid .inv-cell { aspect-ratio: auto; height: 58px; gap: 1px; padding: 4px 3px 3px; }
+.engrave-screen .inv-grid .cell-ico { font-size: 17px; }
+.engrave-screen .inv-grid .cell-count { top: 0; bottom: auto; border-radius: 0 0 0 var(--radius-sm); }
+.engrave-screen > .inspect-card { position: relative; flex-shrink: 0; }
+.engrave-screen .inspect-close { top: 0; right: 0; z-index: 1; }
+.engrave-screen .inspect-card .inspect-body { margin-top: 0; }
+.engrave-screen .inspect-card .eng-slot-card { padding: 0; border: 0; background: none; }
+.engrave-screen .inspect-card .eng-slot-card strong { font-size: 14px; }
+.engrave-screen .inspect-card .eng-slot-card .row-between { justify-content: flex-start; padding-right: 30px; }
+
+.loadout-slot:focus-visible,
+.skill-tile:focus-visible,
+.socket-empty:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: -2px;
+}
+
 /* Short windows (address bar showing): tighten the frame, not the text */
 @media (max-height: 760px) {
   .one-screen .sub-tabs { margin-bottom: 5px; }
@@ -2171,7 +2480,15 @@ textarea.save-area {
   .stats-screen .derived-box .derived-val { font-size: 14px; line-height: 1.3; }
   .stat-inspect th { padding-block: 0; }
   .stat-hint { display: none; }
+  .engrave-screen .inv-scroll { min-height: 64px; }
+  .engrave-screen:has(.inspect-card) .section-line,
+  .engrave-screen:has(.inspect-card) .slot-filter-bar,
   .bag-screen:has(.inspect-card) .slot-filter-bar { display: none; } /* Room for the open panel */
+  .engrave-screen:has(.inspect-card) .inv-scroll { margin-top: 6px; }
+  .library-screen:has(.inspect-card) .loadout-grid ~ .section-line { display: none; }
+  .library-screen:has(.inspect-card) .loadout-grid ~ .inv-scroll { min-height: 86px; margin-top: 6px; }
+  .library-screen .inspect-card { padding-block: 6px; }
+  .library-screen .inspect-actions { margin-top: 5px; }
 }
 
 /* Stats: loadout tab */
@@ -2283,4 +2600,14 @@ textarea.save-area {
 .blessing-grid small {
   font-size: 10.5px;
   font-weight: 600;
+}
+
+/* Smallest phones (320x640) */
+@media (max-height: 650px) {
+  .library-screen:has(.inspect-card) .loadout-grid ~ .inv-scroll { min-height: 64px; }
+  .library-screen .loadout-slot { padding-block: 4px; gap: 0; }
+  .gear-strip .inv-cell { height: 50px; padding-top: 5px; }
+  .gear-strip .cell-ico { font-size: 14px; }
+  .engrave-screen .inv-scroll { min-height: 60px; }
+  .socket-panel { min-height: 68px; }
 }

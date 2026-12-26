@@ -100,9 +100,10 @@ test('Town renders only the selected facility tab and protects equipped gear fro
   const s = createInitialState(data);
   s.lv = 2; // First ordinary decode becomes visible.
   s.inventoryGear.push({ ...s.inventoryGear[0], uid: 'spare' });
+  s.librarySkillId = 'spark_tap'; // The decode button is in the card of the picked book
   for (const [facility, sub, first, second] of [
     ['shop', 'tools', /data-shop-id="shop_potion"/, /data-shop-id="shop_stabilizer"/],
-    ['library', 'decode', /data-action="equip-skill-select"/, /data-action="learn-skill"/],
+    ['library', 'decode', /data-action="select-library-slot"/, /data-action="learn-skill"/],
     ['appraiser', 'dismantle', /감정할 미감정 유물이 없어/, /data-action="dismantle-gear"/],
   ]) {
     s.townFacility = facility;

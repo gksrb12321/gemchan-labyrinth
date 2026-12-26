@@ -2,17 +2,27 @@
  * Workshop facility inside Town (연금 공방).
  * Lobby menu -> four sub-views, chosen by state.workshopSubView:
  * 'enhance' (+1~+10 & fracture repair) | 'engrave' (socket / unsocket / purify) | 'mutate' | 'expand' (slot +1)
+ *
+ * 'engrave' is one screen without OS dropdowns: state.workshopGearUid is the target gear and
+ * state.workshopEngUid the picked storage engraving. A uid that is filtered out or gone is ignored.
  */
 
-import { isActiveCurse, isCommonEngraving } from '../engine/state.js';
+import { isActiveCurse, isCursePenaltyActive } from '../engine/state.js';
 import { getEnhanceQuote } from '../engine/workshop.js';
 import {
+  SLOT_META_BY_KEY,
   countItemsBySlot,
   formatGearTitleHtml,
+  getEngravingLook,
+  getEngravingStateClass,
   getEquippedSlotLabel,
   getRarityBadgeClass,
+  getShortName,
   groupItemsBySlot,
+  renderEngravingDetailHtml,
   renderEngravingStateBadgeHtml,
+  renderGridCellHtml,
+  renderKeepingScroll,
   renderSlotFilterBarHtml,
   renderSocketDotsHtml,
 } from './gearSlots.js';
@@ -124,7 +134,7 @@ function renderMenu(state, data) {
   `;
 }
 
-/* ---------- Shared gear list (enhance / engrave / expand) ---------- */
+/* ---------- Shared gear list (enhance / expand) ---------- */
 
 function renderGearCard({ gear, db, state, sideHtml = '', bodyHtml = '' }) {
   const eqLabel = getEquippedSlotLabel(state, gear.uid);
@@ -267,37 +277,57 @@ function renderEnhance(state, data, stabilizerChoices) {
   `;
 }
 
-/* ---------- 2) Engraving socket / unsocket / purify ---------- */
+/* ---------- 2) Engraving socket / unsocket / purify: one screen, gear on top, storage below ---------- */
 
-function getEngravingOptionLabel(eng, edb) {
-  if (!edb) return eng.id;
-  let status = '저주활성';
-  if (isCommonEngraving(edb)) status = '기초';
-  else if (edb.mutated) status = '변이';
-  else if (eng.state === 'overcome') status = '극복';
-  else if (eng.state === 'purified') status = '정화50%';
-  return `${edb.name} (${status})`;
+const PURIFY_COST_LABEL = '20G+◆10';
+
+/** Owned gear for the body-slot filter, equipped first. */
+function getEngraveGears(state, data) {
+  const activeSlot = state.workshopSlotFilter || 'all';
+  const all = state.inventoryGear.filter((g) => Boolean(data.gearsById[g.id]));
+  const isEquipped = (g) => (getEquippedSlotLabel(state, g.uid) ? 1 : 0);
+  const shown = all
+    .filter((g) => activeSlot === 'all' || data.gearsById[g.id].slot === activeSlot)
+    .sort((x, y) => isEquipped(y) - isEquipped(x));
+  return { activeSlot, all, shown };
 }
 
-function renderSocketedEngraving(eng, gear, data) {
+function renderGearChip(gear, state, data, selected) {
+  const db = data.gearsById[gear.id];
+  const enh = Math.max(0, Math.trunc(Number(gear.enhance) || 0));
+  const max = maxSlotsOf(gear, db);
+  const equipped = Boolean(getEquippedSlotLabel(state, gear.uid));
+  return renderGridCellHtml({
+    target: `data-action="select-workshop-gear" data-gear-uid="${gear.uid}"`,
+    icon: `${SLOT_META_BY_KEY[db.slot].icon}${gear.fractured ? '<i class="cell-crack">⚠️</i>' : ''}`,
+    name: getShortName(db.name, 8),
+    label: `${db.rarity} ${db.name} +${enh} 각인 ${gear.engravings.length}/${max}${equipped ? ' 장착중' : ''}`,
+    tone: getRarityBadgeClass(db.rarity),
+    mark: equipped ? 'E' : '',
+    badge: enh > 0 ? `+${enh}` : '',
+    foot: max > 0 ? renderSocketDotsHtml(gear.engravings.length, max) : '',
+    open: selected,
+  });
+}
+
+function renderSocketedEngraving(eng, gear, state, data) {
   const edb = data.engravingsById[eng.id];
   if (!edb) return '';
   const canPurify = isActiveCurse(eng, data);
+  const sealed = canPurify && !isCursePenaltyActive(state, data, eng);
+  const canPay = (state.gold || 0) >= 20 && (state.shards || 0) >= 10;
   return `
-    <div class="eng-slot-card state-${eng.state}">
-      <div class="row-between">
-        <strong>${edb.name}</strong>
-        ${renderEngravingStateBadgeHtml(eng, edb)}
+    <div class="eng-slot-card socket-card ${getEngravingStateClass(eng, data)}">
+      <div class="socket-main">
+        <div class="socket-name"><strong>${edb.name}</strong> ${renderEngravingStateBadgeHtml(eng, edb, { sealed })}</div>
+        <div>강화: ${edb.optDesc}</div>
+        ${canPurify ? `<div class="is-curse">저주: ${edb.curseDesc}</div><div class="muted">극복: ${edb.overcomeDesc}</div>` : ''}
       </div>
-      <div class="muted" style="margin-top: 3px;">
-        강화: ${edb.optDesc}<br/>
-        ${canPurify ? `저주: ${edb.curseDesc} (극복: ${edb.overcomeDesc})` : '저주 페널티 없음'}
-      </div>
-      <div class="row-gap" style="margin-top: 6px;">
+      <div class="socket-actions">
         <button type="button" class="btn btn-sm" data-action="unsocket-eng" data-gear-uid="${gear.uid}" data-eng-uid="${eng.uid}">해제</button>
         ${
           canPurify
-            ? `<button type="button" class="btn btn-sm btn-danger" data-action="purify-eng" data-eng-uid="${eng.uid}">강제정화(20G+10◆)</button>`
+            ? `<button type="button" class="btn btn-sm btn-danger" data-action="purify-eng" data-eng-uid="${eng.uid}" ${canPay ? '' : 'disabled'}>강제정화<small>${PURIFY_COST_LABEL}</small></button>`
             : ''
         }
       </div>
@@ -305,46 +335,99 @@ function renderSocketedEngraving(eng, gear, data) {
   `;
 }
 
-function renderEngrave(state, data) {
-  const bagOptions = state.engravingsBag
-    .map((e) => `<option value="${e.uid}">${getEngravingOptionLabel(e, data.engravingsById[e.id])}</option>`)
-    .join('');
-
-  const listHtml = renderGearList(state, data, (gear, db) => {
-    const engravings = gear.engravings || [];
-    let socketHtml = '';
-    if (engravings.length >= maxSlotsOf(gear, db)) {
-      socketHtml = `
-        <div class="row-between" style="margin-top: 7px;">
-          <span class="muted">${engravings.length === 0 ? '각인 슬롯이 없는 장비야' : '각인 슬롯이 꽉 찼어'}</span>
+/** Selected gear: its engravings, then its empty sockets. An empty socket also accepts the picked engraving. */
+function renderSocketPanel(gear, state, data, picked) {
+  const db = data.gearsById[gear.id];
+  const max = maxSlotsOf(gear, db);
+  const emptyCount = Math.max(0, max - gear.engravings.length);
+  const eqLabel = getEquippedSlotLabel(state, gear.uid);
+  const emptyHtml = Array.from(
+    { length: emptyCount },
+    () =>
+      `<button type="button" class="socket-empty ${picked ? 'is-ready' : ''}" data-action="socket-eng" data-gear-uid="${gear.uid}" data-eng-uid="${picked?.uid || ''}" ${picked ? '' : 'disabled'}>+ 빈 슬롯</button>`
+  ).join('');
+  const fullHtml =
+    emptyCount > 0
+      ? ''
+      : `<div class="socket-full">
+          <span class="muted">${max === 0 ? '각인 슬롯이 없는 장비야' : '각인 슬롯이 꽉 찼어'}</span>
           <button type="button" class="btn btn-sm" data-action="facility-sub" data-sub="expand">❖ 슬롯 확장 →</button>
-        </div>
-      `;
-    } else if (bagOptions) {
-      socketHtml = `
-        <div class="row-gap" style="margin-top: 8px;">
-          <select class="select-input" id="sel-${gear.uid}" aria-label="${db.name}에 전승할 각인">${bagOptions}</select>
-          <button type="button" class="btn btn-sm btn-primary" data-action="socket-eng" data-gear-uid="${gear.uid}">전승</button>
-        </div>
-      `;
-    }
-    return renderGearCard({
-      gear,
-      db,
-      state,
-      bodyHtml: engravings.map((eng) => renderSocketedEngraving(eng, gear, data)).join('') + socketHtml,
-    });
+        </div>`;
+  return `
+    <div class="socket-panel rarity-card ${getRarityBadgeClass(db.rarity)}">
+      <div class="socket-head">
+        ${formatGearTitleHtml(db, gear)}
+        ${eqLabel ? `<span class="badge b-overclock">${eqLabel}</span>` : ''}
+        <span class="socket-count">각인 ${gear.engravings.length}/${max}</span>
+      </div>
+      <div class="socket-body" data-scroll-key="sockets-${gear.uid}">
+        ${gear.engravings.map((eng) => renderSocketedEngraving(eng, gear, state, data)).join('')}
+        ${emptyHtml ? `<div class="socket-empties">${emptyHtml}</div>` : ''}
+        ${fullHtml}
+      </div>
+    </div>
+  `;
+}
+
+function renderStorageCell(eng, data, picked) {
+  const edb = data.engravingsById[eng.id];
+  const look = getEngravingLook(eng, edb);
+  return renderGridCellHtml({
+    target: `data-action="select-workshop-eng" data-eng-uid="${eng.uid}"`,
+    icon: look.icon,
+    name: getShortName(edb.name),
+    label: `${edb.name} ${look.status}`,
+    tone: look.tone,
+    count: look.count,
+    open: eng === picked,
   });
+}
+
+function renderTransferPreview(eng, gear, state, data) {
+  const edb = data.engravingsById[eng.id];
+  let button = '<button type="button" class="btn btn-gold" disabled>전승할 장비가 없어</button>';
+  if (gear) {
+    const db = data.gearsById[gear.id];
+    const max = maxSlotsOf(gear, db);
+    const isFull = gear.engravings.length >= max;
+    button = `<button type="button" class="btn btn-gold" data-action="socket-eng" data-gear-uid="${gear.uid}" data-eng-uid="${eng.uid}" ${isFull ? 'disabled' : ''}>${
+      isFull ? `[${db.name}] ${max === 0 ? '각인 슬롯 없음' : `슬롯이 꽉 찼어 (${max}/${max})`}` : `[${db.name}]에 전승하기`
+    }</button>`;
+  }
+  return `
+    <div class="inspect-card tone-card ${getEngravingLook(eng, edb).tone}" id="engrave-preview">
+      <button type="button" class="inspect-close" data-action="select-workshop-eng" data-eng-uid="" aria-label="상세 닫기">✕</button>
+      <div class="inspect-body" data-scroll-key="preview-${eng.uid}">${renderEngravingDetailHtml(state, data, eng)}</div>
+      <div class="inspect-actions">${button}</div>
+    </div>
+  `;
+}
+
+function renderEngrave(state, data) {
+  const { activeSlot, all, shown } = getEngraveGears(state, data);
+  const gear = shown.find((g) => g.uid === state.workshopGearUid) || shown[0] || null;
+  const storage = state.engravingsBag.filter((e) => Boolean(data.engravingsById[e.id]));
+  const picked = storage.find((e) => e.uid === state.workshopEngUid) || null;
 
   return `
-    <section class="card">
-      <div class="card-head">
-        <span>💜 각인 전승 & 정화</span>
-        <span class="muted">보관함 ${state.engravingsBag.length}개</span>
-      </div>
-      ${bagOptions ? '' : '<div class="muted" style="margin-bottom: 8px;">보관함이 비어서 전승할 각인이 없어.</div>'}
-      ${listHtml}
-    </section>
+    ${renderSlotFilterBarHtml(activeSlot, 'workshop-slot-filter', countItemsBySlot(all, (g) => data.gearsById[g.id].slot))}
+    ${
+      gear
+        ? `<div class="gear-strip" data-scroll-key="gear-${activeSlot}" role="group" aria-label="대상 장비 선택">
+             ${shown.map((g) => renderGearChip(g, state, data, g === gear)).join('')}
+           </div>
+           ${renderSocketPanel(gear, state, data, picked)}`
+        : '<div class="pick-hint">이 부위 장비가 없어. 다른 부위를 골라 봐~</div>'
+    }
+    <div class="section-line"><strong>각인 보관함</strong><span>${storage.length}개</span></div>
+    ${
+      storage.length > 0
+        ? `<div class="inv-scroll" data-scroll-key="storage">
+             <div class="inv-grid" role="group" aria-label="각인 보관함">${storage.map((e) => renderStorageCell(e, data, picked)).join('')}</div>
+           </div>`
+        : '<div class="pick-hint">보관함이 비어서 전승할 각인이 없어. 던전에서 파밍해 봐~</div>'
+    }
+    ${picked ? renderTransferPreview(picked, gear, state, data) : ''}
   `;
 }
 
@@ -414,7 +497,7 @@ function renderExpand(state, data) {
 
 const SUB_VIEWS = {
   enhance: { title: '🔨 장비 강화', render: renderEnhance },
-  engrave: { title: '💜 각인 전승·정화', render: renderEngrave },
+  engrave: { title: '💜 각인 전승·정화', render: renderEngrave, oneScreen: true },
   mutate: { title: '⚗️ 변이 연금술', render: renderMutate },
   expand: { title: '❖ 슬롯 확장', render: renderExpand },
 };
@@ -428,13 +511,14 @@ export function renderWorkshopView(
   const sub = Object.hasOwn(SUB_VIEWS, state.workshopSubView || '') ? SUB_VIEWS[state.workshopSubView] : null;
 
   if (sub) {
-    container.innerHTML = `
+    const html = `
       <div class="back-bar">
         <button type="button" class="btn btn-sm" data-action="facility-sub" data-sub="menu">← 공방 메뉴</button>
         <strong style="color: var(--gold);">${sub.title}</strong>
       </div>
       ${sub.render(state, data, stabilizerChoices)}
     `;
+    renderKeepingScroll(container, sub.oneScreen ? `<div class="one-screen engrave-screen">${html}</div>` : html);
     return;
   }
 

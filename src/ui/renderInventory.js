@@ -10,12 +10,12 @@
  * and state.selectedEquippedSlot. A key that belongs to another tab or no longer exists is ignored.
  */
 
-import { isCommonEngraving } from '../engine/state.js';
 import { getAppraisalCost, isValidRarity } from '../engine/appraiser.js';
 import { ENHANCE_TABLE } from '../engine/workshop.js';
 import {
   SLOT_META_BY_KEY,
   countItemsBySlot,
+  getEngravingLook,
   getEquippedSlotKey,
   getGearTargetSlotKey,
   getRarityBadgeClass,
@@ -99,14 +99,6 @@ function getGearTab(state, data, openKey) {
 }
 
 /* ---------- Engravings ---------- */
-
-function getEngravingLook(eng, db) {
-  if (db.mutated) return { icon: '★', tone: 'rarity-legendary is-glyph', status: '변이 완성' };
-  if (isCommonEngraving(db)) return { icon: '✨', tone: 'rarity-uncommon', status: '기초' };
-  if (eng.state === 'overcome') return { icon: '🌟', tone: 'tone-gold', status: '극복' };
-  if (eng.state === 'purified') return { icon: '💧', tone: 'tone-teal', status: '정화' };
-  return { icon: '💜', tone: 'tone-curse', status: '저주', count: `${eng.progress || 0}/${db.target}` };
-}
 
 function getEngravingTab(state, data, openKey) {
   const bag = state.engravingsBag.filter((e) => Boolean(data.engravingsById[e.id]));

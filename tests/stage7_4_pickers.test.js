@@ -1,0 +1,210 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { loadGameData } from '../src/engine/dataLoader.js';
+import { createSaveManager } from '../src/engine/save.js';
+import { createInitialState } from '../src/engine/state.js';
+import { describeSkillStatScaling, getEffectiveStats } from '../src/engine/stats.js';
+import { renderInventoryView } from '../src/ui/renderInventory.js';
+import { renderTownView } from '../src/ui/renderTown.js';
+
+const data = await loadGameData();
+const fresh = (patch) => Object.assign(createInitialState(data, { seedB1F: 17 }), { view: 'town', tab: 'town' }, patch);
+const render = (view, s) => {
+  const box = {};
+  view(box, s, data);
+  return box.innerHTML;
+};
+const countOf = (html, re) => (html.match(re) || []).length;
+const gear = (uid, id, extra = {}) => ({ uid, id, extraSlots: 0, enhance: 0, fractured: false, engravings: [], ...extra });
+const eng = (uid, id, state = 'active') => ({ uid, id, state, progress: 0 });
+const buttonOf = (html, ...attrs) =>
+  (html.match(/<button\b[\s\S]*?<\/button>/g) || []).find((b) => attrs.every((a) => b.includes(a)));
+
+test('No OS dropdown is left in the source or in any town screen', async () => {
+  const dir = new URL('../src/ui/', import.meta.url);
+  for (const file of await readdir(dir)) {
+    assert.doesNotMatch(await readFile(new URL(file, dir), 'utf8'), /<select|<option/, file);
+  }
+  const s = fresh();
+  for (const [facility, key, subs] of [
+    ['library', 'librarySubView', ['loadout', 'decode']],
+    ['workshop', 'workshopSubView', ['menu', 'enhance', 'engrave', 'mutate', 'expand']],
+  ]) {
+    for (const sub of subs) {
+      Object.assign(s, { townFacility: facility, [key]: sub });
+      assert.doesNotMatch(render(renderTownView, s), /<select/, sub);
+    }
+  }
+});
+
+test('Loadout shows four slots, every owned skill with its slot badge, and one equip button', () => {
+  const s = fresh({ townFacility: 'library', librarySlotIndex: 2 });
+  const stats = getEffectiveStats(s, data);
+  const closed = render(renderTownView, s);
+  assert.equal(countOf(closed, /data-action="select-library-slot"/g), 4);
+  assert.equal(countOf(closed, /aria-pressed="true"/g), 1);
+  assert.match(buttonOf(closed, 'data-slot-index="2"'), /is-selected/);
+  assert.equal(countOf(closed, /class="skill-tile /g), s.unlockedSkills.length);
+  s.equippedSkills.forEach((id, i) => {
+    assert.ok(buttonOf(closed, 'skill-tile', `data-skill-id="${id}"`).includes(`${i + 1}번`));
+    assert.ok(closed.includes(describeSkillStatScaling(data.skillsById[id], stats, data).shortLabel));
+  });
+  assert.doesNotMatch(closed, /quick-equip-skill|library-skill-detail/);
+
+  s.librarySkillId = 'focus_pulse';
+  const spare = render(renderTownView, s);
+  assert.match(buttonOf(spare, 'quick-equip-skill'), /data-slot-index="2"[^>]*>선택 슬롯\(3번\)에 교체/);
+  assert.ok(spare.includes(data.skillsById.focus_pulse.desc));
+
+  s.librarySkillId = 'bolt';
+  const swap = render(renderTownView, s);
+  assert.match(buttonOf(swap, 'quick-equip-skill'), /1번 ↔ 3번/);
+  assert.ok(swap.includes(describeSkillStatScaling(data.skillsById.bolt, stats, data).detailLines[0]));
+
+  s.librarySkillId = s.equippedSkills[2];
+  assert.doesNotMatch(render(renderTownView, s), /quick-equip-skill/);
+  Object.assign(s, { librarySlotIndex: 99, librarySkillId: 'flare_nova' }); // Broken or stale values
+  const stale = render(renderTownView, s);
+  assert.match(buttonOf(stale, 'data-slot-index="0"'), /is-selected/);
+  assert.doesNotMatch(stale, /library-skill-detail/);
+});
+
+test('Decode lists only skills of the current level, with one teaser and one skill-book notice', () => {
+  const s = fresh({ townFacility: 'library', librarySubView: 'decode', skillBooks: ['triple_dart'] });
+  for (const [lv, next] of [[1, 2], [4, 5], [7, 8], [10, null]]) {
+    s.lv = lv;
+    const html = render(renderTownView, s);
+    for (const sk of data.skills.filter((k) => !k.unlockedByDefault)) {
+      assert.equal(html.includes(`data-skill-id="${sk.id}"`), !sk.requiresSkillBook && sk.reqLv <= lv, `${lv} ${sk.id}`);
+    }
+    assert.equal(countOf(html, /🔒/g), next ? 1 : 0);
+    if (next) assert.ok(html.includes(`🔒 Lv.${next} 달성 시 새로운 고대 술식 해방!`));
+    assert.equal(countOf(html, /📘/g), 1);
+  }
+});
+
+test('Engraving workshop shows the selected gear sockets and names the gear on the transfer button', () => {
+  const s = fresh({ townFacility: 'workshop', workshopSubView: 'engrave', gold: 100, shards: 100 });
+  s.inventoryGear.push(gear('m1', 'staff_zero_point', { enhance: 7, engravings: [eng('x1', 'glass_cannon')] }));
+  s.engravingsBag = [eng('a', 'c_atk_2'), eng('b', 'iron_price'), eng('c', 'wraith_step', 'overcome'), eng('d', 'mut_perpetual', 'overcome')];
+  const max = data.gearsById.staff_zero_point.slots;
+
+  const first = render(renderTownView, s);
+  assert.match(buttonOf(first, 'data-action="select-workshop-gear"', 'aria-expanded="true"'), /data-gear-uid="g1"/);
+  assert.equal(countOf(first, /data-action="select-workshop-eng"/g), 4);
+  for (const [uid, tone] of [['a', 'rarity-uncommon'], ['b', 'tone-curse'], ['c', 'tone-gold'], ['d', 'rarity-legendary']]) {
+    assert.ok(buttonOf(first, `data-eng-uid="${uid}"`).includes(tone), uid);
+  }
+
+  Object.assign(s, { workshopGearUid: 'm1', workshopEngUid: 'b' });
+  const html = render(renderTownView, s);
+  assert.match(buttonOf(html, 'data-gear-uid="m1"', 'aria-expanded="true"'), /rarity-mythic[\s\S]*\+7/);
+  assert.ok(buttonOf(html, 'unsocket-eng', 'data-eng-uid="x1"'));
+  assert.ok(buttonOf(html, 'purify-eng', 'data-eng-uid="x1"'));
+  assert.equal(countOf(html, /\+ 빈 슬롯/g), max - 1);
+  assert.match(buttonOf(html, 'btn-gold', 'socket-eng'), /data-gear-uid="m1" data-eng-uid="b"\s*>\[영점의 연산봉\]에 전승하기/);
+  for (const field of ['optDesc', 'curseDesc', 'overcomeDesc']) assert.ok(html.includes(data.engravingsById.iron_price[field]));
+
+  s.inventoryGear.at(-1).engravings = Array.from({ length: max }, (_, i) => eng(`f${i}`, 'c_hp_1'));
+  const full = render(renderTownView, s);
+  assert.match(buttonOf(full, 'btn-gold', 'socket-eng'), / disabled>/);
+  assert.match(full, /data-sub="expand"/);
+  s.workshopSlotFilter = 'armor'; // The selected weapon is filtered out: fall back to what is on screen
+  assert.match(buttonOf(render(renderTownView, s), 'btn-gold', 'socket-eng'), /data-gear-uid="g2"/);
+});
+
+test('Crit and dodge appear once as a total with the stat share inside it', () => {
+  const s = fresh();
+  const rows = (html) => (html.match(/<div class="rate-row">[\s\S]*?<\/div>/g) || []).map((r) => r.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+  const custom = structuredClone(data);
+  custom.gearsById.staff_novice.stats = { atk: 0, calc: 4, agi: 0, def: 0, maxHp: 0, maxMp: 0 };
+  const show = (state) => {
+    const box = {};
+    renderInventoryView(box, state, custom);
+    return box.innerHTML;
+  };
+  s.selectedInvItem = 'gear:g1';
+  assert.deepEqual(rows(show(s)), ['치명타율 총 +2% 연산 +4 효과']);
+  assert.doesNotMatch(show(s), /<span>치명타율<\/span>/);
+  s.inventoryGear[0].engravings.push(eng('k', 'c_crit_1'));
+  assert.deepEqual(rows(show(s)), ['치명타율 총 +6% 연산 +4 효과 +2% · 각인·패시브 +4%']);
+  // The first level that reaches the 95% cap
+  s.lv = Array.from({ length: 200 }, (_, i) => i + 1).find((n) => getEffectiveStats({ ...s, lv: n }, custom).critChance >= 0.95);
+  assert.match(rows(show(s))[0], /상한 95% 적용/);
+  s.lv = 1;
+  s.equipped.weapon = null; // Not equipped: the swap comparison uses the same line
+  assert.equal(rows(show(s)).filter((r) => r.startsWith('치명타율 총 +6%')).length, 2);
+});
+
+/** Just enough DOM to boot src/main.js and click what it renders. */
+function installFakeDom(savedState) {
+  const makeNode = () => {
+    const listeners = {};
+    return {
+      children: [], style: { setProperty() {} }, dataset: {}, listeners, textContent: '', innerHTML: '',
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      addEventListener: (type, fn) => { listeners[type] = fn; },
+      setAttribute() {}, focus() {}, remove() {}, append() {}, appendChild: (n) => n,
+      closest: () => null, querySelector: () => null, querySelectorAll: () => [],
+    };
+  };
+  const nodes = new Map();
+  const doc = Object.assign(makeNode(), { body: makeNode(), createElement: makeNode });
+  doc.getElementById = (id) => nodes.get(id) || nodes.set(id, makeNode()).get(id);
+  const store = new Map();
+  const define = (name, value) => Object.defineProperty(globalThis, name, { configurable: true, value });
+  define('localStorage', {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+    removeItem: (k) => store.delete(k),
+  });
+  createSaveManager({ data }).save(savedState);
+  define('document', doc);
+  define('fetch', async () => ({ ok: false }));
+  const main = doc.getElementById('main-view');
+  return {
+    main,
+    load: () => createSaveManager({ data }).load().state,
+    click(...attrs) {
+      const tag = buttonOf(main.innerHTML, ...attrs)?.match(/^<button\b[^>]*>/)[0];
+      assert.ok(tag, `not on screen: ${attrs.join(' ')}`);
+      assert.doesNotMatch(tag, /\sdisabled/);
+      const dataset = {};
+      for (const [, name, value] of tag.matchAll(/data-([\w-]+)="([^"]*)"/g)) {
+        dataset[name.replace(/-(\w)/g, (_, c) => c.toUpperCase())] = value;
+      }
+      const target = { dataset, getAttribute: (n) => tag.match(new RegExp(`${n}="([^"]*)"`))?.[1] ?? null };
+      main.listeners.click({ target: { closest: (sel) => (sel === '[data-action]' ? target : null) } });
+    },
+  };
+}
+
+test('main.js: slot and tile taps equip a skill, gear and engraving taps transfer and return it', async () => {
+  const s = fresh({ townFacility: 'library' });
+  s.inventoryGear.push(gear('m1', 'staff_zero_point'));
+  const app = installFakeDom(s);
+  await import('../src/main.js');
+  for (let i = 0; i < 200 && !app.main.innerHTML; i += 1) await new Promise((r) => setTimeout(r, 10));
+  globalThis.window = { scrollTo() {} }; // Only after boot: the data loader uses it to tell browsers from Node
+
+  app.click('data-slot-index="3"');
+  app.click('skill-tile', 'data-skill-id="focus_pulse"');
+  app.click('quick-equip-skill');
+  assert.equal(app.load().equippedSkills[3], 'focus_pulse');
+  app.click('skill-tile', 'data-skill-id="focus_pulse"');
+  assert.equal(app.load().librarySkillId, null);
+
+  app.click('data-facility="hub"');
+  app.click('data-facility="workshop"');
+  app.click('data-sub="engrave"');
+  app.click('data-gear-uid="m1"');
+  app.click('data-eng-uid="e2"');
+  app.click('btn-gold', 'socket-eng');
+  const after = app.load();
+  assert.deepEqual(after.inventoryGear.at(-1).engravings.map((e) => e.uid), ['e2']);
+  assert.deepEqual(after.engravingsBag.map((e) => e.uid), ['e1']);
+  assert.equal(after.workshopEngUid, null);
+  app.click('unsocket-eng', 'data-eng-uid="e2"');
+  assert.equal(app.load().engravingsBag.length, 2);
+});

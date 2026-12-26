@@ -40,8 +40,8 @@ export function calcMitigatedDamage(rawDamage, def, damageTakenMult = 1.0, minEf
   return Math.max(1, Math.round(rawDamage * mitigation * damageTakenMult));
 }
 
-const CRIT_CAP = 0.95;
-const DODGE_CAP = 0.75;
+export const CRIT_CAP = 0.95;
+export const DODGE_CAP = 0.75;
 const AGI_FLOOR = 0;
 const RING_CRIT = 0.25;
 const GEAR_STATS = ['maxHp', 'maxMp', 'atk', 'calc', 'agi', 'def'];
