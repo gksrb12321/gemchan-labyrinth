@@ -714,16 +714,54 @@ async function boot() {
     }
     if (action === 'inspect-equipped') {
       const { eqSlot, slot } = target.dataset;
-      const closing = state.selectedEquippedSlot === eqSlot;
+      const closing = target.getAttribute('aria-expanded') === 'true';
+      state.selectedInvItem = null;
       state.selectedEquippedSlot = closing ? null : eqSlot;
       state.gearSlotFilter = closing ? 'all' : slot;
       persist();
       render();
       return;
     }
+    if (action === 'inspect-item') {
+      const closing = target.getAttribute('aria-expanded') === 'true';
+      state.selectedInvItem = closing ? null : target.dataset.itemKey;
+      if (closing) state.selectedEquippedSlot = null;
+      persist();
+      render();
+      return;
+    }
+    if (action === 'close-inspect') {
+      state.selectedInvItem = null;
+      state.selectedEquippedSlot = null;
+      persist();
+      render();
+      return;
+    }
+    if (action === 'inspect-stat') {
+      const { stat } = target.dataset;
+      state.selectedStatKey = state.selectedStatKey === stat ? null : stat;
+      state.selectedDerivedKey = null;
+      persist();
+      render();
+      return;
+    }
+    if (action === 'inspect-derived') {
+      const { derived } = target.dataset;
+      state.selectedDerivedKey = state.selectedDerivedKey === derived ? null : derived;
+      state.selectedStatKey = null;
+      persist();
+      render();
+      return;
+    }
+    if (action === 'stats-tab') {
+      state.statsTab = target.dataset.statsTab;
+      persist();
+      render();
+      return;
+    }
     if (action === 'unequip-gear') {
       const { eqSlot } = target.dataset;
-      if (eqSlot !== state.selectedEquippedSlot || !state.equipped[eqSlot]) return;
+      if (!state.equipped[eqSlot]) return;
       state.equipped[eqSlot] = null;
       state.selectedEquippedSlot = null;
       clampVitals(state, data);
@@ -739,6 +777,7 @@ async function boot() {
     }
     if (action === 'gear-slot-filter') {
       state.selectedEquippedSlot = null;
+      state.selectedInvItem = null;
       state.gearSlotFilter = target.dataset.slot || 'all';
       persist();
       render();
@@ -953,6 +992,14 @@ async function boot() {
       if (res.gem) setGem(res.gem.mood, res.gem.text);
       persist();
       render();
+      if (res.consumedBook) {
+        const skill = data.skillsById[res.skillId];
+        showRewardPopup({
+          title: '새 술식 습득!',
+          items: [{ type: 'skillbook', icon: '📘', name: skill.name, desc: skill.desc }],
+          gemLine: res.gem?.text,
+        });
+      }
       return;
     }
     if (action === 'quick-equip-skill') {

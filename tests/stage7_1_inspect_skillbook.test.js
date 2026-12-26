@@ -358,6 +358,7 @@ test('Decode tab hides books and future names, inventory enables reading only in
   renderTownView(box, s, data);
   assert.match(box.innerHTML, /일반 스킬 해독 완료/);
   assert.doesNotMatch(box.innerHTML, /다음 해독|스킬북/);
+  s.selectedInvItem = 'book:flare_nova';
   renderInventoryView(box, s, data);
   assert.match(box.innerHTML, /data-action="use-skill-book" data-skill-id="flare_nova"\s*>/);
   s.inDungeon = true;

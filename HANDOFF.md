@@ -1,6 +1,25 @@
-# Stage 7-2 원스크린 전투 콕핏 개편 완료
+# Stage 7-3 격자 가방 & 양방향 스탯 인스펙터 완료
 
-기준 커밋은 `67614c3`(Stage 7-1)이다. 기존 세이브 v7(`gemchan_labyrinth_save_v7`), 장비·스킬 데이터와 스킬북 드롭 규칙을 유지한다.
+기준 커밋은 `6641103`(Stage 7-2)이다. 세이브 v7과 엔진(`src/engine/*`의 계산·드롭 규칙), 전투 콕핏은 그대로이며 `state.js`에는 UI 선택 상태 기본값만 추가했다.
+
+## Stage 7-3 격자 가방과 스탯창
+
+- **격자 가방 (`renderInventory.js`, `gearSlots.js`)**: 4개 탭 모두 `.item-row` 대신 4열 정사각형 격자(`.inv-grid` / `.inv-cell`)를 쓴다. 칸은 `renderGridCellHtml`, 격자는 `renderInvGridHtml`(빈 칸으로 마지막 줄 채움), 상세 카드는 `renderInspectPanelHtml`이 만든다. 소모·재료 탭은 1개 이상 보유한 품목과 스킬북만 표시한다.
+- **단일 상세 카드**: `state.selectedInvItem`은 `gear:<uid>`, `eng:<uid>`, `relic:<uid>`, `item:<id>`, `book:<skillId>` 형식이다. 다른 탭의 키나 이미 사라진 항목은 무시한다. 값이 있으면 `selectedEquippedSlot` 상세보다 우선하고, 이때 `selectedEquippedSlot`은 장신구를 넣을 칸으로 쓰인다. 장착하지 않은 장비는 교체 시 최종 능력치 차이를 ▲▼로 표시한다.
+- **스탯창 (`renderStats.js`)**: 상단은 레벨·EXP·엔딩 배지만 남겼다. 한 화면에 담기 위해 `state.statsTab`(`numbers` 능력치 / `loadout` 장착 세팅)으로 나눴다. 장착 장비 배지는 6등급 색을 쓴다.
+- **양방향 인스펙터**: 스탯 행은 `getStatInspectionData().byStat`, 파생 카드는 `byDerived`를 읽는다. `state.selectedStatKey`와 `state.selectedDerivedKey`는 한쪽을 열면 다른 쪽이 닫히며, 카드 안의 이동 버튼(`.trace-jump`)이 서로를 연다.
+- **핸들러 (`main.js`)**: `inspect-item`, `close-inspect`, `inspect-stat`, `inspect-derived`, `stats-tab`을 추가했다. `inspect-equipped`는 칸 상세를 닫고, `unequip-gear`는 격자에서 연 장착 장비에도 동작하며, `gear-slot-filter`는 열린 상세를 닫는다. `use-skill-book` 성공 시 `showRewardPopup`으로 `새 술식 습득!` 카드를 띄운다.
+- **화면 고정 (`components.css`)**: `#app:has(.one-screen)`이 가방·스탯에서 페이지 스크롤을 잠그고, 넘치는 내용은 격자·상세 카드·스탯 본문 안에서만 스크롤한다. 창 높이 560px 이하에서는 잠금을 풀고 상세 카드를 하단에 고정한다.
+
+## Stage 7-3 검증
+
+- `npm test`에서 신규 `tests/stage7_3_grid_inspectors.test.js`(7개)를 포함해 17개 파일 110개 테스트가 모두 통과했다. 신규 테스트는 격자 표시, 0개 숨김, 단일 상세·교체 비교, 스탯창 배지 정리·등급색, 양방향 상세를 검증하고, 모의 DOM에서 `main.js`를 실제로 부팅해 칸 선택·스킬북 습득 팝업·장착 해제·스탯 이동 클릭을 확인한다.
+- 목록 화면을 검사하던 기존 테스트 3개(`stage5_5_step4`, `stage6_4`, `stage7_1`)는 칸을 선택한 뒤 버튼을 확인하도록 수정했다.
+- 헤드리스 Chromium `320×640`, `375×667`, `390×844`, `430×932`에서 가방·스탯 모두 페이지 가로/세로 넘침이 없었다. 능력치 탭은 상세를 닫은 상태에서 375px 이상 화면에 스크롤 없이 들어가고, `320×640`에서는 본문이 25px 넘쳐 안에서 스크롤된다.
+
+## Stage 7-2 기준
+
+Stage 7-2의 기준 커밋은 `67614c3`(Stage 7-1)이다. 기존 세이브 v7(`gemchan_labyrinth_save_v7`), 장비·스킬 데이터와 스킬북 드롭 규칙을 유지한다.
 
 ## Stage 7-2 원스크린 전투 콕핏
 
@@ -21,11 +40,11 @@
 - `src/engine/stats.js`의 `describeSkillStatScaling(skill, stats, data)`에 `getDetailedStatsBreakdown(state, data).final`을 전달한다. 전투와 공유하는 `getSkillBasePower`에서 공격은 1타, 보호막은 출력과 내구를 합산한 값을 구한다. `terms`와 `raw`는 반올림 전 값이고 `base`만 반올림한다. 유틸은 `raw`와 `base`가 `null`이다.
 - 시전 직전 연산 게이지, 적 독 중첩과 현재 보호막은 `detailLines`에 조건식으로 남긴다. 오버클럭·적 방어·필드 등을 적용한 전투 예측은 기존 `previewPlayerSkillEffect`를 사용한다.
 - `getStatInspectionData(state, data)`는 `computeBreakdown`을 한 번 호출해 `byStat` 7개와 `byDerived` 4그룹 11개 지표를 반환한다. 장착 스킬 영향은 앞 4칸의 원래 인덱스를 유지한다. 지표의 `sources`는 직접 항이며 `parts`는 스탯의 세부 출처다. 하위 행을 다시 합산하지 않는다. 조건 미충족·봉인 행은 `active=false`와 사유를 담는다.
-- 확률과 피격률은 비율로, 지속 피해 저항은 0 또는 50으로, 면역은 불리언으로 반환한다. 조회 함수는 입력을 변경하거나 난수를 사용하거나 저장하지 않는다. 능력치 상세 화면에 연결할 때는 이 조회 결과를 사용한다.
+- 확률과 피격률은 비율로, 지속 피해 저항은 0 또는 50으로, 면역은 불리언으로 반환한다. 조회 함수는 입력을 변경하거나 난수를 사용하거나 저장하지 않는다. 스탯창(Stage 7-3)이 이 조회 결과를 표시한다.
 
 ## Stage 7-1 스킬북과 도서관
 
-- 도시에서 **가방 → 소모품 → 보유 스킬북 → 사용**을 누르면 `useSkillBook`이 책 한 권을 소비하고 즉시 해금한다. `triple_dart`와 `flare_nova`는 레벨·파편 조건 없이 습득한다. 장착 슬롯은 유지되며 도서관 편성에서 직접 장착한다. 탐사 중에는 사용할 수 없다.
+- 도시에서 **가방 → 소모·재료 → 스킬북 칸 → 스킬북 익히기**를 누르면 `useSkillBook`이 책 한 권을 소비하고 즉시 해금한다. `triple_dart`와 `flare_nova`는 레벨·파편 조건 없이 습득한다. 장착 슬롯은 유지되며 도서관 편성에서 직접 장착한다. 탐사 중에는 사용할 수 없다.
 - `getVisibleDecodeSkills`는 현재 레벨 이하 미해독 일반 스킬을 원본 순서로 반환한다. `getLibrarySnapshot`의 `visibleDecode`와 `locked`는 같은 배열이며 `lockedDetails`는 같은 순서의 해독 조건이다. 파편이 부족하면 버튼만 비활성화한다. 빈 목록은 `nextUnlockLv`에 따라 다음 해독 레벨 또는 완료를 표시한다.
 - `learnSkill`은 미해금 책 전용 스킬을 `use_skill_book`으로 차단한다. 레벨업 알림에는 새로 해독 가능한 일반 스킬만 표시한다.
 

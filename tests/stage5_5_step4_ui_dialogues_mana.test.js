@@ -273,8 +273,11 @@ test('Step 4 UI rendering: inventory consumables and combat mana potion row (dri
   assert.ok(invBox.innerHTML.includes('고농축 에테르 앰플'));
   assert.ok(invBox.innerHTML.includes('불안정 마력 드링크'));
   assert.ok(invBox.innerHTML.includes('영창 가속 엘릭서'));
-  assert.ok(invBox.innerHTML.includes('data-mana-kind="mana_potion"'));
-  assert.ok(invBox.innerHTML.includes('data-mana-kind="ether_ampoule"'));
+  for (const kind of ['mana_potion', 'ether_ampoule']) {
+    state.selectedInvItem = `item:${kind}`;
+    renderInventoryView(invBox, state, data);
+    assert.ok(invBox.innerHTML.includes(`data-mana-kind="${kind}"`));
+  }
 
   const ctx = createCombatSession({ state, data, mobId: 'goblin_raider', floorId: 'B1F', rng: () => 0.99 });
   ctx.combat.ap = 0;

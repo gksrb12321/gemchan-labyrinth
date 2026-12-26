@@ -1,7 +1,9 @@
 /**
  * Shared Equipment Slot Separation UI helpers:
  * - 6-tier rarity colours (same values as --rarity-* in styles/tokens.css)
- * - 4-slot Equipped Paperdoll bar (Weapon / Armor / Acc 1 / Acc 2) + tap-to-open inspect card
+ * - 4-slot Equipped Paperdoll bar (Weapon / Armor / Acc 1 / Acc 2) in one row
+ * - Square RPG grid cell + the single inspect panel shared by every bag tab
+ * - Gear inspect card: final bonuses, engravings, and comparison with the gear it would replace
  * - Body-slot Filter Tabs (All / Weapon / Armor / Accessory)
  * - Grouped Slot Sections (Weapon, Armor, Accessory)
  */
@@ -60,6 +62,73 @@ export function renderSocketDotsHtml(used, max) {
   return `<span class="socket-dots" title="각인 슬롯 ${used}/${max}">${'<span class="dot-on">●</span>'.repeat(filled)}${'<span class="dot-off">○</span>'.repeat(empty)}</span>`;
 }
 
+/**
+ * Name for a cell: a quoted nickname if there is one, otherwise leading words are dropped until it fits.
+ * 12 characters fill the two lines of a grid cell, 8 fill the one line of an equipped slot.
+ * The inspect panel always shows the full name.
+ */
+export function getShortName(name = '', max = 12) {
+  const nickname = name.match(/['‘]([^'’]+)['’]/)?.[1];
+  if (nickname) return nickname;
+  let words = name.replace(/^★\s*/, '').split(' ');
+  // "기초 출력 각인" → "기초 출력", so that basic and refined engravings stay distinguishable
+  if (words.length > 2 && words.at(-1) === '각인') words = words.slice(0, -1);
+  while (words.length > 1 && words.join(' ').length > max) words = words.slice(1);
+  return words.join(' ');
+}
+
+/**
+ * One square grid cell. `tone` is a rarity-* or tone-* class that sets the border and glow colour.
+ * Corners: `mark` top left, `badge` top right, `count` bottom right.
+ */
+export function renderGridCellHtml({
+  key,
+  icon,
+  name,
+  label = name,
+  tone = '',
+  mark = '',
+  badge = '',
+  count = '',
+  foot = '',
+  open = false,
+  extraClass = '',
+}) {
+  return `
+    <button type="button" class="inv-cell ${tone} ${extraClass} ${open ? 'is-open' : ''}" data-action="inspect-item" data-item-key="${key}" aria-label="${label}" aria-expanded="${open}">
+      ${mark ? `<span class="cell-mark">${mark}</span>` : ''}
+      ${badge ? `<span class="cell-badge">${badge}</span>` : ''}
+      <span class="cell-ico" aria-hidden="true">${icon}</span>
+      <span class="cell-name">${name}</span>
+      ${foot ? `<span class="cell-foot">${foot}</span>` : ''}
+      ${count ? `<span class="cell-count">${count}</span>` : ''}
+    </button>
+  `;
+}
+
+const GRID_COLUMNS = 4;
+
+/** 4-column grid. Empty cells complete the last row, with at least two rows, so it always reads as a bag. */
+export function renderInvGridHtml(cells, label) {
+  const total = Math.max(GRID_COLUMNS * 2, Math.ceil(cells.length / GRID_COLUMNS) * GRID_COLUMNS);
+  const voids = '<span class="inv-cell is-void" aria-hidden="true"></span>'.repeat(total - cells.length);
+  return `<div class="inv-grid" role="group" aria-label="${label}">${cells.join('')}${voids}</div>`;
+}
+
+/** The one inspect panel: fixed title and buttons, only the middle scrolls when it is long. */
+export function renderInspectPanelHtml({ id = 'item-inspect', tone = '', title, body, actions = '' }) {
+  return `
+    <div class="inspect-card ${tone}" id="${id}">
+      <div class="inspect-title">
+        ${title}
+        <button type="button" class="inspect-close" data-action="close-inspect" aria-label="상세 닫기">✕</button>
+      </div>
+      <div class="inspect-body">${body}</div>
+      ${actions ? `<div class="inspect-actions">${actions}</div>` : ''}
+    </div>
+  `;
+}
+
 export function getEquippedSlotLabel(state, gearUid) {
   const eq = state.equipped || {};
   if (eq.weapon === gearUid) return '장착중(무기)';
@@ -79,12 +148,24 @@ export function renderEngravingStateBadgeHtml(eng, db, { sealed = false } = {}) 
   return `<span class="badge b-curse">💜저주(${eng.progress || 0}/${db.target})</span>`;
 }
 
+/** Left-edge colour of an engraving card. Basic engravings are stored as "active" but are not curses. */
+export function getEngravingStateClass(eng, data) {
+  const db = data.engravingsById[eng.id];
+  if (db.mutated || eng.state === 'overcome') return 'state-overcome';
+  if (eng.state === 'purified') return 'state-purified';
+  return isActiveCurse(eng, data) ? 'state-active' : '';
+}
+
 const PAPERDOLL_SLOTS = Object.freeze([
   { eqKey: 'weapon', filterKey: 'weapon', icon: '🗡️', label: '무기' },
   { eqKey: 'armor', filterKey: 'armor', icon: '🛡️', label: '방어구' },
   { eqKey: 'acc1', filterKey: 'acc', icon: '💍', label: '장신구 1' },
   { eqKey: 'acc2', filterKey: 'acc', icon: '💍', label: '장신구 2' },
 ]);
+
+export function getEquippedSlotKey(state, gearUid) {
+  return PAPERDOLL_SLOTS.find((ps) => state.equipped?.[ps.eqKey] === gearUid)?.eqKey || null;
+}
 
 function getEquippedGear(state, data, eqKey) {
   const uid = state.equipped?.[eqKey];
@@ -96,21 +177,19 @@ function getEquippedGear(state, data, eqKey) {
 export function renderEquippedPaperdollHtml(
   state,
   data,
-  { slotAction = 'inspect-equipped', inspectedSlot = null } = {}
+  { slotAction = 'inspect-equipped', inspectedSlot = null, targetSlot = null } = {}
 ) {
   const cellsHtml = PAPERDOLL_SLOTS.map((ps) => {
     const found = getEquippedGear(state, data, ps.eqKey);
     const isOpen = inspectedSlot === ps.eqKey;
+    const stateCls = isOpen ? 'active' : targetSlot === ps.eqKey ? 'is-target' : '';
     const common = `data-action="${slotAction}" data-eq-slot="${ps.eqKey}" data-slot="${ps.filterKey}" aria-expanded="${isOpen}"`;
     if (!found) {
       return `
-        <button type="button" class="paperdoll-slot empty ${isOpen ? 'active' : ''}" ${common}>
-          <div class="paperdoll-head">
-            <span>${ps.icon} ${ps.label}</span>
-            <span class="muted" style="font-size: 10px;">빈칸</span>
-          </div>
-          <div class="paperdoll-name">미장착</div>
-          <div class="paperdoll-foot"><span class="muted">탭하여 고르기</span></div>
+        <button type="button" class="paperdoll-slot empty ${stateCls}" ${common} aria-label="${ps.label} 빈 슬롯">
+          <span class="paperdoll-label">${ps.label}</span>
+          <span class="paperdoll-ico" aria-hidden="true">${ps.icon}</span>
+          <span class="paperdoll-name">빈 슬롯</span>
         </button>
       `;
     }
@@ -118,24 +197,19 @@ export function renderEquippedPaperdollHtml(
     const { gear, db } = found;
     const engCount = (gear.engravings || []).length;
     const maxSlots = db.slots + (gear.extraSlots || 0);
-    const rCls = getRarityBadgeClass(db.rarity);
     const enh = getEnhanceLevel(gear);
     return `
-      <button type="button" class="paperdoll-slot filled rarity-card ${rCls} ${isOpen ? 'active' : ''}" ${common}>
-        <div class="paperdoll-head">
-          <span>${ps.icon} ${ps.label}</span>
-          <span class="badge ${rCls}" style="padding: 1px 5px; font-size: 9.5px;">${db.rarity}</span>
-        </div>
-        <div class="paperdoll-name">${enh > 0 ? `+${enh} ` : ''}${db.name}${gear.fractured ? ' <span class="c-red">⚠️</span>' : ''}</div>
-        <div class="paperdoll-foot">
-          ${renderSocketDotsHtml(engCount, maxSlots)} <span class="muted mono">${engCount}/${maxSlots}</span>
-          <span class="muted" style="margin-left: auto;">${isOpen ? '접기 ▲' : '상세 ▼'}</span>
-        </div>
+      <button type="button" class="paperdoll-slot filled rarity-card ${getRarityBadgeClass(db.rarity)} ${stateCls}" ${common} aria-label="${ps.label} ${db.name} +${enh}">
+        <span class="paperdoll-label">${ps.label}</span>
+        ${enh > 0 ? `<span class="cell-badge">+${enh}</span>` : ''}
+        <span class="paperdoll-ico" aria-hidden="true">${ps.icon}${gear.fractured ? '<i class="cell-crack">⚠️</i>' : ''}</span>
+        <span class="paperdoll-name">${getShortName(db.name, 8)}</span>
+        ${renderSocketDotsHtml(engCount, maxSlots)}
       </button>
     `;
   }).join('');
 
-  return `<div class="equipped-paperdoll" aria-label="장착 장비 슬롯 요약">${cellsHtml}</div>`;
+  return `<div class="equipped-paperdoll" role="group" aria-label="장착 장비 4슬롯">${cellsHtml}</div>`;
 }
 
 const INSPECT_STATS = Object.freeze([
@@ -156,16 +230,17 @@ function signed(n) {
   return n < 0 ? `−${Math.abs(n)}` : `+${n}`;
 }
 
+function statsWithSlot(state, data, eqKey, gearUid) {
+  return getEffectiveStats({ ...state, equipped: { ...state.equipped, [eqKey]: gearUid } }, data);
+}
+
 /**
- * What this slot really adds to the character: final stats now, minus final stats with the slot empty.
+ * What this gear really adds in this slot: final stats with it, minus final stats with the slot empty.
  * Enhancement, engravings, passives, curses and fractures are therefore all included.
  */
-function getEquippedContribution(state, data, eqKey, gear, db) {
-  const now = getEffectiveStats(state, data);
-  const without = getEffectiveStats(
-    { ...state, equipped: { ...state.equipped, [eqKey]: null } },
-    data
-  );
+function getGearContribution(state, data, eqKey, gear, db) {
+  const now = statsWithSlot(state, data, eqKey, gear.uid);
+  const without = statsWithSlot(state, data, eqKey, null);
   const enhance = getEnhanceBonus(db.slot, gear);
 
   const stats = INSPECT_STATS.map(([key, label]) => {
@@ -191,22 +266,71 @@ function getEquippedContribution(state, data, eqKey, gear, db) {
   return [...stats, ...rates];
 }
 
-/** Detail card for one equipped slot. Returns '' when no slot is open. */
-export function renderEquippedInspectHtml(state, data, eqKey) {
-  const slot = PAPERDOLL_SLOTS.find((ps) => ps.eqKey === eqKey);
-  if (!slot) return '';
+/** Final stat changes if this gear replaced whatever is in the slot now. */
+function getSwapDiff(state, data, eqKey, gear) {
+  const now = getEffectiveStats(state, data);
+  const next = statsWithSlot(state, data, eqKey, gear.uid);
+  const stats = INSPECT_STATS.map(([key, label]) => ({ label, diff: next[key] - now[key], unit: '' }));
+  const rates = INSPECT_RATES.map(([key, label]) => ({
+    label,
+    diff: Math.round((next[key] - now[key]) * 1000) / 10,
+    unit: '%',
+  }));
+  return [...stats, ...rates].filter((d) => d.diff !== 0);
+}
 
-  const found = getEquippedGear(state, data, eqKey);
-  if (!found) {
-    return `<div class="inspect-card is-empty" id="equip-inspect">${slot.icon} ${slot.label} 비어 있음 · 아래 목록에서 골라 봐~</div>`;
-  }
+function renderSwapDiffHtml(state, data, slot, gear) {
+  const current = getEquippedGear(state, data, slot.eqKey);
+  const diffs = getSwapDiff(state, data, slot.eqKey, gear);
+  const chips = diffs
+    .map(
+      ({ label, diff, unit }) =>
+        `<span class="diff-chip ${diff > 0 ? 'is-up' : 'is-down'}">${label} ${diff > 0 ? '▲' : '▼'}${Math.abs(diff)}${unit}</span>`
+    )
+    .join('');
+  return `
+    <div class="inspect-label">${slot.label} 교체 비교 · 지금 ${current ? current.db.name : '빈 슬롯'}</div>
+    <div class="diff-row">${chips || '<span class="muted">능력치 변화 없음</span>'}</div>
+  `;
+}
 
-  const { gear, db } = found;
+/** Engraving name, state, bonus, and (for a live curse) its penalty and overcome progress. */
+export function renderEngravingDetailHtml(state, data, eng) {
+  const edb = data.engravingsById[eng.id];
+  if (!edb) return '';
+  const isCurse = isActiveCurse(eng, data);
+  const sealed = isCurse && !isCursePenaltyActive(state, data, eng);
+  return `
+    <div class="eng-slot-card ${getEngravingStateClass(eng, data)}">
+      <div class="row-between"><strong>${edb.name}</strong>${renderEngravingStateBadgeHtml(eng, edb, { sealed })}</div>
+      <div class="muted">강화: ${edb.optDesc}</div>
+      ${
+        isCurse
+          ? `<div class="muted">저주: ${sealed ? `<s>${edb.curseDesc}</s> (인장 반지로 봉인)` : edb.curseDesc}</div>
+             <div class="muted">극복: ${edb.overcomeDesc} (${eng.progress || 0}/${edb.target})</div>`
+          : `<div class="muted">${edb.mutated && edb.curseDesc ? edb.curseDesc : '저주 페널티 없음'}</div>`
+      }
+    </div>
+  `;
+}
+
+/** The slot `equipGear` will use: same rule as src/engine/workshop.js. */
+function getTargetSlot(state, db, preferredSlot) {
+  if (db.slot !== 'acc') return PAPERDOLL_SLOTS.find((ps) => ps.eqKey === db.slot);
+  const key = ['acc1', 'acc2'].includes(preferredSlot)
+    ? preferredSlot
+    : state.equipped?.acc1
+      ? 'acc2'
+      : 'acc1';
+  return PAPERDOLL_SLOTS.find((ps) => ps.eqKey === key);
+}
+
+function renderGearInspectHtml(state, data, gear, db, slot, isEquipped) {
   const rCls = getRarityBadgeClass(db.rarity);
   const engravings = gear.engravings || [];
   const maxSlots = db.slots + (gear.extraSlots || 0);
 
-  const statsHtml = getEquippedContribution(state, data, eqKey, gear, db)
+  const statsHtml = getGearContribution(state, data, slot.eqKey, gear, db)
     .map(
       (s) => `
         <div class="inspect-stat">
@@ -217,52 +341,61 @@ export function renderEquippedInspectHtml(state, data, eqKey) {
     )
     .join('');
 
-  const engsHtml = engravings
-    .map((eng) => {
-      const edb = data.engravingsById[eng.id];
-      if (!edb) return '';
-      const isCurse = isActiveCurse(eng, data);
-      const sealed = isCurse && !isCursePenaltyActive(state, data, eng);
-      return `
-        <div class="eng-slot-card state-${eng.state}">
-          <div class="row-between"><strong>${edb.name}</strong>${renderEngravingStateBadgeHtml(eng, edb, { sealed })}</div>
-          <div class="muted" style="margin-top: 2px;">강화: ${edb.optDesc}</div>
-          ${
-            isCurse
-              ? `<div class="muted">저주: ${sealed ? `<s>${edb.curseDesc}</s> (인장 반지로 봉인)` : edb.curseDesc}</div>
-                 <div class="muted">극복: ${edb.overcomeDesc} (${eng.progress || 0}/${edb.target})</div>`
-              : '<div class="muted">저주 페널티 없음</div>'
-          }
-        </div>
-      `;
-    })
-    .join('');
+  const equipBtn = isEquipped
+    ? `<button type="button" class="btn btn-sm" data-action="unequip-gear" data-eq-slot="${slot.eqKey}">해제</button>`
+    : `<button type="button" class="btn btn-sm btn-primary" data-action="equip-gear" data-gear-uid="${gear.uid}">${db.slot === 'acc' ? `${slot.label}에 장착` : '장착'}</button>`;
 
-  return `
-    <div class="inspect-card rarity-card ${rCls}" id="equip-inspect">
-      <div class="inspect-title">
-        <strong class="rarity-name ${rCls}">${db.name}</strong>
-        <span class="badge b-overclock mono">+${getEnhanceLevel(gear)}</span>
-        <span class="badge ${rCls}">${db.rarity}</span>
-        ${gear.fractured ? '<span class="badge b-danger">⚠️ 균열</span>' : ''}
-      </div>
-
-      <div class="inspect-label">최종 상승 스탯</div>
+  return renderInspectPanelHtml({
+    id: isEquipped ? 'equip-inspect' : 'item-inspect',
+    tone: `rarity-card ${rCls}`,
+    title: `
+      <strong class="rarity-name ${rCls}">${db.name}</strong>
+      <span class="badge b-overclock mono">+${getEnhanceLevel(gear)}</span>
+      <span class="badge ${rCls}">${db.rarity}</span>
+      ${isEquipped ? `<span class="badge">${slot.label} 장착중</span>` : ''}
+      ${gear.fractured ? '<span class="badge b-danger">⚠️ 균열</span>' : ''}
+    `,
+    body: `
+      ${isEquipped ? '' : renderSwapDiffHtml(state, data, slot, gear)}
+      <div class="inspect-label">${isEquipped ? '최종 상승 스탯' : '장착 시 상승 스탯'}</div>
       ${statsHtml ? `<div class="inspect-stats">${statsHtml}</div>` : '<div class="muted">상승 스탯 없음</div>'}
-
-      <div class="inspect-label">고유 패시브</div>
-      <div style="font-size: 12.5px;">${db.passive || '<span class="muted">없음</span>'}</div>
-
+      ${db.passive ? `<div class="inspect-label">고유 패시브</div><div class="inspect-text">${db.passive}</div>` : ''}
       <div class="inspect-label">장착 각인 ${engravings.length}/${maxSlots}</div>
-      ${engsHtml || `<div class="muted">${maxSlots > 0 ? '비어 있어. 공방에서 전승해 봐~' : '각인 슬롯이 없는 장비야.'}</div>`}
+      ${
+        engravings.map((eng) => renderEngravingDetailHtml(state, data, eng)).join('') ||
+        `<div class="muted">${maxSlots > 0 ? '비어 있어. 공방에서 전승해 봐~' : '각인 슬롯이 없는 장비야.'}</div>`
+      }
+    `,
+    actions: `
+      ${equipBtn}
+      <button type="button" class="btn btn-sm btn-gold" data-action="open-facility" data-facility="workshop" data-sub="enhance" data-slot="${slot.filterKey}">🔨 강화 →</button>
+      <button type="button" class="btn btn-sm" data-action="open-facility" data-facility="workshop" data-sub="engrave" data-slot="${slot.filterKey}">💜 각인 공방 →</button>
+    `,
+  });
+}
 
-      <div class="inspect-actions">
-        <button type="button" class="btn btn-sm" data-action="unequip-gear" data-eq-slot="${eqKey}">해제</button>
-        <button type="button" class="btn btn-sm btn-gold" data-action="open-facility" data-facility="workshop" data-sub="enhance" data-slot="${slot.filterKey}">🔨 강화</button>
-        <button type="button" class="btn btn-sm btn-primary" data-action="open-facility" data-facility="workshop" data-sub="engrave" data-slot="${slot.filterKey}">💜 각인 공방</button>
-      </div>
-    </div>
-  `;
+/** Detail card for one equipped slot. Returns '' when no slot is open. */
+export function renderEquippedInspectHtml(state, data, eqKey) {
+  const slot = PAPERDOLL_SLOTS.find((ps) => ps.eqKey === eqKey);
+  if (!slot) return '';
+  const found = getEquippedGear(state, data, eqKey);
+  if (!found) {
+    return `<div class="inspect-card is-empty" id="equip-inspect">${slot.icon} ${slot.label} 비어 있음 · 가방 칸에서 골라 봐~</div>`;
+  }
+  return renderGearInspectHtml(state, data, found.gear, found.db, slot, true);
+}
+
+/** Detail card for any gear in the bag. Gear that is not equipped is compared with the slot it would go to. */
+export function renderBagGearInspectHtml(state, data, gear, preferredSlot = null) {
+  const db = data.gearsById[gear.id];
+  const eqKey = getEquippedSlotKey(state, gear.uid);
+  if (eqKey) return renderEquippedInspectHtml(state, data, eqKey);
+  return renderGearInspectHtml(state, data, gear, db, getTargetSlot(state, db, preferredSlot), false);
+}
+
+/** The slot that a tapped, unequipped gear would replace. Highlighted in the paperdoll row. */
+export function getGearTargetSlotKey(state, data, gear, preferredSlot = null) {
+  return getTargetSlot(state, data.gearsById[gear.id], preferredSlot).eqKey;
 }
 
 /** Relic card body: tinted "?" tile, name and badge, all in the pre-rolled rarity colour. */

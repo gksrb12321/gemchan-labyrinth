@@ -82,13 +82,14 @@ test('Consumables omit zero stock, actions and materials, including fully empty 
     unstableManaDrinks: 0, chantElixirs: 0, stabilizers: 0, suppressants: 0, catalysts: 0,
   });
   const empty = render(renderInventoryView, s);
-  assert.doesNotMatch(empty, /item-row|use-field-|강화 안정제|과부하 억제제|심연의 촉매|0개/);
+  assert.doesNotMatch(empty, /data-item-key|use-field-|강화 안정제|과부하 억제제|심연의 촉매|0개/);
   assert.match(empty, /가진 소모품이 없어/);
   s.manaPotions = 2;
   s.suppressants = 1;
   s.materials.spore_core = 3;
+  s.selectedInvItem = 'item:mana_potion';
   const mixed = render(renderInventoryView, s);
-  assert.equal(mixed.match(/class="item-row/g).length, 3);
+  assert.equal(mixed.match(/data-item-key=/g).length, 3);
   assert.match(mixed, /data-mana-kind="mana_potion"/);
   assert.match(mixed, /과부하 억제제/);
   assert.match(mixed, /B2F 부식 포자핵/);
