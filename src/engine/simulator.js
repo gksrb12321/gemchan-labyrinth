@@ -6,6 +6,7 @@
 
 import { createInitialState, findEquippedEngraving, hasGear } from './state.js';
 import { getEffectiveStats } from './stats.js';
+import { createGear } from './gear.js';
 import { createSeededRng } from './mapGenerator.js';
 import {
   createCombatSession,
@@ -196,7 +197,7 @@ function buildStateFromPreset(data, presetKey) {
     const db = data.gearsById[gearId];
     if (!db) continue;
     const uid = `sg${seq++}`;
-    const item = { uid, id: gearId, extraSlots, enhance: 0, fractured: false, engravings: [] };
+    const item = { ...createGear(uid, gearId), extraSlots };
     state.inventoryGear.push(item);
     if (db.slot === 'acc') {
       if (!state.equipped.acc1) state.equipped.acc1 = uid;

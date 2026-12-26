@@ -215,7 +215,7 @@ test('Crit and dodge appear once as a total with the stat share inside it', () =
     return box.innerHTML;
   };
   const chips = (html) => (html.match(/<span class="diff-chip[\s\S]*?<\/small><\/span>|<span class="diff-chip[^<]*<\/span>/g) || []).map((r) => r.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
-  s.selectedInvItem = 'gear:g1';
+  s.selectedEquippedSlot = 'weapon';
   assert.deepEqual(chips(show(s)), ['연산 +4 → 치명타율 +2%']);
   s.inspectTab = 'stats';
   assert.deepEqual(rows(show(s)), ['치명타율 총 +2% 연산 +4 효과']);
@@ -227,6 +227,7 @@ test('Crit and dodge appear once as a total with the stat share inside it', () =
   assert.match(rows(show(s))[0], /상한 95% 적용/);
   s.lv = 1;
   s.equipped.weapon = null; // Not equipped: the comparison shows the same single total
+  s.selectedInvItem = 'gear:g1';
   assert.equal(rows(show(s)).length, 1);
   s.inspectTab = 'summary';
   assert.deepEqual(chips(show(s)), ['연산 ▲4', '치명타율 총 ▲6%']);

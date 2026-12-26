@@ -1488,7 +1488,7 @@ export function applyPlayerDamage(ctx, rawAmount, sourceType, triggerDepth = 0, 
       combat.externalHpDamageTaken += hpLoss;
       if (combat.guardFocus) {
         combat.guardFocus = false;
-        addLog(combat, '✨ 위상 결계 효과로 연산 집중 유지!', 'c-cyan');
+        addLog(combat, '✨ 집중 보호 발동! 연산 게이지 감소와 집중 끊김을 막았다!', 'c-cyan');
       } else {
         const hasRestraint = hasGear(state, 'restraint_runaway');
         const penalty = hasRestraint
@@ -1498,15 +1498,15 @@ export function applyPlayerDamage(ctx, rawAmount, sourceType, triggerDepth = 0, 
         combat.calcGauge = Math.max(0, combat.calcGauge - penalty);
         if (hasRestraint && !combat.restraintGuardUsed) {
           combat.restraintGuardUsed = true;
-          addLog(combat, `⛓️ [폭주 마력 구속구] 연산 하락 반감(-${gaugeLost}) + 흐트러짐 1회 무효!`, 'c-cyan');
+          addLog(combat, `⛓️ [폭주 마력 구속구] 연산 게이지 감소량 절반(-${gaugeLost}) · 집중 끊김 1회 무효!`, 'c-cyan');
         } else {
           combat.disruptedTurns = 1;
           combat.disruptedUntilTurn = combat.turn + 1;
           concentrationBroken = true;
           emitGemDialogue(ctx, 'panic', 'focus_break', {
-            fallback: '으윽! 맨몸으로 맞아서 연산이 흔들렸잖아!! 반칙이야 반칙!!',
+            fallback: '으윽! 맞아서 집중이 끊겼잖아!! 반칙이야 반칙!!',
           });
-          addLog(combat, `⚡ 맨몸 피격! 연산 게이지 -${gaugeLost} (1턴 흐트러짐)`, 'c-red');
+          addLog(combat, `⚡ 집중 끊김! 연산 게이지 -${gaugeLost} · 1턴 동안 연산 획득량 절반`, 'c-red');
         }
       }
     }
@@ -2211,7 +2211,7 @@ function resolveSupportEffects(ctx, skill, st) {
     if (skill.guardFocus) combat.guardFocus = true;
     const notes = [];
     const previewNotes = [];
-    if (skill.guardFocus) previewNotes.push('집중방어');
+    if (skill.guardFocus) previewNotes.push('집중 보호');
     let cleansedPoison = 0;
     let cleansedChill = 0;
     let reservedAp = 0;
@@ -2248,7 +2248,7 @@ function resolveSupportEffects(ctx, skill, st) {
       notes: previewNotes,
     });
     const extra = notes.length > 0 ? ` (${notes.join(', ')})` : '';
-    addLog(combat, `🛡️ [${skill.name}] 보호막 +${val}${extra}, 연산 붕괴 방어!`, 'c-cyan');
+    addLog(combat, `🛡️ [${skill.name}] 보호막 +${val}${extra}${skill.guardFocus ? ' · 집중 보호' : ''}!`, 'c-cyan');
     emitGemDialogue(ctx, 'smug', 'shield_block', {
       fallback: '예고까지 다 보이는데 맞아 줄 리가 없잖아~?',
     });

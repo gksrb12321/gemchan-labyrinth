@@ -1,0 +1,84 @@
+/**
+ * A map belongs to a single expedition. The codex keeps the best visited/total
+ * pair per floor, since two seeds can have different rooms and different totals.
+ */
+import { FLOOR_IDS } from './state.js';
+
+function stats(visited, total) {
+  return { visited, total, pct: total ? Math.round(100 * visited / total) : 0 };
+}
+
+function countRooms(floor, entered) {
+  const map = floor?.layout?.map;
+  if (!Array.isArray(map)) return stats(0, 0);
+  let visited = 0;
+  let total = 0;
+  map.forEach((row, y) => {
+    if (typeof row !== 'string' && !Array.isArray(row)) return;
+    for (let x = 0; x < row.length; x += 1) {
+      if (row[x] === '#') continue;
+      total += 1;
+      if (entered?.[`${x},${y}`] === true) visited += 1;
+    }
+  });
+  return stats(visited, total);
+}
+
+function isActive(state, floorId) {
+  return state.inDungeon && state.currentFloor === floorId && !state.floorStates?.[floorId]?.needsReroll;
+}
+
+/** The HUD shows the current expedition only. Reading stats never reveals rooms. */
+export function getFloorExplorationStats(state, floorId = state.currentFloor || 'B1F') {
+  const floor = state.floorStates?.[floorId];
+  return countRooms(floor, isActive(state, floorId) ? floor?.flags?.roomsEntered : null);
+}
+
+function validRecord(record) {
+  const { visited, total } = record || {};
+  if (!Number.isSafeInteger(visited) || !Number.isSafeInteger(total) || visited <= 0 || visited > total) {
+    return null;
+  }
+  return stats(visited, total); // Never trust a percentage from an imported save.
+}
+
+function keepBest(records, floorId, current) {
+  const best = records[floorId];
+  if (current.visited > 0 && (!best || current.visited / current.total > best.visited / best.total)) {
+    records[floorId] = current;
+  }
+}
+
+export function recordFloorExploration(state, floorId) {
+  if (!FLOOR_IDS.includes(floorId) || !isActive(state, floorId)) return;
+  state.codex ??= { seenMobs: {}, discoveredMutations: [], claimedRewards: {} };
+  state.codex.floorExploration ??= {};
+  keepBest(state.codex.floorExploration, floorId, getFloorExplorationStats(state, floorId));
+}
+
+export function restoreFloorExploration(state, saved, sourceVersion) {
+  const records = {};
+  for (const id of FLOOR_IDS) {
+    const best = validRecord(saved?.[id]);
+    if (best) records[id] = best;
+    const floor = state.floorStates[id];
+    // Before v9 an inactive map could still contain progress. All generated
+    // floors start with one spawn, so that alone is no evidence of a visit.
+    const active = isActive(state, id);
+    if (!active && sourceVersion >= 9) continue;
+    const entered = floor.flags?.roomsEntered ??
+      (Array.isArray(floor.layout?.links) ? null : floor.visitedTiles);
+    const current = countRooms(floor, entered);
+    if (active || current.visited > 1) keepBest(records, id, current);
+  }
+  return records;
+}
+
+export function getCodexExplorationSummary(state) {
+  const floors = FLOOR_IDS.map((fId) => {
+    const best = validRecord(state.codex?.floorExploration?.[fId]);
+    return { fId, ...(best || countRooms(state.floorStates?.[fId], null)) };
+  });
+  const avgPct = Math.round(floors.reduce((sum, f) => sum + f.pct, 0) / floors.length);
+  return { floors, avgPct };
+}

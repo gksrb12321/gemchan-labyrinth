@@ -5,7 +5,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { createCombatSession } from '../src/engine/combat.js';
 import { loadGameData } from '../src/engine/dataLoader.js';
 import { switchFloor } from '../src/engine/dungeon.js';
-import { createInitialState } from '../src/engine/state.js';
+import { createInitialState, CURRENT_SAVE_VERSION } from '../src/engine/state.js';
 import { ICON_NAMES, icon, mountIcons } from '../src/ui/icons.js';
 import { renderCodexView } from '../src/ui/renderCodex.js';
 import { renderCombatView } from '../src/ui/renderCombat.js';
@@ -75,7 +75,7 @@ test('Icon markup never ends up in a tooltip or an accessible name', () => {
   }
   for (const statsTab of ['numbers', 'loadout']) add(renderStatsView, fresh({ statsTab }), data);
   for (const codexTab of ['floors', 'monsters', 'recipes']) add(renderCodexView, fresh({ codexTab }), data);
-  add(renderSystemView, fresh(), { getStatus: () => ({ storageAvailable: true, saveVersion: 8 }), encode: () => '' });
+  add(renderSystemView, fresh(), { getStatus: () => ({ storageAvailable: true, saveVersion: CURRENT_SAVE_VERSION }), encode: () => '' });
   for (const sortieFloorId of [null, 'B1F', 'B2F']) add(renderDungeonView, fresh({ view: 'dungeon', sortieFloorId }), data);
   const ctx = createCombatSession({ state: fresh(), data, mobId: 'goblin_raider', floorId: 'B1F', rng: () => 0.99 });
   Object.assign(ctx.combat, { shield: 5, playerPoison: 2, calcGauge: 100 });

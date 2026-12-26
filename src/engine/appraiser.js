@@ -11,6 +11,7 @@ import {
   FLOOR_MATERIAL_KEYS, addProficiencyXp, getAllEquippedEngravings, isCommonEngraving,
   nextUid, proficiencyPrice, validId,
 } from './state.js';
+import { createGear, getGearInfo, rollGearTraits } from './gear.js';
 
 export const RELIC_KINDS = Object.freeze(['gear', 'engraving', 'relic_box']);
 const VALID_RELIC_KIND_SET = new Set(RELIC_KINDS);
@@ -683,11 +684,11 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
   let chosen = candidates[candidates.length - 1];
   let cursor = 0;
   for (const cand of candidates) {
-    cursor += cand.weight;
-    if (target < cursor) {
+    if (target < cursor + cand.weight) {
       chosen = cand;
       break;
     }
+    cursor += cand.weight;
   }
 
   const { bucket, itemKind, itemId } = chosen;
@@ -701,15 +702,11 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
   const receipt = { ok: true, relicUid, goldSpent: cost, itemKind, bucket, itemId, rolledRarity: relic.rolledRarity };
 
   if (isGearBucket) {
-    state.inventoryGear.push({
-      uid: nextUid(state, 'g'),
-      id: itemId,
-      extraSlots: 0,
-      enhance: 0,
-      fractured: false,
-      locked: false,
-      engravings: [],
-    });
+    const level = LOOT_FLOOR_ORDER.indexOf(relic.floorId) + 1;
+    const traits = rollGearTraits(level, (target - cursor) / chosen.weight);
+    const gear = createGear(nextUid(state, 'g'), itemId, traits);
+    state.inventoryGear.push(gear);
+    receipt.gearInfo = getGearInfo(gear);
   } else {
     state.engravingsBag.push({ uid: nextUid(state, 'e'), id: itemId, state: 'active', progress: 0 });
   }
@@ -729,7 +726,7 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
         gotCatalyst,
         gem: {
           mood: ['영웅', '전설', '신화'].includes(gdb.rarity) ? 'overclock' : 'happy',
-          text: `보따리 개봉!! [${gdb.name}] (${gdb.rarity}) + 파편 ${shardsBonus}${
+          text: `보따리 개봉!! [${gdb.name}] (${gdb.rarity} · ${receipt.gearInfo}) + 파편 ${shardsBonus}${
             gotCatalyst ? ' + 심연의 촉매 1개!!' : '!'
           }`,
         },
@@ -763,7 +760,7 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random) {
       rewardType: 'gear',
       gem: {
         mood: ['영웅', '전설', '신화'].includes(gdb.rarity) ? 'overclock' : 'happy',
-        text: `감정 완료! [${gdb.name}] (${gdb.rarity})가 튀어나왔어♡ 가방이나 공방에서 바로 껴 봐!`,
+        text: `감정 완료! [${gdb.name}] (${gdb.rarity} · ${receipt.gearInfo}) 획득♡`,
       },
     };
   }

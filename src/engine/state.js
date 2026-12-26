@@ -1,12 +1,13 @@
 /**
- * Canonical game state factory (v8) supporting all 11 zones (B1F~B10F + EX Eternal Corridor),
+ * Canonical game state factory (v9) supporting all 11 zones (B1F~B10F + EX Eternal Corridor),
  * step-by-step exploration feed, Codex kill milestone rewards, slot-separated equipment filters,
  * farming-only relics, and Ending/EX endgame state.
  */
 
 import { generateFloorLayout } from './mapGenerator.js';
+import { createGear } from './gear.js';
 
-export const CURRENT_SAVE_VERSION = 8;
+export const CURRENT_SAVE_VERSION = 9;
 
 export const FLOOR_MATERIAL_KEYS = Object.freeze({
   B2F: 'spore_core', B3F: 'power_coil', B4F: 'frost_prism', B5F: 'gravity_lens',
@@ -198,6 +199,7 @@ export function createInitialState(data, seeds) {
     view: 'town',
     tab: 'town',
     inventoryTab: 'gear',
+    inventoryLists: {},
     selectedEquippedSlot: null,
     selectedInvItem: null,
     inspectTab: 'summary',
@@ -291,13 +293,14 @@ export function createInitialState(data, seeds) {
     discoveredRecipes: [],
     codex: {
       seenMobs: {},
+      floorExploration: {},
       discoveredMutations: [],
       claimedRewards: {},
     },
 
     inventoryGear: [
-      { uid: 'g1', id: 'staff_novice', extraSlots: 0, enhance: 0, fractured: false, locked: false, engravings: [] },
-      { uid: 'g2', id: 'robe_academy', extraSlots: 0, enhance: 0, fractured: false, locked: false, engravings: [] },
+      createGear('g1', 'staff_novice'),
+      createGear('g2', 'robe_academy'),
     ],
     equipped: { weapon: 'g1', armor: 'g2', acc1: null, acc2: null },
     engravingsBag: [

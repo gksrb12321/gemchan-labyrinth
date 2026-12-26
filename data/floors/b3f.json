@@ -11,7 +11,7 @@
     "intervalTurns": 3,
     "mpDrain": 10,
     "overvoltDmg": 10,
-    "desc": "3턴마다 MP 10 증발 + 과전류 피해 10 (dot 태그, 연산 집중 미파괴)"
+    "desc": "3턴마다 MP 10 증발 + 과전류 피해 10 (지속 피해, 집중 끊김 없음)"
   },
   "monsters": [
     {
@@ -114,7 +114,7 @@
       "shards": 105,
       "exp": 175,
       "passive": "boss_overclock_mirror",
-      "passiveDesc": "보스 전용 연산 게이지(0~100)! 100 도달 시 68 오버클럭 광선! 치명타·결계 파쇄·술식 교란으로 집중 붕괴(-30)",
+      "passiveDesc": "보스 연산 게이지가 100에 도달하면 오버클럭 광선(피해 68)! 치명타·술식 교란파로 게이지 -30, 결계 파쇄로 -35",
       "relicDropChance": 1.0,
       "pattern": [
         {

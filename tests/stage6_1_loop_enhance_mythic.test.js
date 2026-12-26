@@ -648,13 +648,15 @@ test('Stage 6-1 §4: Floor unlocks, inDungeon guards, boss rematch, EX depth, se
   // Return to town resets floor & sets needsReroll, preserves unlocks; re-entry spawns fresh B without 2nd catalyst
   s.runBlessing = { id: 'meal', remaining: 2 };
   s.stepFeed.push({ floorId: 'B1F', x: 0, y: 0, kind: 'loot', icon: '🪙', text: 'test' });
+  const runStats = getFloorExplorationStats(s, 'B1F');
   returnToTown(s, 'hub');
   assert.equal(s.inDungeon, false);
   assert.equal(s.runBlessing, null);
   assert.equal(s.stepFeed.length, 0);
   assert.equal(s.b1fCleared, true);
   assert.equal(s.floorStates.B1F.needsReroll, true);
-  assert.equal(getFloorExplorationStats(s, 'B1F').pct, 0);
+  assert.equal(getFloorExplorationStats(s, 'B1F').pct, 0, 'the live map resets');
+  assert.deepEqual(s.codex.floorExploration.B1F, runStats, 'the codex retains the expedition record');
 
   assert.equal(switchFloor(s, 'B1F').ok, true);
   const f1New = getFloorState(s, 'B1F');
@@ -678,7 +680,7 @@ test('Stage 6-1 §4: Floor unlocks, inDungeon guards, boss rematch, EX depth, se
   assert.deepEqual(s.runBlessing, { id: 'meal', remaining: 3 });
 });
 
-test('Stage 6-1 §5: Save v6→v8 migration, deterministic FNV-1a relic roll, gear clamp, auto-save & UI smoke checks', () => {
+test('Stage 6-1 §5: Save v6→v9 migration, deterministic FNV-1a relic roll, uncapped gear, auto-save & UI smoke checks', () => {
   const baseV6 = createInitialState(data, { seedB1F: 101, seedB2F: 202 });
   const rawV6 = {
     ...baseV6,
@@ -711,20 +713,20 @@ test('Stage 6-1 §5: Save v6→v8 migration, deterministic FNV-1a relic roll, ge
   assert.equal(m1.floorStates.B1F.flags.bossDead, true, 'cleared floor backfills bossDead');
   assert.equal(m1.floorStates.B1F.needsReroll, true, 'inactive progressed floor marked needsReroll');
   assert.equal(m1.floorStates.B2F.needsReroll, false, 'active floor stays intact');
-  assert.equal(m1.inventoryGear[0].enhance, 10, 'enhance clamped to 10 even without engravings array');
+  assert.equal(m1.inventoryGear[0].enhance, 99, 'enhance above +10 survives even without an engravings array');
   assert.equal(m1.inventoryGear[0].fractured, true);
   assert.equal(m1.inventoryGear[1].enhance, 0, 'negative enhance clamped to 0');
   assert.equal(m1.inventoryGear[1].fractured, false);
   assert.equal(m1.unidentifiedRelics[0].rolledRarity, m2.unidentifiedRelics[0].rolledRarity, 'FNV-1a relic roll deterministic');
   assert.notEqual(m1.unidentifiedRelics[0].rolledRarity, '신화', 'v<=6 migration must not retroactively roll mythic');
 
-  // Auto-save v8 on legacy load
+  // Auto-save v9 on legacy load
   const storage = makeMemoryStorage();
   storage.setItem('gemchan_labyrinth_save_v6', JSON.stringify(rawV6));
   const sm = createSaveManager({ storage, data });
   const loaded = sm.load();
   assert.equal(loaded.ok, true);
-  assert.ok(storage.getItem(SAVE_KEY), 'loading legacy v6 save must immediately persist v8');
+  assert.ok(storage.getItem(SAVE_KEY), 'loading legacy v6 save must immediately persist v9');
 
   // UI smoke checks
   const container = { innerHTML: '' };

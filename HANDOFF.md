@@ -1,3 +1,14 @@
+# 세이브 v9 · 탐사 도감, 전투 용어, 가방과 장비
+
+[파일별 수정 명세와 테스트 안내](V9_SPEC.ko.md)
+
+- 도감과 도시는 층별 최고 탐사율을, 던전은 이번 출정의 진행률을 표시한다. 이미 지워진 구버전 지도 기록은 복원할 수 없다.
+- 전투 용어는 집중 보호와 집중 끊김으로 통일했다. 가방은 착용품과 보유품을 UID로 구별하고 탭별 정렬·필터를 저장한다.
+- v1~8 데이터를 v9로 이관한다. 기존 장비는 레벨 1, 품질 0, 수식어 없음으로 시작한다. 새 감정 장비는 개체별 보너스를 가진다. +11 이상은 +10의 비용과 확률을 반복한다.
+- `npm test` 또는 Node.js 24에서 `node --test --test-isolation=none tests/*.test.js`로 검증한다. 아래는 이전 버전의 기록이다.
+
+---
+
 # Stage 8.0 완료 (8-5 남은 UI 크롬 아이콘) · 세이브 v8
 
 [Stage 8-4 SVG 아이콘 기록](https://github.com/gksrb12321/gemchan-labyrinth/blob/0881b9379cfc141a6bd481d938c604a4064bbecf/HANDOFF.md) · [Stage 8-3 비주얼 리디자인 기록](https://github.com/gksrb12321/gemchan-labyrinth/blob/0d3943ce614c470933e9888ea74c4764b0852fa9/HANDOFF.md) · [Stage 8-2 편의 UI 기록](https://github.com/gksrb12321/gemchan-labyrinth/blob/0453a19888fc62fb006479fe3b244e6c9e6d8d17/HANDOFF.md) · [Stage 8-1 엔진 기록](https://github.com/gksrb12321/gemchan-labyrinth/blob/cdc016e141318ff3bab853cbc65c9c66679b5022/HANDOFF.md) · [Stage 7.0 완료본과 이전 기록](https://github.com/gksrb12321/gemchan-labyrinth/blob/4c01bd0cec0425e61b6a3b600269e897d8ed9c96/HANDOFF.md)

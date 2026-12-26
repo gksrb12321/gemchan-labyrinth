@@ -1,10 +1,10 @@
 # JSON 데이터 스키마 가이드 (1단계)
 
 ## 1. 피해 소스 태그 (`sourceType`)
-- `external_attack`: 적의 직접 공격 (보호막 관통 시 연산 게이지 -30 + 1턴 흐트러짐)
-- `self_curse`: 자해 저주 피해 (연산 집중 **절대 미파괴**, `onSelfDamage` 트리거 발동)
-- `dot`: 독·화상 지속 피해 (연산 집중 **절대 미파괴**)
-- `reflect`: 마법 반사 피해 (연산 집중 **절대 미파괴**)
+- `external_attack`: 적의 직접 공격 (HP 손실 시 연산 게이지 -30, 1턴 집중 끊김. 집중 보호가 있으면 이번 턴 1회 방지)
+- `self_curse`: 자해 저주 피해 (집중 끊김 없음, `onSelfDamage` 트리거 발동)
+- `dot`: 독·화상 지속 피해 (집중 끊김 없음)
+- `reflect`: 마법 반사 피해 (집중 끊김 없음)
 
 ## 2. 이벤트 버스 훅 (`EventBus`, `MAX_TRIGGER_DEPTH = 5`)
 - `onTurnStart` : 플레이어 턴 시작 (자연 MP 회복, 턴 시작 저주, 첫 턴 패시브)
@@ -16,10 +16,10 @@
 - `onSelfDamage` : 플레이어 `self_curse` 피해 발생 (고통의 회로, 과부하 극복 카운트)
 - `onShieldBreak` : 플레이어 또는 적 보호막/결계 파괴 (역류의 방벽, 결계 파쇄, 섬광 파쇄식)
 - `onKill` : 적 처치 완료 (마나 착취, 무피해/저HP/활성저주 극복 카운트)
-- `onTurnEnd` : 플레이어 턴 종료 (자해 저주, 도트 정산, 흐트러짐 해제)
+- `onTurnEnd` : 플레이어 턴 종료 (자해 저주, 도트 정산, 집중 끊김 해제)
 
 ## 3. 데이터 파일 구조
-- `data/stats_config.json`: Lv1 기본 스탯, 레벨 성장치, 전투 상수, `saveVersion`
+- `data/stats_config.json`: Lv1 기본 스탯, 레벨 성장치, 전투 상수, `saveVersion` (실행 시 기준은 `src/engine/state.js`의 `CURRENT_SAVE_VERSION`)
 - `data/skills.json`: 도서관·전투용 스킬 8종(`defaultEquipped` 4슬롯)
 - `data/gears.json`: 장비 본체 7종(`weapon` / `armor` / `acc`, 고유 패시브 및 각인 슬롯)
 - `data/engravings.json`: 기본 각인 10종 + 히든 변이 3종 + 합성 레시피 3종

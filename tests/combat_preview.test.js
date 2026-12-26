@@ -489,7 +489,7 @@ test('3. Defense & resource preview (3 conditions): shield / focus_pulse / spark
       assert.equal(p.shieldAfter, 41);
       assert.equal(p.calcGain, 10);
       assert.equal(p.calcAfter, 100);
-      assert.ok(p.notes.includes('집중방어'));
+      assert.ok(p.notes.includes('집중 보호'));
     },
   });
 

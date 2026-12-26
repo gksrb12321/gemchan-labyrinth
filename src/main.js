@@ -1,7 +1,7 @@
 /**
  * Main entry point wiring Stage 6.0 layered views (B1F~B10F + EX),
  * floor unlocks, exit confirmation, random-seed loop, Inn blessings, Workshop enhancement,
- * 6-tier pre-rolled relics, reward popups, Ending modal, and v7 save manager.
+ * 6-tier pre-rolled relics, reward popups, Ending modal, and v9 save manager.
  */
 
 import { loadGameData, pickDialogue } from './engine/dataLoader.js';
@@ -53,7 +53,8 @@ import { createModalController } from './ui/modal.js';
 import { configureAssetManifest } from './ui/assets.js';
 import { updateGemSpeech, updateHeaderView } from './ui/renderHeader.js';
 import { showLevelUpBanner, showRewardPopup } from './ui/rewardPopup.js';
-import { getShortName } from './ui/gearSlots.js';
+import { getEquippedSlotKey, getShortName } from './ui/gearSlots.js';
+import { setListControl } from './ui/listControls.js';
 import { playHitFx, readVitals } from './ui/hitFx.js';
 import { previewDismantle } from './ui/renderAppraiser.js';
 import { renderDungeonView } from './ui/renderDungeon.js';
@@ -311,7 +312,7 @@ async function boot() {
     cancelWalk();
     modal.open(
       title,
-      '귀환하면 현재 층 탐사가 초기화됩니다. 획득한 보상은 유지됩니다.',
+      '귀환하면 이번 출정의 지도가 초기화됩니다. 도감의 최고 탐사율과 획득한 보상은 유지됩니다.',
       [
         {
           label: confirmLabel,
@@ -694,6 +695,9 @@ async function boot() {
 
   // Main view click delegation
   mainEl.addEventListener('click', (ev) => {
+    if (!ev.target.closest('.list-picker')) {
+      mainEl.querySelectorAll('.list-picker[open]').forEach((el) => { el.open = false; });
+    }
     if (combatCtx) {
       if (ev.target.closest('[data-ck-close]')) {
         closeCombatPanel({ restoreFocus: true });
@@ -825,14 +829,26 @@ async function boot() {
       if (!state.equipped[eqSlot]) return;
       state.equipped[eqSlot] = null;
       state.inspectTab = 'summary';
-      state.selectedEquippedSlot = null;
+      state.selectedInvItem = null;
+      state.selectedEquippedSlot = eqSlot; // Keep the replacement target, especially for the second accessory.
       clampVitals(state, data);
       persist();
       render();
       return;
     }
+    if (action === 'list-control' && state.view === 'inventory') {
+      const { field, value } = target.dataset;
+      if (setListControl(state, field, value)) {
+        persist();
+        render();
+        mainEl.querySelector(`[data-list-control="${field}"]`)?.focus({ preventScroll: true });
+      }
+      return;
+    }
     if (action === 'inv-tab') {
       state.inventoryTab = target.dataset.invTab;
+      state.selectedEquippedSlot = null;
+      state.selectedInvItem = null;
       state.inspectTab = 'summary';
       persist();
       render();
@@ -841,6 +857,7 @@ async function boot() {
     if (action === 'gear-slot-filter') {
       state.selectedEquippedSlot = null;
       state.selectedInvItem = null;
+      state.inspectTab = 'summary';
       state.gearSlotFilter = target.dataset.slot || 'all';
       persist();
       render();
@@ -1100,7 +1117,12 @@ async function boot() {
     }
     if (action === 'equip-gear') {
       const preferredSlot = state.view === 'inventory' ? state.selectedEquippedSlot : null;
-      equipGear(state, data, target.dataset.gearUid, preferredSlot);
+      const { gearUid } = target.dataset;
+      const res = equipGear(state, data, gearUid, preferredSlot);
+      if (res.ok && state.view === 'inventory') {
+        state.selectedInvItem = null;
+        state.selectedEquippedSlot = getEquippedSlotKey(state, gearUid);
+      }
       state.inspectTab = 'summary';
       persist();
       render();
@@ -1169,6 +1191,11 @@ async function boot() {
     if (action === 'toggle-gear-lock') {
       const res = toggleGearLock(state, target.dataset.gearUid);
       if (res.ok) {
+        if (state.selectedInvItem === `gear:${target.dataset.gearUid}` &&
+            ['locked', 'unlocked'].includes(state.inventoryLists?.gear?.filter)) {
+          state.selectedInvItem = null;
+          state.inspectTab = 'summary';
+        }
         setGem('smug', res.locked ? '잠가 뒀어! 이제 실수로 갈아 버릴 일은 없겠지~' : '잠금 해제! 분해소에 들고 가도 난 모른다?');
       }
       persist();
@@ -1255,15 +1282,16 @@ async function boot() {
       const before = snapshotRewards(state);
       const res = appraiseBatch(state, data);
       if (res.ok && res.count > 0) {
-        // Same item twice is one row; the best rarity comes first
+        // Only identical rolls share a row.
         const rows = new Map();
-        for (const { itemKind, itemId } of res.results) {
-          const key = `${itemKind}:${itemId}`;
+        for (const { itemKind, itemId, gearInfo } of res.results) {
+          const key = `${itemKind}:${itemId}:${gearInfo || ''}`;
           const isGear = itemKind === 'gear';
           const db = isGear ? data.gearsById[itemId] : data.engravingsById[itemId];
           const row = rows.get(key) || {
             type: isGear ? 'gear' : 'engraving',
             name: db.name,
+            desc: gearInfo,
             rarity: isGear ? db.rarity : isCommonEngraving(db) ? '고급' : '희귀',
             amount: 0,
           };
@@ -1332,7 +1360,7 @@ async function boot() {
         if (res.itemKind === 'gear') {
           const gdb = data.gearsById?.[res.itemId];
           if (gdb) {
-            items.push({ type: 'gear', name: gdb.name, rarity: gdb.rarity, desc: gdb.passive });
+            items.push({ type: 'gear', name: gdb.name, rarity: gdb.rarity, desc: [res.gearInfo, gdb.passive].filter(Boolean).join(' · ') });
             if (['희귀', '영웅', '전설', '신화'].includes(gdb.rarity)) isRare = true;
           }
         } else {
@@ -1463,7 +1491,15 @@ async function boot() {
   });
 
   document.addEventListener('keydown', (ev) => {
-    if (ev.key !== 'Escape' || !combatCtx) return;
+    if (ev.key !== 'Escape') return;
+    if (!combatCtx) {
+      const picker = mainEl.querySelector('.list-picker[open]');
+      if (picker) {
+        picker.open = false;
+        picker.querySelector('summary').focus();
+      }
+      return;
+    }
     if (combatUi.openPanel) {
       closeCombatPanel({ restoreFocus: true });
     } else {

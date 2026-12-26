@@ -187,7 +187,7 @@ function renderFloorSelectionView(container, state, data) {
       ${
         picked
           ? renderBriefing(state, data, picked)
-          : `<div class="pick-hint">층을 누르면 브리핑이 나와~ 귀환하면 탐사는 초기화되지만 보상은 그대로야!</div>
+          : `<div class="pick-hint">층을 누르면 브리핑이 나와~ 귀환해도 보상과 도감 최고 탐사율은 남아!</div>
              ${nextLocked ? `<div class="library-note is-locked">${icon('lock')} ${nextLocked.short}: ${getFloorUnlockRequirementText(nextLocked.id)}</div>` : ''}`
       }
     </div>

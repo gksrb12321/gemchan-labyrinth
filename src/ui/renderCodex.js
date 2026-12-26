@@ -6,7 +6,7 @@
  */
 
 import { FLOOR_IDS, getFloorUnlockRequirementText, isFloorUnlocked } from '../engine/state.js';
-import { getFloorExplorationStats } from '../engine/dungeon.js';
+import { getCodexExplorationSummary } from '../engine/exploration.js';
 import {
   getClaimableCodexRewards,
   getCodexMasteryBonus,
@@ -24,12 +24,11 @@ export function renderCodexView(container, state, data) {
     ...(state.codex?.discoveredMutations || []),
   ]);
 
-  const floorStats = FLOOR_IDS.map((fId) => {
-    const exp = getFloorExplorationStats(state, fId);
+  const { floors, avgPct } = getCodexExplorationSummary(state);
+  const floorStats = floors.map(({ fId, ...exp }) => {
     const cleared = fId === 'EX' ? Boolean(state.exMaxDepth > 1) : Boolean(state[`${fId.toLowerCase()}Cleared`]);
     return { fId, meta: data.floors[fId], cleared, ...exp };
   });
-  const avgPct = Math.round(floorStats.reduce((s, f) => s + f.pct, 0) / floorStats.length);
   const mainClearedCount = floorStats.filter((f) => f.fId !== 'EX' && f.cleared).length;
 
   const allMobs = data.allMonsters || [];
@@ -77,7 +76,7 @@ export function renderCodexView(container, state, data) {
             </div>
             <div class="bar-box">
               <div class="bar-head">
-                <span>탐사율 (${f.visited}/${f.total} 타일)</span>
+                <span>최고 탐사율 (${f.visited}/${f.total}방)</span>
                 <span class="bar-val">${f.pct}%</span>
               </div>
               <div class="bar-track"><div class="bar-fill fill-exp" style="width: ${f.pct}%"></div></div>

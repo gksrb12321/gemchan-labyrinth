@@ -28,7 +28,7 @@
       "canOverclock": false,
       "unlockedByDefault": true,
       "learnCostShards": 0,
-      "desc": "보호막 생성 + 이번 턴 연산 붕괴 방어 · 연산 +12",
+      "desc": "보호막 생성 + 집중 보호 · 연산 +12",
       "reqLv": 1,
       "requiresSkillBook": false
     },
@@ -126,7 +126,7 @@
       "canOverclock": false,
       "unlockedByDefault": false,
       "learnCostShards": 20,
-      "desc": "보호막 + 본인 독 2중첩 정화 + 집중 방어 · 연산 +14",
+      "desc": "보호막 + 본인 독 2중첩 정화 + 집중 보호 · 연산 +14",
       "reqLv": 4,
       "requiresSkillBook": false
     },
@@ -177,7 +177,7 @@
       "canOverclock": false,
       "unlockedByDefault": false,
       "learnCostShards": 24,
-      "desc": "보호막 + 냉기 2 해동 + 다음 턴 AP +1 예약 (B4F 핵심!)",
+      "desc": "보호막 + 냉기 2 해동 + 집중 보호 · 다음 턴 AP +1 예약",
       "reqLv": 6,
       "requiresSkillBook": false
     },

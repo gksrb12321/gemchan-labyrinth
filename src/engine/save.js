@@ -1,5 +1,5 @@
 /**
- * Versioned Save Manager (v8) with safe localStorage fallback and v1~v7 seamless migration.
+ * Versioned Save Manager (v9) with safe localStorage fallback and v1~v8 migration.
  */
 
 import {
@@ -20,6 +20,9 @@ import {
   nextUid,
 } from './state.js';
 import { clampVitals } from './stats.js';
+import { getEnhanceLevel, normalizeGearTraits } from './gear.js';
+import { INVENTORY_LISTS, normalizeInventoryLists } from './inventory.js';
+import { restoreFloorExploration } from './exploration.js';
 import {
   BUCKET_TO_RARITY,
   RELIC_KINDS,
@@ -28,8 +31,9 @@ import {
 } from './appraiser.js';
 import { createSeededRng } from './mapGenerator.js';
 
-export const SAVE_KEY = 'gemchan_labyrinth_save_v8';
+export const SAVE_KEY = `gemchan_labyrinth_save_v${CURRENT_SAVE_VERSION}`;
 export const LEGACY_SAVE_KEYS = [
+  'gemchan_labyrinth_save_v8',
   'gemchan_labyrinth_save_v7',
   'gemchan_labyrinth_save_v6',
   'gemchan_labyrinth_save_v5',
@@ -160,7 +164,18 @@ export function migrateSaveState(raw, data) {
     migrated.b10fCleared = true;
   }
 
-  if (!migrated.inventoryTab) migrated.inventoryTab = 'gear';
+  if (typeof migrated.inventoryTab !== 'string' || !Object.hasOwn(INVENTORY_LISTS, migrated.inventoryTab)) {
+    migrated.inventoryTab = 'gear';
+  }
+  migrated.inventoryLists = normalizeInventoryLists(src.inventoryLists);
+  if (!EQUIP_SLOT_ORDER.includes(migrated.selectedEquippedSlot)) migrated.selectedEquippedSlot = null;
+  // In v8 the same gear could be inspected from the paperdoll or a duplicate grid cell.
+  const wornSlot = EQUIP_SLOT_ORDER.find((key) => migrated.equipped[key] &&
+    migrated.selectedInvItem === `gear:${migrated.equipped[key]}`);
+  if (wornSlot) {
+    migrated.selectedInvItem = null;
+    migrated.selectedEquippedSlot = wornSlot;
+  }
   if (!['all', 'weapon', 'armor', 'acc'].includes(migrated.gearSlotFilter)) migrated.gearSlotFilter = 'all';
   if (!['all', 'weapon', 'armor', 'acc'].includes(migrated.workshopSlotFilter)) migrated.workshopSlotFilter = 'all';
   if (!['all', 'weapon', 'armor', 'acc'].includes(migrated.shopGearSlotFilter)) migrated.shopGearSlotFilter = 'all';
@@ -257,6 +272,7 @@ export function migrateSaveState(raw, data) {
   );
   migrated.codex = {
     seenMobs: { ...(src.codex?.seenMobs || {}) },
+    floorExploration: restoreFloorExploration(migrated, src.codex?.floorExploration, sourceVersion),
     discoveredMutations: mergedMutations,
     claimedRewards: { ...(src.codex?.claimedRewards || {}) },
   };
@@ -314,20 +330,19 @@ export function migrateSaveState(raw, data) {
       if (eng && !eng.uid) eng.uid = nextUid(migrated, 'e');
     }
   }
-  if (Array.isArray(migrated.inventoryGear)) {
-    for (const gear of migrated.inventoryGear) {
-      if (!gear || typeof gear !== 'object') continue;
-      // Clamp enhance (0-10 int) and fractured default BEFORE engravings array check
-      const rawEnh = Number(gear.enhance);
-      gear.enhance = Number.isFinite(rawEnh) ? Math.max(0, Math.min(10, Math.trunc(rawEnh))) : 0;
-      gear.fractured = Boolean(gear.fractured);
-
-      gear.locked = sourceVersion >= 8 && gear.locked === true;
-      if (!Object.hasOwn(gear, 'engravings')) gear.engravings = [];
-      if (!Array.isArray(gear.engravings)) continue;
-      for (const eng of gear.engravings) {
-        if (eng && !eng.uid) eng.uid = nextUid(migrated, 'e');
-      }
+  migrated.inventoryGear = Array.isArray(migrated.inventoryGear)
+    ? migrated.inventoryGear.filter((g) => g && typeof g === 'object' && !Array.isArray(g))
+    : [];
+  for (const gear of migrated.inventoryGear) {
+    // Old gear keeps its stats. Only newly appraised gear rolls traits.
+    Object.assign(gear, normalizeGearTraits(sourceVersion >= 9 ? gear : null));
+    gear.enhance = getEnhanceLevel(gear);
+    gear.fractured = Boolean(gear.fractured);
+    gear.locked = sourceVersion >= 8 && gear.locked === true;
+    const sockets = Array.isArray(gear.engravings) ? gear.engravings : [gear.engravings];
+    gear.engravings = sockets.filter((eng) => validId(eng?.id));
+    for (const eng of gear.engravings) {
+      if (!eng.uid) eng.uid = nextUid(migrated, 'e');
     }
   }
 

@@ -26,6 +26,7 @@ import {
 } from './appraiser.js';
 import { SKILL_BOOK_DROP_RULES } from './library.js';
 import { ENHANCE_TABLE } from './workshop.js';
+import { createGear } from './gear.js';
 
 /* ── Event pack 2 helpers (events 26-40) ── */
 
@@ -279,15 +280,7 @@ export function resolveDungeonEvent({
             state.potions -= 1;
             markDone();
             floorState.flags.seniorHelped = true;
-            state.inventoryGear.push({
-              uid: nextUid(state, 'g'),
-              id: 'dagger_mana',
-              locked: false,
-              extraSlots: 0,
-              enhance: 0,
-              fractured: false,
-              engravings: [],
-            });
+            state.inventoryGear.push(createGear(nextUid(state, 'g'), 'dagger_mana'));
             return {
               type: 'message',
               gem: { mood: 'smug', text: '어휴, 햇병아리한테 살려 달라고 매달리는 꼴 좀 봐~ 대신 [마력 전도 단검] 챙겼으니까 퉁 쳐 줄게♡' },
@@ -619,10 +612,10 @@ export function resolveDungeonEvent({
     return {
       type: 'modal',
       title: '🗿 속삭이는 문지기 석상 (술식 퀴즈)',
-      body: '석상이 퀴즈를 던진다:\n"오버클럭을 노리는 자여 답하라. [과부하 마력]의 자해 저주(self_curse)로 HP가 줄었을 때, 연산 집중이 깨지는가?"',
+      body: '석상이 퀴즈를 던진다.\n"오버클럭을 노리는 자여 답하라. [과부하 마력]의 자해 저주로 HP가 줄어도 집중 끊김이 발생하는가?"',
       choices: [
         {
-          label: '✅ "아니오! 자해 저주와 도트 피해는 절대 연산 집중을 깨지 않는다!"',
+          label: '✅ "아니오! 자해 저주와 지속 피해는 집중 끊김을 일으키지 않는다!"',
           cls: 'btn-primary',
           action: () => {
             markDone();
@@ -645,14 +638,14 @@ export function resolveDungeonEvent({
           },
         },
         {
-          label: '❌ "네, HP가 깎이면 무조건 연산 집중이 깨진다."',
+          label: '❌ "네, HP가 깎이면 무조건 집중 끊김이 발생한다."',
           cls: 'btn-danger',
           action: () => {
             markDone();
             state.hp = Math.max(1, state.hp - 10);
             return {
               type: 'message',
-              gem: { mood: 'panic', text: '으악!! 왜 오답을 눌러?! 자해 저주는 집중 안 깨진다고 몇 번을 말했잖아!!' },
+              gem: { mood: 'panic', text: '으악!! 왜 오답을 눌러?! 자해 저주로는 집중이 안 끊긴다고 했잖아!!' },
             };
           },
         },

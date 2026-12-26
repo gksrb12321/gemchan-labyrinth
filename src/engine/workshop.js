@@ -20,6 +20,7 @@ import {
 } from './state.js';
 import { clampVitals, getEffectiveStats, getEnhanceBonus } from './stats.js';
 import { grantUnidentifiedRelic } from './appraiser.js';
+import { createGear, getEnhanceLevel } from './gear.js';
 import { pickDialogue } from './dataLoader.js';
 
 function inDungeonFail() {
@@ -351,7 +352,7 @@ export function buyShopItem(state, data, shopItemId) {
       ok: true,
       gem: {
         mood: 'happy',
-        text: `강화 안정제 1개 확보! (보유 ${state.stabilizers}개) +7~10 조율 시 단계 하락만 막아 줘♡`,
+        text: `강화 안정제 1개 확보! (보유 ${state.stabilizers}개) +7 이상 조율 시 단계 하락만 막아 줘♡`,
       },
     };
   }
@@ -368,15 +369,7 @@ export function buyShopItem(state, data, shopItemId) {
   }
 
   if (item.kind === 'gear') {
-    state.inventoryGear.push({
-      uid: nextUid(state, 'g'),
-      id: item.targetId,
-      locked: false,
-      extraSlots: 0,
-      enhance: 0,
-      fractured: false,
-      engravings: [],
-    });
+    state.inventoryGear.push(createGear(nextUid(state, 'g'), item.targetId));
     const gdb = data.gearsById[item.targetId];
     return {
       ok: true,
@@ -556,7 +549,7 @@ export function getEnhanceQuote(state, data, uid, options = {}) {
   if (!db) {
     return { ok: false, canEnhance: false, reason: 'invalid_gear' };
   }
-  const currentLevel = Math.max(0, Math.min(10, Math.trunc(Number(gear.enhance) || 0)));
+  const currentLevel = getEnhanceLevel(gear);
   const fractured = Boolean(gear.fractured);
   if (options.expectedLevel !== undefined && options.expectedLevel !== null && options.expectedLevel !== currentLevel) {
     return { ok: false, canEnhance: false, reason: 'level_mismatch', currentLevel, fractured };
@@ -570,7 +563,7 @@ export function getEnhanceQuote(state, data, uid, options = {}) {
       gearId: gear.id,
       slot: db.slot,
       currentLevel,
-      targetLevel: Math.min(10, currentLevel + 1),
+      targetLevel: currentLevel + 1,
       fractured: true,
       cost: null,
       rates: null,
@@ -580,28 +573,12 @@ export function getEnhanceQuote(state, data, uid, options = {}) {
       nextBonus: null,
     };
   }
-  if (currentLevel >= 10) {
-    return {
-      ok: true,
-      canEnhance: false,
-      reason: 'max_level',
-      uid,
-      gearId: gear.id,
-      slot: db.slot,
-      currentLevel,
-      targetLevel: 10,
-      fractured: false,
-      cost: null,
-      rates: null,
-      canUseStabilizer: false,
-      useStabilizer: false,
-      currentBonus: getEnhanceBonus(db.slot, currentLevel),
-      nextBonus: null,
-    };
-  }
-
   const targetLevel = currentLevel + 1;
-  const row = ENHANCE_TABLE[targetLevel];
+  if (!Number.isSafeInteger(targetLevel)) {
+    return { ok: false, canEnhance: false, reason: 'invalid_level', currentLevel };
+  }
+  // Each step after +10 uses the same material costs and odds as the +10 attempt.
+  const row = ENHANCE_TABLE[targetLevel] ?? ENHANCE_TABLE[10];
   const gold = proficiencyPrice(state, 'alchemy', row.gold);
   const canUseStabilizer = targetLevel >= 7;
   const useStabilizer = Boolean(canUseStabilizer && options.useStabilizer);
@@ -652,7 +629,7 @@ export function enhanceGear(state, data, uid, options = {}, rng = Math.random) {
     const msgs = {
       level_mismatch: '장비 단계 정보가 바뀌었어! 다시 확인하고 시도해 줘.',
       fractured: '과부하 균열이 생긴 장비야! 과부하 억제제로 먼저 수리해야 재조율할 수 있어.',
-      max_level: '이미 최고 +10 단계까지 완벽하게 조율됐어!',
+      invalid_level: '강화 단계가 숫자로 정확히 표현할 수 있는 범위를 벗어났어.',
       insufficient_gold: `술식 조율에 골드 ${quote.cost?.gold || 0}G가 필요해!`,
       insufficient_shards: `술식 조율에 마력 파편 ${quote.cost?.shards || 0}개가 필요해!`,
       insufficient_catalysts: `술식 조율에 심연의 촉매 ${quote.cost?.catalysts || 0}개가 필요해!`,
@@ -669,8 +646,7 @@ export function enhanceGear(state, data, uid, options = {}, rng = Math.random) {
 
   const gear = state.inventoryGear.find((x) => x.uid === uid);
   const db = data.gearsById[gear.id];
-  const { currentLevel, targetLevel, cost, useStabilizer } = quote;
-  const row = ENHANCE_TABLE[targetLevel];
+  const { currentLevel, targetLevel, cost, rates, useStabilizer } = quote;
 
   // Deduct all costs once after validation succeeds.
   state.gold -= cost.gold;
@@ -692,8 +668,8 @@ export function enhanceGear(state, data, uid, options = {}, rng = Math.random) {
   } else {
     const raw = rng();
     const roll = Number.isFinite(raw) ? Math.max(0, Math.min(9999, Math.floor(raw * 10000))) : 0;
-    const successBound = row.success * 100;
-    const downgradeBound = (row.success + row.downgrade) * 100;
+    const successBound = rates.success * 100;
+    const downgradeBound = (rates.success + rates.downgrade + rates.protected) * 100;
 
     if (roll < successBound) {
       gear.enhance = targetLevel;

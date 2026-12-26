@@ -30,13 +30,14 @@ test('Every bag tab is a 4-column grid whose cells carry the right marks and col
   const gear = render(renderInventoryView, s);
   assert.match(gear, /class="inv-grid"/);
   assert.doesNotMatch(gear, /item-row|inspect-card/);
-  assert.equal(countOf(gear, /data-item-key="gear:/g), 3);
+  assert.equal(countOf(gear, /data-item-key="gear:/g), 1);
   assert.equal(countOf(gear, /class="inv-cell[ "]/g) % 4, 0); // Empty cells complete the row
-  assert.match(cellOf(gear, 'gear:g1'), /cell-mark">E</);
+  assert.equal(countOf(gear, /class="paperdoll-slot filled/g), 2);
+  assert.doesNotMatch(gear, /data-item-key="gear:g[12]"|cell-mark">E</);
   const mythic = cellOf(gear, 'gear:m1');
   assert.match(mythic, /rarity-mythic/);
   assert.match(mythic, /cell-badge">\+7</);
-  assert.doesNotMatch(mythic, /cell-mark/);
+  assert.match(mythic, /cell-mark">Lv\.1</);
   assert.match(mythic, /socket-dots/);
 
   s.inventoryTab = 'engravings';
@@ -98,7 +99,7 @@ test('One panel opens at a time and compares unequipped gear with the slot it wo
   assert.ok(html.includes(`연산 ▲${next.calc - now.calc}<`));
   assert.match(html, /data-action="equip-gear" data-gear-uid="pin">장신구 1에 장착/);
 
-  s.selectedInvItem = 'gear:ring';
+  s.selectedInvItem = null; // The equipped ring opens from its slot only.
   assert.match(render(renderInventoryView, s), /data-action="unequip-gear" data-eq-slot="acc1"/);
 });
 
@@ -237,15 +238,24 @@ test('main.js wires cells, stat rows, derived cards and the skill book with its 
   assert.match(app.popups()[0], /새 술식 습득!/);
   assert.ok(app.popups()[0].includes(data.skillsById.flare_nova.name));
 
-  // Equipped gear opened from the grid can be taken off there
+  // A worn item moves from its slot to the spare grid and back without being duplicated.
   app.click('data-inv-tab="gear"');
-  app.click('data-item-key="gear:g1"');
+  assert.equal(cellOf(app.main.innerHTML, 'gear:g1'), undefined);
+  app.click('data-action="inspect-equipped"', 'data-eq-slot="weapon"');
   app.click('data-action="unequip-gear"');
   assert.equal(app.load().equipped.weapon, null);
+  app.click('data-item-key="gear:g1"');
   app.click('data-action="equip-gear"');
   assert.equal(app.load().equipped.weapon, 'g1');
+  assert.equal(app.load().selectedEquippedSlot, 'weapon');
+  assert.equal(app.load().selectedInvItem, null);
+  assert.equal(cellOf(app.main.innerHTML, 'gear:g1'), undefined);
   app.click('data-action="close-inspect"');
   assert.doesNotMatch(app.main.innerHTML, /inspect-card/);
+  app.click('data-action="list-control"', 'data-field="sort"', 'data-value="quality"');
+  app.click('data-action="list-control"', 'data-field="filter"', 'data-value="locked"');
+  assert.deepEqual(app.load().inventoryLists.gear, { sort: 'quality', filter: 'locked' });
+  assert.match(app.main.innerHTML, /보유품 정렬 높은 품질순/);
 
   // Stat → derived → stat, then the same row closes
   globalThis.window = { scrollTo() {} }; // Only after boot: the data loader uses it to tell browsers from Node

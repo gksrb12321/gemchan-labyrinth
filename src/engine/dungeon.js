@@ -27,6 +27,9 @@ import { tryDropSkillBook } from './library.js';
 import { pickDialogue } from './dataLoader.js';
 import { grantUnidentifiedRelic } from './appraiser.js';
 import { INN_BLESSINGS } from './workshop.js';
+import { recordFloorExploration } from './exploration.js';
+
+export { getFloorExplorationStats } from './exploration.js';
 
 export const VALID_FLOORS = [...FLOOR_IDS];
 
@@ -332,17 +335,20 @@ export function getRoomOrb(state, floorOrLayout, x, y) {
  * Moves the player exactly ONE room along an open link and returns the room's char.
  */
 export function stepOneTile(state, floorOrLayout, step) {
-  const fState = ensureNodeFloor(state, floorIdOf(state, floorOrLayout));
+  const floorId = floorIdOf(state, floorOrLayout);
+  const fState = ensureNodeFloor(state, floorId);
   const { x: px, y: py } = fState.playerPos;
   if (!step || !canEnterRoom(state, fState.layout, px, py, step.x, step.y)) {
     return { moved: false, tile: null, x: px, y: py };
   }
   const key = roomKey(step.x, step.y);
-  const firstPlain = state.inDungeon && state.currentFloor === floorIdOf(state, floorOrLayout)
+  const firstVisit = !fState.flags.roomsEntered[key];
+  const firstPlain = firstVisit && state.inDungeon && state.currentFloor === floorId
     && PLAIN_ROOM_CHARS.has(fState.layout.map[step.y][step.x])
-    && !fState.flags.roomsEntered[key] && !fState.flags.stepIncidents[key];
+    && !fState.flags.stepIncidents[key];
   fState.playerPos = { x: step.x, y: step.y };
   markRoomEntered(fState, step.x, step.y);
+  if (firstVisit) recordFloorExploration(state, floorId);
   if (firstPlain) addProficiencyXp(state, 'explore', 1);
   const tile = getTileChar(state, fState.layout, step.x, step.y);
   return {
@@ -669,25 +675,6 @@ export function resolveTileStepIncident({
   };
 }
 
-export function getFloorExplorationStats(state, floorId = state.currentFloor || 'B1F') {
-  const fState = state.floorStates?.[floorId];
-  if (!fState?.layout?.map) {
-    return { visited: 0, total: 0, pct: 0 };
-  }
-  let total = 0;
-  let visited = 0;
-  const isActive = Boolean(state.inDungeon && state.currentFloor === floorId && !fState.needsReroll);
-  fState.layout.map.forEach((row, y) => {
-    [...row].forEach((ch, x) => {
-      if (ch === '#') return;
-      total += 1;
-      if (isActive && fState.flags?.roomsEntered?.[roomKey(x, y)]) visited += 1;
-    });
-  });
-  const pct = isActive && total > 0 ? Math.min(100, Math.round((visited / total) * 100)) : 0;
-  return { visited, total, pct };
-}
-
 export function switchFloor(state, floorId, { contracts = [] } = {}) {
   if (!VALID_FLOORS.includes(floorId)) {
     return {
@@ -723,6 +710,7 @@ export function switchFloor(state, floorId, { contracts = [] } = {}) {
 
   state.currentFloor = floorId;
   state.inDungeon = true;
+  recordFloorExploration(state, floorId);
   state.activeContracts = [...contracts];
   state.view = 'dungeon';
   state.tab = 'dungeon';
@@ -783,6 +771,7 @@ export function switchFloor(state, floorId, { contracts = [] } = {}) {
 
 export function returnToTown(state, facility = 'hub') {
   const floorId = state.currentFloor || 'B1F';
+  recordFloorExploration(state, floorId);
   const prevFloor = state.floorStates?.[floorId];
   const oldSeed = prevFloor?.layout?.seed ?? prevFloor?.seed;
   if (!state.floorStates) state.floorStates = {};
@@ -829,8 +818,10 @@ export function regenerateFloor(state, floorId = state.currentFloor, newSeed, { 
     }
   }
   nextFloor.needsReroll = false;
+  recordFloorExploration(state, floorId);
   state.floorStates[floorId] = nextFloor;
   ensureNodeFloor(state, floorId);
+  recordFloorExploration(state, floorId);
   return {
     ok: true,
     floorId,
@@ -1081,7 +1072,7 @@ export function resolveFloorTileEvent({
       B3F: {
         mobId: 'boss_proto03',
         title: "👑 B3F 수문장: 폭주 동력핵 '프로토타입-03'",
-        body: '보스도 연산 게이지(0~100)를 충전해 68 오버클럭 광선을 쏜다! 치명타·결계 파쇄·술식 교란파로 집중을 붕괴시켜라!',
+        body: '보스도 연산 게이지(0~100)를 충전해 오버클럭 광선(피해 68)을 쏜다! 치명타·결계 파쇄·술식 교란파로 보스의 연산 게이지를 깎아라!',
         introGem: { mood: 'overclock', text: '보스 주제에 연산 게이지를 써?! 누가 진짜 오버클럭의 천재인지 거울전으로 보여 주지♡' },
         winGem: { mood: 'overclock', text: 'B3F [프로토타입-03] 셧다운 완료!! 드디어 B4F 영창 보존고 개방이야♡' },
         flag: 'b3fCleared',

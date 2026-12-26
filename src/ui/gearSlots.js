@@ -10,6 +10,7 @@
 
 import { isActiveCurse, isCommonEngraving, isCursePenaltyActive } from '../engine/state.js';
 import { CRIT_CAP, DODGE_CAP, getEffectiveStats, getEnhanceBonus } from '../engine/stats.js';
+import { getEnhanceLevel, getGearInfo, getGearTraitBonuses } from '../engine/gear.js';
 import { icon } from './icons.js';
 
 export const GEAR_SLOTS = Object.freeze([
@@ -63,15 +64,11 @@ export function getRarityBadgeClass(rarity) {
 /** For templates whose own `icon` parameter hides the icon() function. */
 const LOCK_ICON = icon('lock');
 
-function getEnhanceLevel(gear) {
-  return Math.max(0, Math.trunc(Number(gear?.enhance) || 0));
-}
-
 export function formatGearTitleHtml(db, gear) {
   const enh = getEnhanceLevel(gear);
   const enhBadge = enh > 0 ? ` <span class="badge b-overclock mono">+${enh}</span>` : '';
   const fracBadge = gear?.fractured ? ` <span class="badge b-danger">${icon('fracture')} 균열</span>` : '';
-  return `<strong class="rarity-name ${getRarityBadgeClass(db?.rarity)}">${db?.name || gear?.id || ''}</strong>${enhBadge}${fracBadge}`;
+  return `<strong class="rarity-name ${getRarityBadgeClass(db?.rarity)}">${db?.name || gear?.id || ''}</strong>${enhBadge}${fracBadge} <small class="muted">${getGearInfo(gear)}</small>`;
 }
 
 export function renderSocketDotsHtml(used, max) {
@@ -244,12 +241,13 @@ export function renderEquippedPaperdollHtml(
     const maxSlots = db.slots + (gear.extraSlots || 0);
     const enh = getEnhanceLevel(gear);
     return `
-      <button type="button" class="paperdoll-slot filled rarity-card ${getRarityBadgeClass(db.rarity)} ${stateCls}" ${common} aria-label="${ps.label} ${db.name} +${enh}">
+      <button type="button" class="paperdoll-slot filled rarity-card ${getRarityBadgeClass(db.rarity)} ${stateCls}" ${common} aria-label="${ps.label} ${db.name} +${enh} ${getGearInfo(gear)}${gear.locked ? ' 잠김' : ''}${gear.fractured ? ' 균열' : ''}">
         <span class="paperdoll-label">${ps.label}</span>
         ${enh > 0 ? `<span class="cell-badge">+${enh}</span>` : ''}
         <span class="paperdoll-ico" aria-hidden="true">${ps.icon}${gear.fractured ? `<i class="cell-crack">${icon('fracture')}</i>` : ''}</span>
         <span class="paperdoll-name">${getShortName(db.name, 8)}</span>
         ${renderSocketDotsHtml(engCount, maxSlots)}
+        ${gear.locked ? `<span class="cell-lock" aria-hidden="true">${LOCK_ICON}</span>` : ''}
       </button>
     `;
   }).join('');
@@ -327,15 +325,22 @@ function getGearContribution(state, data, eqKey, gear, db) {
   const now = statsWithSlot(state, data, eqKey, gear.uid);
   const without = statsWithSlot(state, data, eqKey, null);
   const enhance = getEnhanceBonus(db.slot, gear);
+  const traits = getGearTraitBonuses(db.slot, gear);
 
   const stats = INSPECT_STATS.map(([key, label]) => {
     const total = now[key] - without[key];
     const base = db.stats?.[key] || 0;
     const enh = enhance[key] || 0;
     const fracture = gear.fractured && key === 'def' ? -3 : 0;
-    const other = total - base - enh - fracture;
+    const level = traits.level[key] || 0;
+    const quality = traits.quality[key] || 0;
+    const affix = traits.affix[key] || 0;
+    const other = total - base - level - quality - affix - enh - fracture;
     const parts = [
       base && `기본 ${signed(base)}`,
+      level && `장비 레벨 ${signed(level)}`,
+      quality && `품질 ${signed(quality)}`,
+      affix && `수식어 ${signed(affix)}`,
       enh && `강화 ${signed(enh)}`,
       fracture && `균열 ${signed(fracture)}`,
       other && `각인·패시브 ${signed(other)}`,
@@ -506,6 +511,7 @@ function renderGearInspectHtml(state, data, gear, db, slot, isEquipped) {
         </div>
         ${lockBtn}
       </div>
+      <div class="muted">${getGearInfo(gear)}</div>
       ${body}
     `,
     actions: `

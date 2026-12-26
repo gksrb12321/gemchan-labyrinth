@@ -9,9 +9,9 @@
  * - Stage 5 Farming-Only Policy: Shop sells ONLY expedition supplies (no weapons, armors, accessories, or engravings!).
  */
 
-import { EQUIP_SLOT_ORDER, FLOOR_IDS } from '../engine/state.js';
+import { EQUIP_SLOT_ORDER } from '../engine/state.js';
 import { describeSkillStatScaling, getEffectiveStats } from '../engine/stats.js';
-import { getFloorExplorationStats } from '../engine/dungeon.js';
+import { getCodexExplorationSummary } from '../engine/exploration.js';
 import { getClaimableCodexRewards } from '../engine/codex.js';
 import { getLibrarySnapshot } from '../engine/library.js';
 import { INN_BLESSINGS, getRestCost } from '../engine/workshop.js';
@@ -86,9 +86,7 @@ export function renderTownView(container, state, data, opts = {}) {
   const claimableCodex = getClaimableCodexRewards(state, data).length;
   const seenMobs = Object.values(state.codex?.seenMobs || {}).filter((m) => m.encounters > 0).length;
   const totalMobs = (data.allMonsters || []).length;
-  const avgExp = Math.round(
-    FLOOR_IDS.reduce((sum, fId) => sum + getFloorExplorationStats(state, fId).pct, 0) / FLOOR_IDS.length
-  );
+  const { avgPct: avgExp } = getCodexExplorationSummary(state);
   const st = getEffectiveStats(state, data);
   const restCost = getRestCost(state);
   const isFullVitals = state.hp >= st.maxHp && state.mp >= st.maxMp;

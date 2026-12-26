@@ -9,10 +9,10 @@ import {
   getActiveCurseCount,
   isCursePenaltyActive,
 } from './state.js';
+import { getEnhanceLevel, getGearTraitBonuses } from './gear.js';
 
 export function getEnhanceBonus(slot, gearOrLevel) {
-  const raw = typeof gearOrLevel === 'object' ? gearOrLevel?.enhance : gearOrLevel;
-  const L = Math.max(0, Math.min(10, Math.trunc(Number(raw) || 0)));
+  const L = getEnhanceLevel(gearOrLevel);
   const bonus = { maxHp: 0, maxMp: 0, atk: 0, calc: 0, agi: 0, def: 0 };
   if (L <= 0) return bonus;
 
@@ -119,6 +119,14 @@ function computeBreakdown(state, data, trace = null) {
     if (!db) continue;
     const s = db.stats || {};
     const enh = getEnhanceBonus(db.slot, gear);
+    const traits = getGearTraitBonuses(db.slot, gear);
+    for (const [kind, bonus] of Object.entries(traits)) {
+      for (const [key, value] of Object.entries(bonus)) {
+        if (!value) continue;
+        gearBonus[key] += value;
+        if (trace?.[key]) trace[key].push(itemSource(kind, gear, db, value));
+      }
+    }
     for (const key of GEAR_STATS) {
       gearBonus[key] += s[key] || 0;
       gearBonus[key] += enh[key];
@@ -396,7 +404,7 @@ export function describeSkillStatScaling(skill, stats, data) {
   if (skill.cleansePoison) detailLines.push(`독 최대 ${skill.cleansePoison} 정화`);
   if (skill.cleanseChill) detailLines.push(`냉기 최대 ${skill.cleanseChill} 해제`);
   if (skill.nextTurnBonusAp) detailLines.push(`다음 턴 AP +${skill.nextTurnBonusAp} 예약, 중복 불가`);
-  if (skill.guardFocus) detailLines.push('집중 방어');
+  if (skill.guardFocus) detailLines.push('집중 보호 (이번 턴 1회)');
   detailLines.push(`기본 연산 ${gauge}`);
   if (skill.canOverclock) {
     const threshold = data.statsConfig?.combatConstants?.calcOverclockAt;

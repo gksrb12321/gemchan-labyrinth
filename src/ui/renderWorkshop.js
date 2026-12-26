@@ -1,7 +1,7 @@
 /**
  * Workshop facility inside Town (연금 공방).
  * Lobby menu (with the three proficiency levels) -> five sub-views, chosen by state.workshopSubView:
- * 'enhance' (+1~+10 & fracture repair) | 'engrave' (socket / unsocket / purify) | 'mutate' | 'expand' (slot +1)
+ * 'enhance' (uncapped enhancement & fracture repair) | 'engrave' (socket / unsocket / purify) | 'mutate' | 'expand' (slot +1)
  * | 'craft' (relic of one body slot: state.craftSlot + state.craftFloorId)
  *
  * Every sub-view is one screen: pick a piece from the grid, then work in a single card that shows only what
@@ -12,6 +12,7 @@
 
 import { BUCKET_TO_RARITY, getTargetedGearWeights } from '../engine/appraiser.js';
 import { getProficiencyLevel, isActiveCurse, isFloorUnlocked } from '../engine/state.js';
+import { getEnhanceLevel, getGearInfo } from '../engine/gear.js';
 import { getEnhanceQuote } from '../engine/workshop.js';
 import { icon } from './icons.js';
 import { getDiscountText } from './renderAppraiser.js';
@@ -112,7 +113,7 @@ function renderMenu(state, data) {
   `;
 
   const menu = [
-    { sub: 'enhance', icon: icon('enhance'), name: '장비 강화', desc: '술식 조율 +1~+10 · 균열 수리' },
+    { sub: 'enhance', icon: icon('enhance'), name: '장비 강화', desc: '무제한 술식 조율 · 균열 수리' },
     {
       sub: 'engrave',
       icon: icon('engrave'),
@@ -171,14 +172,14 @@ function getGearSelection(state, data) {
 
 function renderGearChip(gear, state, data, selected) {
   const db = data.gearsById[gear.id];
-  const enh = Math.max(0, Math.trunc(Number(gear.enhance) || 0));
+  const enh = getEnhanceLevel(gear);
   const max = maxSlotsOf(gear, db);
   const equipped = Boolean(getEquippedSlotLabel(state, gear.uid));
   return renderGridCellHtml({
     target: `data-action="select-workshop-gear" data-gear-uid="${gear.uid}"`,
     icon: `${SLOT_META_BY_KEY[db.slot].icon}${gear.fractured ? `<i class="cell-crack">${icon('fracture')}</i>` : ''}`,
     name: getShortName(db.name, 8),
-    label: `${db.rarity} ${db.name} +${enh} 각인 ${gear.engravings.length}/${max}${equipped ? ' 장착중' : ''}`,
+    label: `${db.rarity} ${db.name} +${enh} ${getGearInfo(gear)} 각인 ${gear.engravings.length}/${max}${equipped ? ' 장착중' : ''}`,
     tone: getRarityBadgeClass(db.rarity),
     mark: equipped ? 'E' : '',
     badge: enh > 0 ? `+${enh}` : '',
@@ -233,8 +234,8 @@ function renderEnhanceWork(gear, state, data, wantStab) {
     `;
   }
   const quote = getEnhanceQuote(state, data, gear.uid, { useStabilizer: wantStab });
-  if (quote.reason === 'max_level') {
-    return `<div class="work-main"><strong class="is-gold">✦ 최고 단계 (+10)</strong> ${formatBonusSummary(quote.currentBonus)}</div>`;
+  if (quote.reason === 'invalid_level') {
+    return '<div class="work-main">강화 단계를 숫자로 정확히 표시할 수 없어.</div>';
   }
   if (!quote.ok || !quote.cost) return '';
 

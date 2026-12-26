@@ -2,7 +2,7 @@
  * Dedicated Inventory Screen (가방): one screen, no page scroll. Every tab is a 4-column grid of square cells,
  * and tapping a cell (or an equipped slot) opens the single inspect panel below the grid.
  * The gear panel starts with a short summary. Its other parts (state.inspectTab) take the place of the grid.
- * 1) Gear — 4 equipped slots + body-slot filter + grid; the panel compares unequipped gear with the slot
+ * 1) Gear — worn items only in the four slots, spare items only in the filtered comparison grid
  * 2) Engravings — bag + curse/overcome progress
  * 3) Unidentified Relics — pre-rolled rarity colours, jump straight to Appraiser
  * 4) Consumables, materials and skill books — items with zero stock are not rendered
@@ -12,6 +12,8 @@
  */
 
 import { getAppraisalCost, isValidRarity } from '../engine/appraiser.js';
+import { getEnhanceLevel, getGearInfo, normalizeGearTraits } from '../engine/gear.js';
+import { normalizeInventoryLists } from '../engine/inventory.js';
 import { healingMultiplier, hasActiveCursePenalty } from '../engine/state.js';
 import { ENHANCE_TABLE } from '../engine/workshop.js';
 import {
@@ -24,7 +26,6 @@ import {
   getInspectTab,
   getRarityBadgeClass,
   getShortName,
-  groupItemsBySlot,
   renderBagGearInspectHtml,
   renderEngravingDetailHtml,
   renderEquippedInspectHtml,
@@ -38,6 +39,7 @@ import {
   renderSocketDotsHtml,
 } from './gearSlots.js';
 import { icon } from './icons.js';
+import { applyListControls, renderListControlsHtml } from './listControls.js';
 
 const USE_POTION =
   '<button type="button" class="btn btn-sm btn-primary" data-action="use-field-potion">사용</button>';
@@ -55,51 +57,49 @@ const TO_ENHANCE = facilityBtn(`${icon('enhance')} 강화 공방 →`, 'workshop
 
 /* ---------- Gear ---------- */
 
-function getGearTab(state, data, openKey) {
+function getGearTab(state, data, openKey, settings) {
   const activeSlot = state.gearSlotFilter || 'all';
-  const validGear = state.inventoryGear.filter((g) => Boolean(data.gearsById[g.id]));
+  const validGear = state.inventoryGear.filter((g) => g?.uid && SLOT_META_BY_KEY[data.gearsById[g.id]?.slot]);
+  const spare = validGear.filter((g) => !getEquippedSlotKey(state, g.uid));
+  const filtered = applyListControls(spare, 'gear', settings, data);
   const getSlot = (g) => data.gearsById[g.id].slot;
-  const shown = groupItemsBySlot(validGear, getSlot, activeSlot).flatMap((group) => group.items);
+  const shown = activeSlot === 'all' ? filtered : filtered.filter((g) => getSlot(g) === activeSlot);
 
-  const inspected = validGear.find((g) => `gear:${g.uid}` === openKey) || null;
-  const openSlot = inspected ? getEquippedSlotKey(state, inspected.uid) : state.selectedEquippedSlot;
-  const targetSlot =
-    inspected && !openSlot
-      ? getGearTargetSlotKey(state, data, inspected, state.selectedEquippedSlot)
-      : null;
+  const inspected = shown.find((g) => `gear:${g.uid}` === openKey);
+  const openSlot = state.selectedEquippedSlot;
 
   const cells = shown.map((gear) => {
     const db = data.gearsById[gear.id];
-    const eqKey = getEquippedSlotKey(state, gear.uid);
-    const enh = Math.max(0, Math.trunc(Number(gear.enhance) || 0));
+    const enh = getEnhanceLevel(gear);
     const maxSlots = db.slots + (gear.extraSlots || 0);
     return renderGridCellHtml({
       key: `gear:${gear.uid}`,
       icon: `${SLOT_META_BY_KEY[db.slot].icon}${gear.fractured ? `<i class="cell-crack">${icon('fracture')}</i>` : ''}`,
       name: getShortName(db.name),
-      label: `${db.rarity} ${db.name} +${enh}${eqKey ? ' 장착중' : ''}${gear.fractured ? ' 균열' : ''}${gear.locked ? ' 잠김' : ''}`,
+      label: `${db.rarity} ${db.name} +${enh} ${getGearInfo(gear)}${gear.fractured ? ' 균열' : ''}${gear.locked ? ' 잠김' : ''}`,
       tone: getRarityBadgeClass(db.rarity),
-      mark: eqKey ? 'E' : '',
+      mark: `Lv.${normalizeGearTraits(gear).level}`,
       badge: enh > 0 ? `+${enh}` : '',
       foot: maxSlots > 0 ? renderSocketDotsHtml((gear.engravings || []).length, maxSlots) : '',
       locked: gear.locked === true,
       open: gear === inspected,
-      extraClass: eqKey ? 'is-equipped' : '',
     });
   });
 
   return {
+    total: spare.length,
     top: `
+      <strong class="worn-heading">착용품 <span>${validGear.length - spare.length}/4</span></strong>
       ${renderEquippedPaperdollHtml(state, data, {
         inspectedSlot: inspected ? null : openSlot,
-        targetSlot: targetSlot || (inspected ? openSlot : null),
+        targetSlot: inspected ? getGearTargetSlotKey(state, data, inspected, openSlot) : null,
       })}
-      ${renderSlotFilterBarHtml(activeSlot, 'gear-slot-filter', countItemsBySlot(validGear, getSlot))}
     `,
+    slots: renderSlotFilterBarHtml(activeSlot, 'gear-slot-filter', countItemsBySlot(filtered, getSlot)),
     cells,
-    label: '보유 장비',
+    label: '보유품',
     focused: Boolean(inspected || state.equipped[openSlot]) && getInspectTab(state) !== 'summary',
-    emptyText: '이 부위 장비가 없어. 던전 파밍·감정소·도감 보상으로 구해 봐~',
+    emptyText: '보유품이 없어. 새로 얻거나 장착 해제한 장비가 여기에 보여.',
     panel: inspected
       ? renderBagGearInspectHtml(state, data, inspected, state.selectedEquippedSlot)
       : renderEquippedInspectHtml(state, data, openSlot),
@@ -108,8 +108,9 @@ function getGearTab(state, data, openKey) {
 
 /* ---------- Engravings ---------- */
 
-function getEngravingTab(state, data, openKey) {
-  const bag = state.engravingsBag.filter((e) => Boolean(data.engravingsById[e.id]));
+function getEngravingTab(state, data, openKey, settings) {
+  const all = state.engravingsBag.filter((e) => e && data.engravingsById[e.id]);
+  const bag = applyListControls(all, 'engravings', settings, data);
   const inspected = bag.find((e) => `eng:${e.uid}` === openKey);
   const cells = bag.map((eng) => {
     const db = data.engravingsById[eng.id];
@@ -135,7 +136,7 @@ function getEngravingTab(state, data, openKey) {
       actions: facilityBtn(`${icon('engrave')} 각인 전승·정화 공방 →`, 'workshop', 'engrave', 'btn-primary'),
     });
   }
-  return { cells, label: '각인 보관함', emptyText: '보관함에 대기 중인 각인이 없어.', panel };
+  return { total: all.length, cells, label: '각인 보관함', emptyText: '보관함에 대기 중인 각인이 없어.', panel };
 }
 
 /* ---------- Unidentified relics ---------- */
@@ -146,8 +147,9 @@ const RELIC_KIND = Object.freeze({
 });
 const RELIC_BUNDLE = Object.freeze({ icon: icon('gift'), label: '유물 보따리' });
 
-function getRelicTab(state, openKey) {
-  const relics = (state.unidentifiedRelics || []).filter(Boolean);
+function getRelicTab(state, openKey, settings) {
+  const all = (state.unidentifiedRelics || []).filter(Boolean);
+  const relics = applyListControls(all, 'relics', settings);
   const inspected = relics.find((r) => `relic:${r.uid}` === openKey);
   const cells = relics.map((relic) => {
     const kind = RELIC_KIND[relic.kind] || RELIC_BUNDLE;
@@ -178,6 +180,7 @@ function getRelicTab(state, openKey) {
     });
   }
   return {
+    total: all.length,
     cells,
     label: '미감정 유물',
     emptyText: '미감정 유물이 없어. 몬스터·보라 상자·도감 보상에서 파밍해 봐~',
@@ -189,7 +192,7 @@ function getRelicTab(state, openKey) {
 
 function describeMaterial(key) {
   const level = Object.keys(ENHANCE_TABLE).find((lv) => ENHANCE_TABLE[lv].materials.includes(key));
-  return level ? `층별 핵심 소재 · 장비 +${level} 강화에 1개 사용` : '층별 핵심 소재';
+  return level ? `층별 핵심 소재 · 장비 +${level}${level === '10' ? ' 이상' : ''} 강화에 1개 사용` : '층별 핵심 소재';
 }
 
 /** Everything in stock, in display order. `key` is what state.selectedInvItem stores. */
@@ -205,7 +208,7 @@ function getOwnedItems(state, data) {
     { id: 'ether_ampoule', count: state.etherAmpoules, icon: icon('ether'), name: '고농축 에테르 앰플', short: '에테르 앰플', tone: 'tone-teal', desc: '즉시 MP +38 회복 (전투 중 AP 1 / 플라스크 장착 시 AP 0)', action: useManaBtn('ether_ampoule') },
     { id: 'unstable_mana_drink', count: state.unstableManaDrinks, icon: icon('spark'), name: '불안정 마력 드링크', tone: 'tone-curse', desc: '즉시 MP +30, 연산 게이지 +20, HP -6 (AP 0)', action: BATTLE_ONLY },
     { id: 'chant_elixir', count: state.chantElixirs, icon: icon('sparkle'), name: '영창 가속 엘릭서', tone: 'tone-gold', desc: '3턴간 매 턴 시작 시 MP 자연 회복 +6 추가 (전투 중 AP 1)', action: BATTLE_ONLY },
-    { id: 'stabilizer', count: state.stabilizers, icon: icon('stabilizer'), name: '강화 안정제', tone: 'tone-teal', desc: '+7~+10 술식 조율 시 하락 방지 (결과 무관 1개 소모)', action: TO_ENHANCE },
+    { id: 'stabilizer', count: state.stabilizers, icon: icon('stabilizer'), name: '강화 안정제', tone: 'tone-teal', desc: '+7 이상 술식 조율 시 하락 방지 (결과 무관 1개 소모)', action: TO_ENHANCE },
     { id: 'suppressant', count: state.suppressants, icon: icon('suppressant'), name: '과부하 억제제', tone: 'tone-curse', desc: '균열 장비 1개에 사용해 즉시 수리 (DEF -3 해제)', action: TO_ENHANCE },
     { id: 'catalyst', count: state.catalysts, icon: icon('catalyst'), name: '심연의 촉매', tone: 'tone-teal is-glyph', desc: '장비 각인 슬롯 +1 확장 · +6 이상 조율 재료', action: facilityBtn(`${icon('catalyst')} 슬롯 확장 공방 →`, 'workshop', 'expand') },
     ...FLOOR_MATERIALS.map((m) => ({
@@ -244,8 +247,9 @@ function getOwnedItems(state, data) {
   return [...stock, ...books];
 }
 
-function getConsumableTab(state, data, openKey) {
-  const items = getOwnedItems(state, data);
+function getConsumableTab(state, data, openKey, settings) {
+  const all = getOwnedItems(state, data);
+  const items = applyListControls(all, 'consumables', settings);
   const inspected = items.find((it) => it.key === openKey);
   const cells = items.map((it) =>
     renderGridCellHtml({
@@ -267,6 +271,7 @@ function getConsumableTab(state, data, openKey) {
       })
     : '';
   return {
+    total: all.length,
     cells,
     label: '소모품·재료·스킬북',
     emptyText: '가진 소모품이 없어. 상점에서 챙겨 가~',
@@ -287,29 +292,34 @@ export function renderInventoryView(container, state, data) {
   const tab = TABS.some((t) => t.key === state.inventoryTab) ? state.inventoryTab : 'gear';
   const openKey = state.selectedInvItem || null;
   const relicCount = (state.unidentifiedRelics || []).length;
+  const settings = normalizeInventoryLists(state.inventoryLists)[tab];
 
   const view =
     tab === 'gear'
-      ? getGearTab(state, data, openKey)
+      ? getGearTab(state, data, openKey, settings)
       : tab === 'engravings'
-        ? getEngravingTab(state, data, openKey)
+        ? getEngravingTab(state, data, openKey, settings)
         : tab === 'relics'
-          ? getRelicTab(state, openKey)
-          : getConsumableTab(state, data, openKey);
+          ? getRelicTab(state, openKey, settings)
+          : getConsumableTab(state, data, openKey, settings);
 
   const tabsHtml = TABS.map(
     (t) => `
-      <button type="button" class="sub-tab-btn ${tab === t.key ? 'active' : ''}" id="inv-tab-${t.key}" data-action="inv-tab" data-inv-tab="${t.key}">${t.label}${t.key === 'relics' && relicCount > 0 ? `(${relicCount})` : ''}</button>
+      <button type="button" class="sub-tab-btn ${tab === t.key ? 'active' : ''}" role="tab" aria-selected="${tab === t.key}" id="inv-tab-${t.key}" data-action="inv-tab" data-inv-tab="${t.key}">${t.label}${t.key === 'relics' && relicCount > 0 ? `(${relicCount})` : ''}</button>
     `
   ).join('');
 
   // While the player reads the stat sources or engravings, the slots and the grid would only take room away.
+  const emptyText = view.total ? '조건에 맞는 항목이 없어. 필터를 바꿔 봐~' : view.emptyText;
+  const scrollKey = [tab, settings?.sort, settings?.filter, tab === 'gear' && state.gearSlotFilter].join('-');
   const listHtml = view.focused
     ? ''
     : `
       ${view.top || ''}
-      <div class="inv-scroll" data-scroll-key="bag-${tab}">
-        ${view.cells.length > 0 ? '' : `<div class="muted inv-empty">${view.emptyText}</div>`}
+      ${renderListControlsHtml(tab, settings, view.cells.length, view.total)}
+      ${view.slots || ''}
+      <div class="inv-scroll" data-scroll-key="bag-${scrollKey}">
+        ${view.cells.length > 0 ? '' : `<div class="muted inv-empty">${emptyText}</div>`}
         ${renderInvGridHtml(view.cells, view.label)}
       </div>
     `;

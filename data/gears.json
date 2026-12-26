@@ -355,7 +355,7 @@
       },
       "slots": 3,
       "passiveId": "restraint_focus_guard",
-      "passive": "맨몸 피격 시 연산 하락 -50%, 전투당 흐트러짐 1회 무효"
+      "passive": "피격 시 연산 게이지 감소량 절반 · 전투당 집중 끊김 1회 무효"
     },
     {
       "id": "robe_scales",

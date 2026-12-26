@@ -426,9 +426,9 @@ function collectPlayerStatuses({ combat }, ocReady) {
   if (combat.playerPoison > 0) add('b-curse', 'poison', `${combat.playerPoison}`, `독 ${combat.playerPoison}`);
   if (combat.playerBurn > 0) add('b-reflect', 'burn', `${combat.playerBurn}`, `화상 ${combat.playerBurn}`);
   if (combat.playerChill > 0) add('b-shield', 'chill', `${combat.playerChill}/3`, `냉기 ${combat.playerChill}/3`);
-  if (combat.disruptedTurns > 0) add('b-danger', 'spark', '흐트러짐', '흐트러짐');
+  if (combat.disruptedTurns > 0) add('b-danger', 'spark', '집중 끊김', '집중 끊김 (연산 획득량 절반)');
   if (combat.playerTempCurse) add('b-curse', 'gene', '피격 +20%', '임시저주 (피격+20%)');
-  if (combat.guardFocus) add('b-shield', 'sparkle', '집중방어', '집중방어');
+  if (combat.guardFocus) add('b-shield', 'sparkle', '집중 보호', '집중 보호 (이번 턴 1회)');
   if (combat.nextCritBonus > 0) {
     const pct = Math.round(combat.nextCritBonus * 100);
     add('b-overclock', 'crit', `치명 +${pct}%`, `치명 +${pct}%`);

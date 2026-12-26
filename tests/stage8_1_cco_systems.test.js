@@ -4,7 +4,7 @@ import { renderAppraiserView } from '../src/ui/renderAppraiser.js';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
 import {
-  addProficiencyXp, createInitialState, FLOOR_MATERIAL_KEYS, getFloorState, getProficiencyLevel, proficiencyPrice,
+  addProficiencyXp, createInitialState, CURRENT_SAVE_VERSION, FLOOR_MATERIAL_KEYS, getFloorState, getProficiencyLevel, proficiencyPrice,
 } from '../src/engine/state.js';
 import {
   appraiseBatch, appraiseRelic, dismantleBatch, dismantleGear, getAppraisalCost,
@@ -604,7 +604,7 @@ test('S1 frozen v1–7 migrate once, deterministic old rolls and exact v7 expedi
     const before = JSON.stringify(raw);
     const m = migrateSaveState(raw, data);
     assert.equal(JSON.stringify(raw), before);
-    assert.equal(m.saveVersion, 8);
+    assert.equal(m.saveVersion, CURRENT_SAVE_VERSION);
     assert.deepEqual(m.presets, [null, null, null]);
     assert.deepEqual(m.proficiencies, { alchemy: 0, appraisal: 0, explore: 0 });
     assert.deepEqual(m.activeContracts, []);
@@ -625,10 +625,10 @@ test('S1 frozen v1–7 migrate once, deterministic old rolls and exact v7 expedi
     }
     assert.deepEqual(roundTrip(m), m);
   }
-  for (const saveVersion of [0, 1.1, 9, '8']) assert.throws(() => migrateSaveState({ saveVersion }, data));
+  for (const saveVersion of [0, 1.1, CURRENT_SAVE_VERSION + 1, '9']) assert.throws(() => migrateSaveState({ saveVersion }, data));
 });
 
-test('S2 v8 restores valid slots without applying them and keeps broken targets blocked', () => {
+test('S2 v8 features restore valid slots without applying them and keep broken targets blocked', () => {
   const s = stocked();
   s.b1fCleared = s.b10fCleared = true;
   toggleGearLock(s, 'g1');
@@ -664,10 +664,10 @@ test('S2 v8 restores valid slots without applying them and keeps broken targets 
   rejected(m, 'invalid_target', () => appraiseRelic(m, data, target.uid, noRoll));
 });
 
-test('S3 v8 wins over legacy keys, storage failure preserves original and in-memory migration', () => {
-  assert.equal(SAVE_KEY, 'gemchan_labyrinth_save_v8');
+test('S3 v9 wins over legacy keys, storage failure preserves original and in-memory migration', () => {
+  assert.equal(SAVE_KEY, 'gemchan_labyrinth_save_v9');
   const oldKey = 'gemchan_labyrinth_save_v7';
-  assert.equal(LEGACY_SAVE_KEYS[0], oldKey);
+  assert.deepEqual(LEGACY_SAVE_KEYS.slice(0, 2), ['gemchan_labyrinth_save_v8', oldKey]);
   assert.deepEqual(LEGACY_SAVE_KEYS.slice(-2), ['gemchan_labyrinth_save_v1', 'gemchan_labyrinth_b1f_v1']);
   const legacy = JSON.stringify({ ...fresh(), saveVersion: 7, gold: 42 });
   const records = new Map([[oldKey, legacy]]);
@@ -678,7 +678,7 @@ test('S3 v8 wins over legacy keys, storage failure preserves original and in-mem
   };
   const sm = createSaveManager({ storage, data });
   assert.equal(sm.load().state.gold, 42);
-  assert.equal(JSON.parse(records.get(SAVE_KEY)).saveVersion, 8);
+  assert.equal(JSON.parse(records.get(SAVE_KEY)).saveVersion, CURRENT_SAVE_VERSION);
   assert.equal(records.get(oldKey), legacy);
   assert.ok(sm.save({ ...fresh(), gold: 999 }).ok);
   assert.equal(sm.load().state.gold, 999);

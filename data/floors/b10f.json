@@ -21,7 +21,7 @@
       "shards": 72,
       "exp": 170,
       "passive": "temp_bug_curse",
-      "passiveDesc": "매 턴 1턴간 [임시 결함 저주] 부여 (받는 피해 +20% · 해소 불가, 연산 집중 미파괴)",
+      "passiveDesc": "매 턴 1턴간 [임시 결함 저주] 부여 (받는 피해 +20% · 해소 불가 · 집중 끊김 없음)",
       "relicDropChance": 0.72,
       "pattern": [
         {

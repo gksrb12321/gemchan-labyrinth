@@ -23,6 +23,7 @@ import {
   getRarityBadgeClass,
   renderEngravingStateBadgeHtml,
 } from './gearSlots.js';
+import { getEnhanceLevel, getGearInfo } from '../engine/gear.js';
 import { icon } from './icons.js';
 
 const fmtSigned = (n) => (n > 0 ? `+${n}` : n < 0 ? `${n}` : '0');
@@ -132,6 +133,9 @@ const SOURCE_KIND = Object.freeze({
   base: '기본',
   growth: '성장',
   gear: '장비',
+  level: '장비 레벨',
+  quality: '품질',
+  affix: '수식어',
   enhance: '강화',
   fracture: '균열',
   passive: '패시브',
@@ -246,11 +250,12 @@ function renderDerivedGridHtml({ final: f, derived }, openGroup, traceHtml) {
 function renderGearBadgeHtml(gear, data) {
   const gdb = data.gearsById[gear.id];
   const rCls = getRarityBadgeClass(gdb?.rarity);
-  const enh = Math.max(0, Math.trunc(Number(gear.enhance) || 0));
+  const enh = getEnhanceLevel(gear);
   return `
     <span class="badge gear-badge ${rCls}">
       <span aria-hidden="true">${SLOT_META_BY_KEY[gdb?.slot]?.icon || icon('sword')}</span>
       <span class="rarity-name ${rCls}">${gdb?.name || gear.id}</span>
+      <small>${getGearInfo(gear)}</small>
       ${enh > 0 ? `<b class="mono">+${enh}</b>` : ''}
       ${gear.fractured ? `<b class="c-red">${icon('fracture')} 균열</b>` : ''}
     </span>
