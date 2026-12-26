@@ -286,12 +286,12 @@ async function boot() {
   function enterFacility(facility, sub, slot, gearUid) {
     state.townFacility = facility;
     setFacilitySubView(facility, sub);
-    state.librarySkillId = null;
+    state.selectedLibrarySkillId = null;
     state.librarySkillDetail = false;
-    state.workshopEngUid = null;
+    state.selectedWorkshopEngUid = null;
     if (facility === 'workshop') {
       state.workshopSlotFilter = slot || 'all';
-      if (gearUid) state.workshopGearUid = gearUid;
+      if (gearUid) state.selectedWorkshopGearUid = gearUid;
     }
   }
 
@@ -720,14 +720,14 @@ async function boot() {
       return;
     }
     if (action === 'select-library-slot') {
-      state.librarySlotIndex = Number(target.dataset.slotIndex);
+      state.selectedSkillSlot = Number(target.dataset.slotIndex);
       persist();
       render();
       return;
     }
     if (action === 'select-library-skill') {
       const { skillId } = target.dataset;
-      state.librarySkillId = !skillId || skillId === state.librarySkillId ? null : skillId;
+      state.selectedLibrarySkillId = !skillId || skillId === state.selectedLibrarySkillId ? null : skillId;
       state.librarySkillDetail = false;
       persist();
       render();
@@ -752,14 +752,14 @@ async function boot() {
       return;
     }
     if (action === 'select-workshop-gear') {
-      state.workshopGearUid = target.dataset.gearUid;
+      state.selectedWorkshopGearUid = target.dataset.gearUid;
       persist();
       render();
       return;
     }
     if (action === 'select-workshop-eng') {
       const { engUid } = target.dataset;
-      state.workshopEngUid = !engUid || engUid === state.workshopEngUid ? null : engUid;
+      state.selectedWorkshopEngUid = !engUid || engUid === state.selectedWorkshopEngUid ? null : engUid;
       persist();
       render();
       return;
@@ -1114,7 +1114,7 @@ async function boot() {
     if (action === 'socket-eng') {
       const { gearUid, engUid } = target.dataset;
       const res = socketEngraving(state, data, gearUid, engUid);
-      if (res.ok) state.workshopEngUid = null;
+      if (res.ok) state.selectedWorkshopEngUid = null;
       if (res.gem) setGem(res.gem.mood, res.gem.text);
       persist();
       render();
@@ -1122,7 +1122,7 @@ async function boot() {
     }
     if (action === 'unsocket-eng') {
       unsocketEngraving(state, data, target.dataset.gearUid, target.dataset.engUid);
-      state.workshopEngUid = null;
+      state.selectedWorkshopEngUid = null;
       persist();
       render();
       return;

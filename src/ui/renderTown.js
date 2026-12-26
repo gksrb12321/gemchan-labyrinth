@@ -3,8 +3,8 @@
  * - Hub screen shows the Inn (paid rest + sortie blessings), the dungeon gate, and 5 facility cards.
  * - Each facility has its own sub-view:
  *   Workshop uses a lobby menu; Library, Shop and Appraiser use two tabs under the back bar.
- * - Library is one screen without OS dropdowns: state.librarySlotIndex is the slot to fill,
- *   state.librarySkillId is the open skill tile (shared by the loadout and decode tabs),
+ * - Library is one screen without OS dropdowns: state.selectedSkillSlot is the slot to fill,
+ *   state.selectedLibrarySkillId is the open skill tile (shared by the loadout and decode tabs),
  *   state.librarySkillDetail shows its full maths in place of the tiles.
  * - Stage 5 Farming-Only Policy: Shop sells ONLY expedition supplies (no weapons, armors, accessories, or engravings!).
  */
@@ -321,7 +321,7 @@ function renderSkillDetailHtml(skill, state, stats, data, actionHtml) {
 
 /** Slot that the next equip goes to. Out-of-range values from old saves fall back to slot 1. */
 function getSelectedSlot(state, maxSlots) {
-  const index = state.librarySlotIndex;
+  const index = state.selectedSkillSlot;
   return Number.isInteger(index) && index >= 0 && index < maxSlots ? index : 0;
 }
 
@@ -362,7 +362,7 @@ function renderLoadoutSection(snap, state, stats, data) {
   const slotIndex = getSelectedSlot(state, snap.maxSlots);
   const equippedIds = state.equippedSkills;
   const owned = data.skills.filter((sk) => state.unlockedSkills.includes(sk.id));
-  const picked = owned.find((sk) => sk.id === state.librarySkillId);
+  const picked = owned.find((sk) => sk.id === state.selectedLibrarySkillId);
 
   const slotsHtml = Array.from({ length: snap.maxSlots }, (_, i) =>
     renderLoadoutSlotHtml(data.skillsById[equippedIds[i]], i, {
@@ -401,7 +401,7 @@ function renderLoadoutSection(snap, state, stats, data) {
 /** Only ordinary skills the current level can decode. Later levels are one teaser line, skill books one notice. */
 function renderDecodeSection(snap, state, stats, data) {
   const skills = snap.visibleDecode;
-  const picked = skills.find((sk) => sk.id === state.librarySkillId);
+  const picked = skills.find((sk) => sk.id === state.selectedLibrarySkillId);
   const eligibility = new Map(snap.lockedDetails.map((elig) => [elig.skill.id, elig]));
 
   const tilesHtml = skills

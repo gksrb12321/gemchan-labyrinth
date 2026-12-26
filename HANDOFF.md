@@ -1,4 +1,20 @@
-# Stage 7-5 필요한 정보만 보이는 화면 완료
+# Stage 7.0 완료
+
+Stage 7(7-1 능력치·스킬북, 7-2 전투 콕핏, 7-3 격자 가방, 7-4 도서관·공방 `<select>` 제거, 7-5 필요한 정보만 보이는 화면)이 모두 `main`에 들어갔다. 세이브는 v7 그대로다.
+
+- **`<select>` 0개**: `src/ui`와 도서관·공방의 모든 화면에 드롭다운이 없다. `main.js`의 `equip-skill-select` change 핸들러와 `getElementById('sel-...')` 조회도 없다. 남은 `change` 핸들러는 강화 안정제 체크박스용이다.
+- **인게임 선택 상태 (`state.js` 기본값, `main.js` 클릭 액션)**
+
+| 상태 | 액션 | 쓰는 곳 |
+|---|---|---|
+| `selectedSkillSlot` | `select-library-slot` | 장착할 전투 슬롯(0~3) |
+| `selectedLibrarySkillId` | `select-library-skill` | 도서관 편성·해독 탭에서 연 술식 |
+| `selectedWorkshopGearUid` | `select-workshop-gear` | 강화·각인·슬롯 확장의 대상 장비 |
+| `selectedWorkshopEngUid` | `select-workshop-eng` | 보관함 또는 장비에서 연 각인 |
+
+- **검증**: `npm test` 121개와 `npm run sim` 1,000판(이벤트 61,724회, 최고 깊이 5, 루프 차단 0회, NaN 0건)이 통과했다. `tests/stage7_4_pickers.test.js`가 `<select` 0개, 레벨 순차 해금, 슬롯 교체·자리바꿈, 각인 전승·만석 처리를 검사하고, 모의 DOM에서 `main.js`를 부팅해 실제 클릭도 확인한다.
+
+## Stage 7-5 필요한 정보만 보이는 화면
 
 Stage 7-4 위에서 가방 장비 상세, 도서관, 공방을 "지금 고르는 데 필요한 것만" 보이게 다시 짰다. 세이브 v7과 계산 규칙은 그대로다.
 
@@ -6,18 +22,18 @@ Stage 7-4 위에서 가방 장비 상세, 도서관, 공방을 "지금 고르는
 - **도서관 (`renderTown.js`)**: 술식을 누르면 4슬롯은 번호와 이름만 남는다. 카드는 설명과 현재 위력 한 줄이고, `계산식`(`state.librarySkillDetail`)을 누르면 타일 대신 전체 계산이 나온다.
 - **공방 (`renderWorkshop.js`)**: 강화·슬롯 확장은 장비 격자와 고른 장비 하나의 작업 카드, 변이는 결과 격자와 고른 레시피 하나(`state.workshopRecipeIdx`)다. 각인은 한 줄씩 접혀 있고 누르면 저주·극복과 해제·강제정화가 열린다. 보관함 각인을 고르면 소켓 패널은 장비 이름과 빈 슬롯 수만 남는다.
 - **핸들러 (`main.js`)**: `inspect-tab`, `toggle-skill-detail`, `select-recipe`를 추가했다. 다른 대상을 고르면 요약으로 돌아간다.
-- **검증**: `npm test` 118개 통과. Chromium `375×667`, `360×610`, `320×640`, `360×570`에서 장비 63종(각인 슬롯을 저주로 모두 채움), 각인 44종, 스킬 16종, 변이 8종의 상세 카드를 열어 안쪽 스크롤과 잘린 버튼이 없는 것을 확인했다. 목록이 길면 격자만 스크롤된다.
+- **검증**: Chromium `375×667`, `360×610`, `320×640`, `360×570`에서 장비 63종(각인 슬롯을 저주로 모두 채움), 각인 44종, 스킬 16종, 변이 8종의 상세 카드를 열어 안쪽 스크롤과 잘린 버튼이 없는 것을 확인했다. 목록이 길면 격자만 스크롤된다.
 
-# Stage 7-4 도서관·공방 인게임 선택 UI 완료
+## Stage 7-4 도서관·공방 인게임 선택 UI
 
 기준 커밋은 `fa97dbc`(Stage 7-3)이다. 세이브 v7과 스킬·각인·강화 규칙은 그대로이며, OS 팝업을 띄우는 드롭다운은 `src/ui`에 하나도 없다.
 
-- **마법 도서관 (`renderTown.js`)**: 두 탭 모두 한 화면이다. 편성 탭은 2×2 슬롯(`state.librarySlotIndex`), 선택한 술식의 상세 카드(`state.librarySkillId`), 3열 보유 술식 타일 순서다. 장착은 기존 `quick-equip-skill`을 쓰고, 다른 칸에 있는 술식이면 두 칸이 자리를 바꾼다. 해독 탭은 `getLibrarySnapshot().visibleDecode`만 타일로 보여 주고, 다음 레벨 예고 1줄과 스킬북 안내 1줄을 붙인다.
-- **각인 전승 (`renderWorkshop.js`)**: 위는 대상 장비 띠와 소켓 패널(`state.workshopGearUid`), 아래는 각인 보관함 4열과 상세(`state.workshopEngUid`)다. 걸러지거나 사라진 uid는 무시하고 화면의 첫 장비를 쓴다. 가방의 `각인 공방 →`은 `data-gear-uid`로 보던 장비를 바로 연다.
+- **마법 도서관 (`renderTown.js`)**: 두 탭 모두 한 화면이다. 편성 탭은 2×2 슬롯(`state.selectedSkillSlot`), 선택한 술식의 상세 카드(`state.selectedLibrarySkillId`), 3열 보유 술식 타일 순서다. 장착은 기존 `quick-equip-skill`을 쓰고, 다른 칸에 있는 술식이면 두 칸이 자리를 바꾼다. 해독 탭은 `getLibrarySnapshot().visibleDecode`만 타일로 보여 주고, 다음 레벨 예고 1줄과 스킬북 안내 1줄을 붙인다.
+- **각인 전승 (`renderWorkshop.js`)**: 위는 대상 장비 띠와 소켓 패널(`state.selectedWorkshopGearUid`), 아래는 각인 보관함 4열과 상세(`state.selectedWorkshopEngUid`)다. 걸러지거나 사라진 uid는 무시하고 화면의 첫 장비를 쓴다. 가방의 `각인 공방 →`은 `data-gear-uid`로 보던 장비를 바로 연다.
 - **확률 표기 (`gearSlots.js`)**: 치명타율·회피율은 스탯 칸에서 빼고 `치명타율 총 +N%` 한 줄로 합쳤다. 출처가 둘 이상일 때만 `연산 +4 효과 +2% · 각인·패시브 +4%`로 나눠 적는다. 교체 비교도 같다.
 - **공용 헬퍼 (`gearSlots.js`)**: `renderKeepingScroll`은 `data-scroll-key`가 같은 영역의 스크롤을 다시 그린 뒤에도 유지한다. `getEngravingLook`은 가방과 공방이 함께 쓴다.
 - **핸들러 (`main.js`)**: `select-library-slot`, `select-library-skill`, `select-workshop-gear`, `select-workshop-eng`를 추가했다. `socket-eng`는 버튼의 `data-eng-uid`를 읽는다. `equip-skill-select` change 핸들러는 삭제했다.
-- **검증**: 신규 `tests/stage7_4_pickers.test.js`(6개)를 포함해 `npm test` 116개가 통과했다. Chromium `320×640`, `375×667`, `390×844`에서 두 화면 모두 페이지 가로·세로 넘침이 없었다. 상세를 연 작은 화면이나 술식·각인이 많을 때는 타일 영역 안에서만 스크롤된다. 주소창이 보이는 `360×570`에서도 장착·해독·전승 버튼이 하단 메뉴에 가려지지 않는다.
+- **검증**: 신규 `tests/stage7_4_pickers.test.js`(6개)를 포함해 당시 `npm test` 116개가 통과했다. Chromium `320×640`, `375×667`, `390×844`에서 두 화면 모두 페이지 가로·세로 넘침이 없었다. 상세를 연 작은 화면이나 술식·각인이 많을 때는 타일 영역 안에서만 스크롤된다. 주소창이 보이는 `360×570`에서도 장착·해독·전승 버튼이 하단 메뉴에 가려지지 않는다.
 
 # Stage 7-3 격자 가방 & 양방향 스탯 인스펙터 완료
 

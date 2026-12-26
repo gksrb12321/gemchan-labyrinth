@@ -352,7 +352,7 @@ test('Decode tab hides books and future names, inventory enables reading only in
   assert.match(box.innerHTML, /📘 희귀 스킬북은 가방에서/);
   assert.doesNotMatch(box.innerHTML, /learn-skill|스파크 탭|플레어 노바|해독 완료/);
   s.lv = 2;
-  s.librarySkillId = 'spark_tap';
+  s.selectedLibrarySkillId = 'spark_tap';
   renderTownView(box, s, data);
   assert.match(box.innerHTML, /data-skill-id="spark_tap" disabled/);
   assert.doesNotMatch(box.innerHTML, /파쇄의 창|플레어 노바/);

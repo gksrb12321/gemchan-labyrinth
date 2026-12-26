@@ -4,8 +4,8 @@
  * 'enhance' (+1~+10 & fracture repair) | 'engrave' (socket / unsocket / purify) | 'mutate' | 'expand' (slot +1)
  *
  * Every sub-view is one screen: pick a piece from the grid, then work in a single card that shows only what
- * that step needs. state.workshopGearUid is the gear (shared by enhance, engrave and expand),
- * state.workshopEngUid the open engraving (in storage or in the gear), state.workshopRecipeIdx the recipe.
+ * that step needs. state.selectedWorkshopGearUid is the gear (shared by enhance, engrave and expand),
+ * state.selectedWorkshopEngUid the open engraving (in storage or in the gear), state.workshopRecipeIdx the recipe.
  * A uid that is filtered out or gone is ignored.
  */
 
@@ -143,7 +143,7 @@ function getGearSelection(state, data) {
   const shown = all
     .filter((g) => activeSlot === 'all' || data.gearsById[g.id].slot === activeSlot)
     .sort((x, y) => isEquipped(y) - isEquipped(x));
-  const gear = shown.find((g) => g.uid === state.workshopGearUid) || shown[0] || null;
+  const gear = shown.find((g) => g.uid === state.selectedWorkshopGearUid) || shown[0] || null;
   return { activeSlot, all, shown, gear };
 }
 
@@ -351,8 +351,8 @@ function renderEngrave(state, data) {
   const selection = getGearSelection(state, data);
   const { shown, gear, activeSlot } = selection;
   const storage = state.engravingsBag.filter((e) => Boolean(data.engravingsById[e.id]));
-  const picked = storage.find((e) => e.uid === state.workshopEngUid) || null;
-  const opened = gear?.engravings.find((e) => e.uid === state.workshopEngUid) || null;
+  const picked = storage.find((e) => e.uid === state.selectedWorkshopEngUid) || null;
+  const opened = gear?.engravings.find((e) => e.uid === state.selectedWorkshopEngUid) || null;
 
   const storageHtml = `
     <div class="section-line"><strong>각인 보관함 ${storage.length}개</strong><span>${picked ? '' : '각인을 누르면 전승할 수 있어~'}</span></div>

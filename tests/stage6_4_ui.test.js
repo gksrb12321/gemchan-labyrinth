@@ -108,7 +108,7 @@ test('Town renders only the selected facility tab and protects equipped gear fro
   const s = createInitialState(data);
   s.lv = 2; // First ordinary decode becomes visible.
   s.inventoryGear.push({ ...s.inventoryGear[0], uid: 'spare' });
-  s.librarySkillId = 'spark_tap'; // The decode button is in the card of the picked book
+  s.selectedLibrarySkillId = 'spark_tap'; // The decode button is in the card of the picked book
   for (const [facility, sub, first, second] of [
     ['shop', 'tools', /data-shop-id="shop_potion"/, /data-shop-id="shop_stabilizer"/],
     ['library', 'decode', /data-action="select-library-slot"/, /data-action="learn-skill"/],
@@ -129,7 +129,7 @@ test('Town renders only the selected facility tab and protects equipped gear fro
 test('Workshop lobby routes to four distinct screens and quotes the selected gear level', () => {
   const s = createInitialState(data);
   s.townFacility = 'workshop';
-  s.workshopEngUid = s.engravingsBag[0].uid; // The transfer button belongs to a picked engraving
+  s.selectedWorkshopEngUid = s.engravingsBag[0].uid; // The transfer button belongs to a picked engraving
   const menu = render(renderTownView, s);
   const actions = { enhance: 'enhance-gear', engrave: 'socket-eng', mutate: 'synthesize-mut', expand: 'expand-slot' };
   for (const [sub, action] of Object.entries(actions)) {
