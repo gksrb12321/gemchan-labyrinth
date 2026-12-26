@@ -44,19 +44,29 @@ export function progressEngraving(ctx, engId, amount = 1) {
         eng.state = 'overcome';
         clampVitals(state, data);
         addLog(combat, `🌟 [${db.name}] 실전 극복 완료! 저주 소멸 + 강화 옵션 100% 유지!`, 'c-gold');
-        emitGem(
-          'happy',
-          pickDialogue(data, 'engrave_overcome', {
-            fallback: `후훗, [${db.name}] 저주 완벽하게 길들였어♡ 역시 이 천재 젬쨩님이지~`,
-          })
-        );
+        if (!ctx.isPreview) {
+          emitGem(
+            'happy',
+            pickDialogue(data, 'engrave_overcome', {
+              fallback: `후훗, [${db.name}] 저주 완벽하게 길들였어♡ 역시 이 천재 젬쨩님이지~`,
+            })
+          );
+        }
       }
     }
   }
 }
 
 export function registerCombatHooks(bus, actions) {
-  const { applyPlayerDamage, dealEnemyDamage, grantBonusAp } = actions;
+  const {
+    applyPlayerDamage,
+    dealEnemyDamage,
+    grantBonusAp,
+    chooseCombatBranch,
+    recordPreviewEffect,
+  } = actions;
+  const decideBranch = chooseCombatBranch || ((ctx, _key, chance) => ctx.rng() < chance);
+  const recordPreview = recordPreviewEffect || (() => {});
 
   // 1. onTurnStart (AP start bonuses/penalties & flag resets are centralized in combat.js beginPlayerTurn)
   bus.on(
@@ -149,7 +159,10 @@ export function registerCombatHooks(bus, actions) {
           addLog(combat, '🔕 [무음의 대심문관] 마법 2연속 감지! 즉시 침묵 반격(30)!', 'c-red');
           if (!st.silenceImmune) combat.playerSilenced = true;
           emitGem('panic', '으악! 마법 두 번 연속 썼다고 침묵 반격이 날아오잖아?! 물리 스킬 섞어 써!!');
-          applyPlayerDamage(ctx, 30, 'external_attack', meta.nextDepth);
+          applyPlayerDamage(ctx, 30, 'external_attack', meta.nextDepth, {
+            effectId: 'inquisitor_counter',
+            label: '무음 대심문관 침묵 반격',
+          });
         }
       }
 
@@ -162,6 +175,7 @@ export function registerCombatHooks(bus, actions) {
           !combat.chainFreeUsedThisTurn
         ) {
           combat.chainFreeReady = true;
+          recordPreview(ctx, { type: 'note', text: '다음 AP1 스킬 무료' });
           addLog(combat, '⚡ [광기의 연쇄] 유료 2회 시전! 다음 원가 AP 1 스킬 AP 0!', 'c-gold');
         }
         if (combat.skillsCastThisTurn >= 3 && !combat.madChainProgressedThisTurn) {
@@ -179,16 +193,28 @@ export function registerCombatHooks(bus, actions) {
         !combat.akashicBonusApNextTurn
       ) {
         combat.akashicBonusApNextTurn = true;
+        recordPreview(ctx, { type: 'note', text: '아카식 다음 턴 AP +1 예약' });
         addLog(combat, '★ [아카식 가속] 1턴 3회 시전 달성! 다음 턴 AP +1 예약!', 'c-gold');
       }
 
       if (mpSpent >= 14 && hasGear(state, 'spring_perpetual')) {
-        combat.calcGauge = Math.min(100, combat.calcGauge + 20);
+        const beforeCalc = combat.calcGauge;
+        combat.calcGauge = Math.min(100, beforeCalc + 20);
+        recordPreview(ctx, {
+          type: 'calc_gain',
+          source: 'spring_perpetual',
+          appliedGain: combat.calcGauge - beforeCalc,
+        });
         addLog(combat, '⏱️ [역류하는 영구 태엽] 고마나 소모 역류! 연산 +20!', 'c-cyan');
       }
 
       if ((skill.kind === 'physical' || convertedToPhys) && hasGear(state, 'brooch_spellblade')) {
         combat.nextMagicBonus = (combat.nextMagicBonus || 0) + 0.25;
+        recordPreview(ctx, {
+          type: 'next_magic_bonus',
+          source: 'brooch_spellblade',
+          amount: 0.25,
+        });
         addLog(combat, '🗡️ [마검사의 칼집 브로치] 다음 마법 위력 +25%!', 'c-cyan');
       }
 
@@ -197,6 +223,7 @@ export function registerCombatHooks(bus, actions) {
         if (hasGear(state, 'ribbon_gemchan') && !combat.ribbonKeepUsed) {
           combat.ribbonKeepUsed = true;
           combat.calcGauge = 100;
+          recordPreview(ctx, { type: 'note', text: '예비 리본 연산 100 유지' });
           addLog(combat, '🎀 [젬쨩의 예비 리본] 오버클럭 발동 후 연산 게이지 100 유지!!', 'c-gold');
         }
         if (
@@ -204,6 +231,7 @@ export function registerCombatHooks(bus, actions) {
           !findEquippedEngraving(state, 'mut_infinite_core')
         ) {
           combat.overclockExhaustNextTurn = true;
+          recordPreview(ctx, { type: 'note', text: '오버클럭 탈진 (다음 턴 AP -1)' });
         }
 
         if (hasGear(state, 'capacitor_overvolt') && combat.enemy.hp > 0) {
@@ -211,7 +239,12 @@ export function registerCombatHooks(bus, actions) {
           dealEnemyDamage(
             ctx,
             Math.max(1, Math.round(st.atk * 0.6)),
-            { kind: 'physical', label: '과전류 번개', isFollowUp: true },
+            {
+              kind: 'physical',
+              label: '과전류 번개',
+              isFollowUp: true,
+              source: 'capacitor_overvolt',
+            },
             meta.nextDepth
           );
         }
@@ -225,7 +258,7 @@ export function registerCombatHooks(bus, actions) {
     'onHit',
     (payload) => {
       const { ctx, dealt, isCrit, isFollowUp, appliedPoison, isTelegraphed } = payload;
-      const { state, data, combat, addLog, emitGem, rng } = ctx;
+      const { state, data, combat, addLog, emitGem } = ctx;
       const st = getEffectiveStats(state, data);
 
       if (!isCrit && !isFollowUp) {
@@ -233,7 +266,10 @@ export function registerCombatHooks(bus, actions) {
           const before = state.mp;
           state.mp = Math.max(0, state.mp - 4);
           const lost = before - state.mp;
-          if (lost > 0) addLog(combat, `💜 [불안정한 증폭] 비치명타 반동! MP -${lost}`, 'c-purple');
+          if (lost > 0) {
+            recordPreview(ctx, { type: 'note', text: `불안정한 증폭 비치명 MP -${lost}` });
+            addLog(combat, `💜 [불안정한 증폭] 비치명타 반동! MP -${lost}`, 'c-purple');
+          }
         }
       }
 
@@ -243,7 +279,7 @@ export function registerCombatHooks(bus, actions) {
       const fs = findEquippedEngraving(state, 'frost_shackle');
       if (fs && !isFollowUp && !combat.enemyWeakened && combat.enemy.hp > 0) {
         const chance = fs.state === 'purified' ? 0.15 : 0.3;
-        if (rng() < chance) {
+        if (decideBranch(ctx, 'frost_shackle', chance, { label: '서리의 족쇄' })) {
           combat.enemyWeakened = true;
           addLog(combat, '❄️ [서리의 족쇄] 적의 다음 턴 공격력 -30% 약화!', 'c-cyan');
         }
@@ -255,12 +291,28 @@ export function registerCombatHooks(bus, actions) {
         const stacks = ti.state === 'purified' ? 1 : 2;
         combat.enemy.poison = (combat.enemy.poison || 0) + stacks;
         totalPoisonApplied += stacks;
+        recordPreview(ctx, { type: 'enemy_poison_added', source: 'toxin_inject', stacks });
         addLog(combat, `☠️ [독소 주입] 적에게 독 +${stacks}중첩!`, 'c-green');
       }
 
       if (totalPoisonApplied > 0 && hasGear(state, 'wand_venom') && !isFollowUp && combat.enemy.hp > 0) {
         const bonusDmg = Math.max(1, Math.round(st.atk * 0.3));
-        combat.enemy.hp = Math.max(0, combat.enemy.hp - bonusDmg);
+        const hpBefore = combat.enemy.hp;
+        const hpLoss = Math.min(hpBefore, bonusDmg);
+        combat.enemy.hp = Math.max(0, hpBefore - bonusDmg);
+        recordPreview(ctx, {
+          type: 'enemy_hit',
+          source: 'wand_venom',
+          kind: 'status',
+          critRate: 0,
+          isCrit: false,
+          forced: false,
+          hpDamage: hpLoss,
+          absorbed: 0,
+          reflected: 0,
+          reason: 'wand_venom',
+          label: '독액 응축 완드',
+        });
         addLog(combat, `🧪 [독액 응축 완드] 상태이상 추가 피해 -${bonusDmg}!`, 'c-green');
       }
 
@@ -268,13 +320,22 @@ export function registerCombatHooks(bus, actions) {
         let healMult = hasActiveCursePenalty(state, data, 'pain_circuit') ? 0.5 : 1.0;
         if (combat.furnaceFieldActive) healMult *= 0.6;
         const heal = Math.max(1, Math.round(dealt * 0.1 * healMult));
-        state.hp = Math.min(st.maxHp, state.hp + heal);
+        const beforeHp = state.hp;
+        state.hp = Math.min(st.maxHp, beforeHp + heal);
+        const actualHeal = Math.max(0, state.hp - beforeHp);
+        recordPreview(ctx, {
+          type: 'player_heal',
+          source: 'bracelet_leech',
+          amount: actualHeal,
+          raw: heal,
+        });
         addLog(combat, `🩸 [흡혈 가시 팔찌] 상태이상 대상 흡혈 HP +${heal}`, 'c-green');
       }
 
       // B2F: spore_vine reflects poison
       if (combat.enemy.passive === 'spore_reflect_poison' && !isFollowUp && combat.enemy.hp > 0) {
         combat.playerPoison += 1;
+        recordPreview(ctx, { type: 'note', text: '포자 반사 내 독 +1' });
         addLog(combat, '🍄 [포자 반사] 덩굴이 독 포자 +1중첩을 뿜었다!', 'c-purple');
       }
 
@@ -287,6 +348,7 @@ export function registerCombatHooks(bus, actions) {
       ) {
         combat.enemy.berserk = true;
         combat.enemy.poison = 0;
+        recordPreview(ctx, { type: 'note', text: '시험관 키메라 폭주 (적 독 제거)' });
         addLog(combat, '🔥 [시험관 키메라] 독을 흡수하고 폭주 돌입! 공격력 1.75배!', 'c-red');
         emitGem('panic', '어, 어라?! 시험관 깨뜨렸더니 독 빨아먹고 폭주했잖아?! 결계 단단히 쳐!');
       }
@@ -369,7 +431,10 @@ export function registerCombatHooks(bus, actions) {
           'blade',
           '✨ 치명타 보너스! AP +1 페이백!'
         );
-        if (gained > 0) combat.bladeCritApUsedThisTurn = true;
+        if (gained > 0) {
+          combat.bladeCritApUsedThisTurn = true;
+          recordPreview(ctx, { type: 'note', text: '치명타 AP +1' });
+        }
       }
 
       if (hasGear(state, 'rapier_flash') && !isFollowUp && !combat.rapierCritApUsedThisTurn) {
@@ -378,13 +443,17 @@ export function registerCombatHooks(bus, actions) {
           'rapier_flash',
           '⚔️ [섬광의 마검사 세검] 치명타 발동! AP +1!'
         );
-        if (gained > 0) combat.rapierCritApUsedThisTurn = true;
+        if (gained > 0) {
+          combat.rapierCritApUsedThisTurn = true;
+          recordPreview(ctx, { type: 'note', text: '치명타 AP +1' });
+        }
       }
 
       const fe = findEquippedEngraving(state, 'flame_engrave');
       if (fe && combat.enemy.hp > 0) {
         const stacks = fe.state === 'purified' ? 2 : 3;
         combat.enemy.burn = (combat.enemy.burn || 0) + stacks;
+        recordPreview(ctx, { type: 'enemy_burn_added', source: 'flame_engrave', stacks });
         addLog(combat, `🔥 [화염 각인] 치명타 점화! 적 화상 +${stacks}중첩!`, 'c-amber');
       }
 
@@ -392,7 +461,11 @@ export function registerCombatHooks(bus, actions) {
       if (bf && !isFollowUp && combat.enemy.hp > 0) {
         const ratio = bf.state === 'purified' ? 0.225 : 0.45;
         progressEngraving(ctx, 'blade_flash', 1);
-        const triggers = hasGear(state, 'book_bug_notes') && rng() < 0.25 ? 2 : 1;
+        const triggers =
+          hasGear(state, 'book_bug_notes') &&
+          decideBranch(ctx, 'book_bug_notes', 0.25, { label: '결함의 주석서' })
+            ? 2
+            : 1;
         if (triggers === 2) addLog(combat, '📕 [금서: 결함의 주석서] 각인 트리거 2회 연쇄 발동!!', 'c-gold');
         for (let t = 0; t < triggers; t += 1) {
           if (combat.enemy.hp <= 0) break;
@@ -400,7 +473,7 @@ export function registerCombatHooks(bus, actions) {
           dealEnemyDamage(
             ctx,
             Math.max(1, Math.round(st.atk * ratio)),
-            { kind: 'physical', label: '번개 추가타', isFollowUp: true },
+            { kind: 'physical', label: '번개 추가타', isFollowUp: true, source: 'blade_flash' },
             meta.nextDepth
           );
         }
@@ -455,12 +528,20 @@ export function registerCombatHooks(bus, actions) {
     (payload) => {
       const { ctx, amount } = payload;
       const { state, combat, addLog } = ctx;
-      triggerPainCircuit(ctx);
+      triggerPainCircuit(ctx, recordPreview);
       progressEngraving(ctx, 'overload', 1);
 
       if (hasGear(state, 'vestment_blood') && amount > 0) {
         const gain = Math.max(1, Math.round(amount * 1.5));
         combat.shield += gain;
+        recordPreview(ctx, {
+          type: 'other_event',
+          id: 'vestment_blood',
+          kind: 'shield',
+          label: '피의 계약 예복',
+          shieldGain: gain,
+          text: `피의 계약 예복 보호막 +${gain}`,
+        });
         addLog(combat, `🩸 [피의 계약 예복] 자해 피해 전환 → 보호막 +${gain}!`, 'c-cyan');
       }
     },
@@ -484,7 +565,13 @@ export function registerCombatHooks(bus, actions) {
           dealEnemyDamage(
             ctx,
             blocked,
-            { kind: 'physical', label: '반사 성채 고정 반사', isFollowUp: true, ignoreDef: true },
+            {
+              kind: 'physical',
+              label: '반사 성채 고정 반사',
+              isFollowUp: true,
+              ignoreDef: true,
+              source: 'mut_reflect_citadel',
+            },
             meta.nextDepth
           );
         } else if (hasGear(state, 'plate_mirror') && combat.enemy.hp > 0) {
@@ -493,20 +580,27 @@ export function registerCombatHooks(bus, actions) {
           dealEnemyDamage(
             ctx,
             ref,
-            { kind: 'physical', label: '거울 흉갑 반사', isFollowUp: true, ignoreDef: true },
+            {
+              kind: 'physical',
+              label: '거울 흉갑 반사',
+              isFollowUp: true,
+              ignoreDef: true,
+              source: 'plate_mirror',
+            },
             meta.nextDepth
           );
         }
       }
 
       if (sourceType !== 'self_curse' && payload.amount > 0) {
-        triggerPainCircuit(ctx);
+        triggerPainCircuit(ctx, recordPreview);
       }
 
       if (state.hp <= 0 && !combat.charmReviveUsed && hasGear(state, 'charm_phase')) {
         combat.charmReviveUsed = true;
         state.hp = 1;
         combat.shield += 25;
+        recordPreview(ctx, { type: 'charm_revive', shieldGain: 25 });
         addLog(combat, '✨ [응급 위상 부적] 치명 피해 생존! HP 1 유지 + 보호막 25!', 'c-gold');
         emitGem('panic', '히익! 죽을 뻔했는데 응급 위상 부적이 살려 줬어!! 지금 반격해!!');
       }
@@ -554,14 +648,26 @@ export function registerCombatHooks(bus, actions) {
           dealEnemyDamage(
             ctx,
             Math.max(1, Math.round(st.atk * 0.6)),
-            { kind: 'physical', forceCrit: true, label: '섬광 번개 1타', isFollowUp: true },
+            {
+              kind: 'physical',
+              forceCrit: true,
+              label: '섬광 번개 1타',
+              isFollowUp: true,
+              source: 'mut_flash_break',
+            },
             meta.nextDepth
           );
           if (combat.enemy.hp > 0) {
             dealEnemyDamage(
               ctx,
               Math.max(1, Math.round(st.atk * 0.6)),
-              { kind: 'physical', forceCrit: true, label: '섬광 번개 2타', isFollowUp: true },
+              {
+                kind: 'physical',
+                forceCrit: true,
+                label: '섬광 번개 2타',
+                isFollowUp: true,
+                source: 'mut_flash_break',
+              },
               meta.nextDepth
             );
           }
@@ -571,13 +677,24 @@ export function registerCombatHooks(bus, actions) {
         if (cb && combat.enemy.hp > 0) {
           const mult = cb.state === 'purified' ? 0.5 : 1.0;
           const calcGain = Math.round(20 * mult);
-          combat.calcGauge = Math.min(100, combat.calcGauge + calcGain);
+          const beforeCalc = combat.calcGauge;
+          combat.calcGauge = Math.min(100, beforeCalc + calcGain);
+          recordPreview(ctx, {
+            type: 'calc_gain',
+            source: 'counter_barrier',
+            appliedGain: combat.calcGauge - beforeCalc,
+          });
           addLog(combat, `🛡️⚡ [역류의 방벽] 보호막 파괴 반격! 연산 +${calcGain}`, 'c-cyan');
           progressEngraving(ctx, 'counter_barrier', 1);
           dealEnemyDamage(
             ctx,
             Math.max(1, Math.round(st.atk * 0.8 * mult)),
-            { kind: 'physical', label: '역류 방벽 반격', isFollowUp: true },
+            {
+              kind: 'physical',
+              label: '역류 방벽 반격',
+              isFollowUp: true,
+              source: 'counter_barrier',
+            },
             meta.nextDepth
           );
         }
@@ -635,12 +752,14 @@ export function registerCombatHooks(bus, actions) {
           siphon.state = 'overcome';
           clampVitals(state, data);
           addLog(combat, '🌟 [마나 착취] 휴식 없이 3연전 승리! 실전 극복 완료!', 'c-gold');
-          emitGem(
-            'happy',
-            pickDialogue(data, 'engrave_overcome', {
-              fallback: '휴식 없이 3연전 컷! [마나 착취] 저주도 완벽히 찢어 버렸지♡',
-            })
-          );
+          if (!ctx.isPreview) {
+            emitGem(
+              'happy',
+              pickDialogue(data, 'engrave_overcome', {
+                fallback: '휴식 없이 3연전 컷! [마나 착취] 저주도 완벽히 찢어 버렸지♡',
+              })
+            );
+          }
         }
       }
 
@@ -704,43 +823,88 @@ export function registerCombatHooks(bus, actions) {
       if (hasGear(state, 'coat_cryo') && state.mp >= 10) {
         const bonusSh = Math.floor(state.mp / 10) * 2;
         combat.shield += bonusSh;
+        recordPreview(ctx, {
+          type: 'other_event',
+          id: 'coat_cryo',
+          kind: 'shield',
+          label: '냉동 서고의 외투',
+          shieldGain: bonusSh,
+          text: `냉동 서고의 외투 보호막 +${bonusSh}`,
+        });
         addLog(combat, `❄️ [냉동 서고의 외투] 잔여 마력 결빙 → 보호막 +${bonusSh}!`, 'c-cyan');
       }
 
       // B7F Ash Pyro heals from player's burn stacks!
       if (combat.enemy.passive === 'burn_siphon_heal' && combat.playerBurn > 0 && combat.enemy.hp > 0) {
         const heal = combat.playerBurn * 8;
-        combat.enemy.hp = Math.min(combat.enemy.maxHp, combat.enemy.hp + heal);
+        const beforeEhp = combat.enemy.hp;
+        combat.enemy.hp = Math.min(combat.enemy.maxHp, beforeEhp + heal);
+        const actualHeal = Math.max(0, combat.enemy.hp - beforeEhp);
+        recordPreview(ctx, {
+          type: 'other_event',
+          id: 'burn_siphon_heal',
+          kind: 'enemy_heal',
+          label: '재의 방화마 회복',
+          enemyHeal: actualHeal,
+          rawHeal: heal,
+          text: `재의 방화마 회복 HP +${actualHeal}`,
+        });
         addLog(combat, `🔥 [재의 방화마] 내 화상을 흡수해 HP +${heal} 회복!`, 'c-amber');
       }
 
       const pa = findEquippedEngraving(state, 'mut_plague_alchemist');
       if (pa && combat.playerPoison > 0 && combat.enemy.hp > 0) {
-        combat.enemy.poison = (combat.enemy.poison || 0) + combat.playerPoison;
-        addLog(combat, `★ [역병의 연금술사] 내 독 ${combat.playerPoison}중첩을 적에게 복사 전염!`, 'c-gold');
+        const copied = combat.playerPoison;
+        combat.enemy.poison = (combat.enemy.poison || 0) + copied;
+        recordPreview(ctx, {
+          type: 'other_event',
+          id: 'mut_plague_alchemist',
+          kind: 'poison_copy',
+          label: '역병의 연금술사',
+          poisonCopied: copied,
+          text: `내 독 ${copied}중첩 적에게 복사`,
+        });
+        addLog(combat, `★ [역병의 연금술사] 내 독 ${copied}중첩을 적에게 복사 전염!`, 'c-gold');
       }
 
       if (hasActiveCursePenalty(state, data, 'overload') && state.hp > 0) {
         const selfDmg = Math.max(1, Math.round(st.maxHp * 0.06));
-        applyPlayerDamage(ctx, selfDmg, 'self_curse', meta.nextDepth);
+        applyPlayerDamage(ctx, selfDmg, 'self_curse', meta.nextDepth, {
+          effectId: 'overload',
+          label: '과부하',
+        });
       }
 
       if (hasActiveCursePenalty(state, data, 'mad_chain') && state.mp < 12 && state.hp > 0) {
         addLog(combat, '💜 [광기의 연쇄] MP 12 미만 — 반동 자해!', 'c-purple');
-        applyPlayerDamage(ctx, 6, 'self_curse', meta.nextDepth);
+        applyPlayerDamage(ctx, 6, 'self_curse', meta.nextDepth, {
+          effectId: 'mad_chain',
+          label: '광기의 연쇄',
+        });
       }
 
       if (hasActiveCursePenalty(state, data, 'flame_engrave') && combat.turn % 2 === 0 && state.hp > 0) {
         combat.playerBurn += 1;
+        recordPreview(ctx, { type: 'flame_engrave_burn', stacks: 1 });
         addLog(combat, '🔥 [화염 각인] 저주 발동 — 본인 화상 +1중첩!', 'c-amber');
       }
 
       const mpMut = findEquippedEngraving(state, 'mut_perpetual');
       if (mpMut && state.hp > 0) {
         const selfDmg = Math.max(1, Math.round(st.maxHp * 0.04));
-        applyPlayerDamage(ctx, selfDmg, 'self_curse', meta.nextDepth);
+        applyPlayerDamage(ctx, selfDmg, 'self_curse', meta.nextDepth, {
+          effectId: 'mut_perpetual',
+          label: '영구기관',
+        });
         state.mp = Math.min(st.maxMp, state.mp + 12);
         combat.calcGauge = Math.min(100, combat.calcGauge + 25);
+        recordPreview(ctx, {
+          type: 'other_event',
+          id: 'mut_perpetual_fuel',
+          kind: 'fuel',
+          label: '영구기관 연료화',
+          text: '폭주하는 영구기관 MP +12 · 연산 +25',
+        });
         addLog(combat, '★ [폭주하는 영구기관] 자해 연료화! MP +12, 연산 +25!', 'c-gold');
       }
     },
@@ -748,7 +912,7 @@ export function registerCombatHooks(bus, actions) {
   );
 }
 
-function triggerPainCircuit(ctx) {
+function triggerPainCircuit(ctx, recordPreview = null) {
   const { state, data, combat, addLog } = ctx;
   const pc = findEquippedEngraving(state, 'pain_circuit');
   if (!pc) return;
@@ -757,6 +921,14 @@ function triggerPainCircuit(ctx) {
   const mpGain = Math.round(8 * mult);
   const calcGain = Math.round(15 * mult);
   state.mp = Math.min(st.maxMp, state.mp + mpGain);
-  combat.calcGauge = Math.min(100, combat.calcGauge + calcGain);
+  const beforeCalc = combat.calcGauge;
+  combat.calcGauge = Math.min(100, beforeCalc + calcGain);
+  if (recordPreview) {
+    recordPreview(ctx, {
+      type: 'calc_gain',
+      source: 'pain_circuit',
+      appliedGain: combat.calcGauge - beforeCalc,
+    });
+  }
   addLog(combat, `💜 [고통의 회로] 역이용 발동! MP +${mpGain}, 연산 +${calcGain}`, 'c-purple');
 }

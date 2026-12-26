@@ -11,7 +11,9 @@ import {
   getEffectiveSkillCost,
   getEnemyIntent,
   getOmegaPhase,
+  previewEndTurnDots,
   previewEnemyIncomingDamage,
+  previewPlayerSkillEffect,
 } from '../engine/combat.js';
 import { getCodexMasteryBonus } from '../engine/codex.js';
 import { findEquippedEngraving, getActiveCurseCount, hasGear } from '../engine/state.js';
@@ -19,11 +21,255 @@ import { hydrateMobArt, renderMobArtHtml } from './assets.js';
 
 const KIND_LABELS = { magic: '마법', physical: '물리', defense: '방어', utility: '보조' };
 
+function formatSkillPreview(p) {
+  if (!p) return '';
+  if (!p.ok) {
+    const reasonText =
+      p.reason === 'frozen'
+        ? '❄️ 동결 봉인'
+        : p.reason === 'silenced'
+          ? '🔕 침묵 봉인'
+          : p.reason === 'cost'
+            ? p.lackAp && p.lackMp
+              ? 'AP·MP 부족'
+              : p.lackAp
+                ? 'AP 부족'
+                : 'MP 부족'
+            : p.reason === 'not_equipped'
+              ? '미장착'
+              : '사용 불가';
+    return `<div class="skill-preview is-blocked"><span class="sp-chip sp-muted">${reasonText}</span></div>`;
+  }
+
+  const chips = [];
+  const mainHits = p.hits.filter((h) => h.source === 'main');
+  const extraHits = p.hits.filter((h) => h.source !== 'main');
+
+  if (p.reflected > 0) {
+    chips.push(`<span class="sp-chip sp-danger">⚠️반사 · 내 HP −${p.reflected}</span>`);
+  } else if (p.kind === 'defense') {
+    chips.push(`<span class="sp-chip sp-shield">🛡️ +${p.shieldGain}</span>`);
+  } else if (p.kind === 'utility') {
+    if (p.calcGain > 0) {
+      chips.push(`<span class="sp-chip sp-util">⚡ 연산 +${p.calcGain}</span>`);
+    } else if (p.calcAfter !== p.calcBefore) {
+      chips.push(`<span class="sp-chip sp-util">⚡ 연산 ${p.calcBefore}→${p.calcAfter}</span>`);
+    }
+  } else if (mainHits.length > 0) {
+    const allEvaded = mainHits.every((h) => h.reason === 'evaded');
+    const allForcedCrit = mainHits.every((h) => h.forced);
+    const dmgCls = p.isOverclock ? 'sp-chip sp-overclock' : 'sp-chip sp-dmg';
+    const ico = p.isOverclock ? '⚡' : '⚔️';
+    if (allEvaded) {
+      chips.push(`<span class="sp-chip sp-muted">💨 회피됨 0</span>`);
+    } else if (mainHits.length === 1) {
+      const label = allForcedCrit ? `확정 치명 ${p.mainDamage}` : `${p.mainDamage}`;
+      chips.push(`<span class="${dmgCls}">${ico} ${label}</span>`);
+    } else {
+      const vals = mainHits.map((h) => h.hpDamage);
+      const allSame = vals.every((v) => v === vals[0]);
+      const expr = allSame
+        ? `${vals[0]}×${vals.length} (총 ${p.mainDamage})`
+        : `${vals.join('+')} (총 ${p.mainDamage})`;
+      chips.push(`<span class="${dmgCls}">${ico} ${expr}</span>`);
+    }
+  }
+
+  if (p.shieldAbsorbed > 0) {
+    chips.push(`<span class="sp-chip sp-shield">보호막 ${p.shieldAbsorbed} 흡수</span>`);
+  }
+  if (extraHits.length > 0) {
+    chips.push(`<span class="sp-chip sp-crit">+추가타 ${p.extraDamage} (총 ${p.totalDamage})</span>`);
+  }
+  if (p.critCase) {
+    const pct = Math.round(p.critCase.critRate * 100);
+    chips.push(
+      `<span class="sp-chip sp-crit">${p.critCase.label} ${p.critCase.totalDamage} (${pct}%)</span>`
+    );
+  }
+  if (p.mpRestore > 0) {
+    chips.push(`<span class="sp-chip sp-util">MP +${p.mpRestore}</span>`);
+  }
+  if (p.poisonAdded > 0) {
+    chips.push(`<span class="sp-chip sp-util">적 독 +${p.poisonAdded}</span>`);
+  }
+  if (p.burnAdded > 0) {
+    chips.push(`<span class="sp-chip sp-overclock">적 화상 +${p.burnAdded}</span>`);
+  }
+  if (p.enemyCalcDrained > 0) {
+    chips.push(`<span class="sp-chip sp-util">적 연산 −${p.enemyCalcDrained}</span>`);
+  }
+  if (p.hpRestored > 0) {
+    chips.push(`<span class="sp-chip sp-util">HP +${p.hpRestored}</span>`);
+  }
+  if (p.kind !== 'utility') {
+    if (p.isOverclock) {
+      chips.push(`<span class="sp-chip sp-overclock">연산 ${p.calcBefore}→${p.calcAfter}</span>`);
+    } else if (p.calcGain > 0) {
+      chips.push(`<span class="sp-chip sp-util">연산 +${p.calcGain}</span>`);
+    }
+  }
+  if (p.enemyHpAfter <= 0) {
+    chips.push(`<span class="sp-chip sp-kill">🏆 처치 예정</span>`);
+  }
+  for (const n of p.notes || []) {
+    const cls = n.includes('반격') || n.includes('탈진') ? 'sp-chip sp-danger' : 'sp-chip sp-sub';
+    chips.push(`<span class="${cls}">${n}</span>`);
+  }
+  for (const c of p.conditional || []) {
+    chips.push(`<span class="sp-chip sp-muted">${c}</span>`);
+  }
+
+  return `<div class="skill-preview${p.isOverclock ? ' is-overclock' : ''}">${chips.join('')}</div>`;
+}
+
+function formatEndTurnDotPills(dotPrev) {
+  if (!dotPrev) return { playerPillHtml: '', enemyPillHtml: '' };
+
+  let playerPillHtml = '';
+  if (dotPrev.player.total > 0 || dotPrev.isLethal || dotPrev.mayBeLethal) {
+    const isBurnOnly =
+      dotPrev.player.parts.length > 0 &&
+      dotPrev.player.parts.every((part) => part.id === 'player_burn');
+    const icon = isBurnOnly ? '🔥' : '☠️';
+    const partsText = dotPrev.player.parts
+      .map((part) =>
+        part.mistAdded > 0
+          ? `${part.label} ${part.amount}(기존 ${part.baseStacks}+안개 ${part.mistAdded})`
+          : `${part.label} ${part.amount}`
+      )
+      .join(' · ');
+    const cls =
+      dotPrev.isLethal || dotPrev.mayBeLethal || dotPrev.wouldReachZero
+        ? 'badge b-danger dot-pill'
+        : 'badge b-curse dot-pill';
+    const tag = dotPrev.isLethal
+      ? ' · 사망 위험'
+      : dotPrev.mayBeLethal
+        ? ' · 사망 가능'
+        : dotPrev.reviveUsed
+          ? ' · 부적 생존'
+          : '';
+    const detail = partsText ? ` (${partsText})` : dotPrev.lethalReason ? ` (${dotPrev.lethalReason})` : '';
+    playerPillHtml = `<span class="${cls}">${icon} 턴 종료 나 -${dotPrev.player.total}${detail}${tag}</span>`;
+  }
+
+  let enemyPillHtml = '';
+  if (dotPrev.enemy.total > 0 || dotPrev.willKillEnemy || dotPrev.mayKillEnemy) {
+    const singleBurn =
+      dotPrev.enemy.parts.length === 1 && dotPrev.enemy.parts[0].id === 'enemy_burn';
+    const icon = singleBurn ? '🔥' : '☠️';
+    const partsText =
+      dotPrev.enemy.parts.length === 1
+        ? `${dotPrev.enemy.parts[0].label} ${dotPrev.enemy.parts[0].stacks}중첩`
+        : dotPrev.enemy.parts.map((part) => `${part.label} ${part.amount}`).join(' · ');
+    const cls =
+      dotPrev.willKillEnemy || dotPrev.mayKillEnemy
+        ? 'badge b-overclock dot-pill'
+        : 'badge b-good dot-pill';
+    const tag = dotPrev.willKillEnemy
+      ? ' · 처치 예정'
+      : dotPrev.mayKillEnemy
+        ? ' · 도트 처치 가능'
+        : '';
+    const detail = partsText ? ` (${partsText})` : '';
+    enemyPillHtml = `<span class="${cls}">${icon} 턴 종료 적 -${dotPrev.enemy.total}${detail}${tag}</span>`;
+  }
+
+  return { playerPillHtml, enemyPillHtml };
+}
+
+function formatEndTurnDots(dotPrev) {
+  if (!dotPrev) return '';
+  const hasContent =
+    dotPrev.player.total > 0 ||
+    dotPrev.enemy.total > 0 ||
+    dotPrev.otherEvents.length > 0 ||
+    dotPrev.nextEffects.length > 0 ||
+    dotPrev.conditional.length > 0 ||
+    dotPrev.branches.length > 1 ||
+    Boolean(dotPrev.preEnemyOutcome);
+  if (!hasContent) return '';
+
+  const lines = [];
+  if (dotPrev.player.total > 0) {
+    const pParts = dotPrev.player.parts
+      .map((part) => {
+        const mist =
+          part.mistAdded > 0 ? `(기존 ${part.baseStacks}+안개 ${part.mistAdded})` : '';
+        const excess = part.hpLoss < part.amount ? ` · 실제 HP −${part.hpLoss}` : '';
+        return `${part.label} ${part.amount}${mist}${excess}`;
+      })
+      .join(' / ');
+    lines.push(
+      `<div class="dot-line">내 피해 <strong class="mono">${dotPrev.player.total}</strong> · ${pParts}${
+        dotPrev.isLethal
+          ? ' <span class="badge b-danger">사망 위험</span>'
+          : dotPrev.mayBeLethal
+            ? ' <span class="badge b-danger">사망 가능</span>'
+            : dotPrev.reviveUsed
+              ? ' <span class="badge b-overclock">부적 생존</span>'
+              : ''
+      }</div>`
+    );
+  }
+  if (dotPrev.enemy.total > 0) {
+    const eParts = dotPrev.enemy.parts
+      .map((part) => {
+        const excess = part.hpLoss < part.amount ? ` · 실제 HP −${part.hpLoss}` : '';
+        return `${part.label} ${part.amount}${excess}`;
+      })
+      .join(' / ');
+    lines.push(
+      `<div class="dot-line">적 피해 <strong class="mono">${dotPrev.enemy.total}</strong> · ${eParts}${
+        dotPrev.willKillEnemy
+          ? ' <span class="badge b-overclock">처치 예정</span>'
+          : dotPrev.mayKillEnemy
+            ? ' <span class="badge b-overclock">도트 처치 가능</span>'
+            : ''
+      }</div>`
+    );
+  }
+  if (dotPrev.otherEvents.length > 0) {
+    const oText = dotPrev.otherEvents.map((ev) => ev.text).join(' · ');
+    lines.push(`<div class="dot-line muted">기타: ${oText}</div>`);
+  }
+  if (dotPrev.nextEffects.length > 0) {
+    lines.push(`<div class="dot-line c-amber">다음 효과: ${dotPrev.nextEffects.join(' · ')}</div>`);
+  }
+  if (dotPrev.branches.length > 1) {
+    const bText = dotPrev.branches
+      .map((br) => {
+        const pct = Math.round(br.probability * 100);
+        const res = br.isLethal
+          ? `패배(${br.lethalReason || '치명'})`
+          : br.willKillEnemy
+            ? '승리'
+            : `나 HP ${br.playerHpAfter}`;
+        return `[${br.label} ${pct}%] ${res}`;
+      })
+      .join(' | ');
+    lines.push(`<div class="dot-line muted">조건별 결과: ${bText}</div>`);
+  } else if (dotPrev.conditional.length > 0) {
+    lines.push(`<div class="dot-line muted">조건: ${dotPrev.conditional.join(' · ')}</div>`);
+  }
+
+  const boxCls = dotPrev.isLethal
+    ? 'incoming-preview dot-preview is-lethal'
+    : dotPrev.willKillEnemy
+      ? 'incoming-preview dot-preview is-safe'
+      : 'incoming-preview dot-preview is-dot';
+
+  return `<div class="${boxCls}" id="ui-dot-preview">${lines.join('')}</div>`;
+}
+
 export function renderCombatView(container, combatCtx) {
   const { state, data, combat } = combatCtx;
   const e = combat.enemy;
   const intent = getEnemyIntent(combat);
   const dmgPrev = previewEnemyIncomingDamage(state, data, combat);
+  const dotPrev = previewEndTurnDots(state, combat, data);
+  const { playerPillHtml, enemyPillHtml } = formatEndTurnDotPills(dotPrev);
   const masteryBonus = getCodexMasteryBonus(state, data, e.id);
   const ocAt = data.statsConfig.combatConstants.calcOverclockAt;
   const ocReady = combat.calcGauge >= ocAt;
@@ -44,6 +290,7 @@ export function renderCombatView(container, combatCtx) {
       const isSilenced = combat.playerSilenced && sk.kind === 'magic' && !hasPhysConvert;
       const cost = getEffectiveSkillCost(state, combat, sk, data);
       const disabled = isFrozen || isSilenced || combat.ap < cost.ap || state.mp < cost.mp;
+      const skillPrev = previewPlayerSkillEffect(state, combat, sk, data);
       const extraCls = isFrozen
         ? 'frozen-slot'
         : isSilenced
@@ -65,6 +312,7 @@ export function renderCombatView(container, combatCtx) {
             <span class="skill-cost">${statusLabel}</span>
           </div>
           <div class="skill-desc">[${kindTag}] ${sk.desc}</div>
+          ${formatSkillPreview(skillPrev)}
         </button>
       `;
     })
@@ -129,54 +377,89 @@ export function renderCombatView(container, combatCtx) {
           ? `<span class="badge b-danger">🧬 오메가 3P (내 저주 ${activeCurses}개 복사!)</span>`
           : '';
 
-  // Exact live incoming enemy damage preview panel!
+  // Exact live incoming enemy damage preview panel (uses post-DoT snapshot when battle continues)
   const warningsHtml =
     Array.isArray(dmgPrev.warnings) && dmgPrev.warnings.length > 0
       ? `<div class="status-row" style="margin-top: 4px;">${dmgPrev.warnings
           .map((w) => `<span class="badge b-danger">${w}</span>`)
           .join('')}</div>`
       : '';
+  const dotSummaryHtml = formatEndTurnDots(dotPrev);
   let incomingHtml = '';
-  if (dmgPrev.hasAttack) {
-    const previewCls = dmgPrev.isLethal
-      ? 'is-lethal'
-      : dmgPrev.hpDamage === 0
-        ? 'is-safe'
-        : 'is-danger';
-    const breakdownText =
-      dmgPrev.hpDamage === 0
-        ? `🛡️ 보호막 완전 방어! (🛡️ ${dmgPrev.shieldAbsorbed} 흡수 → ❤️ HP -0)`
-        : dmgPrev.shieldAbsorbed > 0
-          ? `🛡️ 보호막 ${dmgPrev.shieldAbsorbed} 흡수 → ❤️ <strong>HP -${dmgPrev.hpDamage}</strong>`
-          : `❤️ 내 HP 예상 피해: <strong>-${dmgPrev.hpDamage}</strong>${dmgPrev.rawDmg !== dmgPrev.mitigatedDmg ? ` <span class="muted">(원피해 ${dmgPrev.rawDmg} → 방어 적용)</span>` : ''}`;
-    const tagsHtml = dmgPrev.extraTags
-      .map((t) => `<span class="badge b-danger">${t}</span>`)
-      .join('');
-    incomingHtml = `
-      <div class="incoming-preview ${previewCls}" id="ui-incoming-preview">
-        <div class="incoming-top">
-          <span>💥 내 예상 피격: <strong class="mono">${dmgPrev.mitigatedDmg}</strong>${dmgPrev.isLethal ? ' <span class="badge b-danger">☠️ 치명 위험!</span>' : ''}</span>
-          <span class="mono muted">💨 회피 ${dmgPrev.dodgePct}%</span>
-        </div>
-        <div class="incoming-sub">${breakdownText}</div>
-        ${tagsHtml ? `<div class="status-row" style="margin-top: 4px;">${tagsHtml}</div>` : ''}
-        ${warningsHtml}
-      </div>
-    `;
-  } else {
-    const tagsHtml = dmgPrev.extraTags
-      .map((t) => `<span class="badge b-reflect">${t}</span>`)
-      .join('');
+  if (dotPrev.preEnemyOutcome === 'victory') {
     incomingHtml = `
       <div class="incoming-preview is-safe" id="ui-incoming-preview">
         <div class="incoming-top">
-          <span>🛡️ 이번 턴 직접 공격 없음 (예상 피격: <strong class="mono">0</strong>)</span>
+          <span>🏆 적 행동 전 승리 확정! (지속 피해로 처치 · 적 행동 취소)</span>
         </div>
-        ${tagsHtml ? `<div class="status-row" style="margin-top: 4px;">${tagsHtml}</div>` : ''}
-        ${warningsHtml}
       </div>
     `;
+  } else if (dotPrev.preEnemyOutcome === 'defeat') {
+    incomingHtml = `
+      <div class="incoming-preview is-lethal" id="ui-incoming-preview">
+        <div class="incoming-top">
+          <span>☠️ 적 행동 전 패배 확정 (${dotPrev.lethalReason || '지속 피해'})</span>
+        </div>
+      </div>
+    `;
+  } else {
+    const effectiveIncoming = dotPrev.incomingAfterDots || dmgPrev;
+    if (effectiveIncoming.hasAttack) {
+      const previewCls = effectiveIncoming.isLethal
+        ? 'is-lethal'
+        : effectiveIncoming.hpDamage === 0
+          ? 'is-safe'
+          : 'is-danger';
+      const breakdownText =
+        effectiveIncoming.hpDamage === 0
+          ? `🛡️ 보호막 완전 방어! (🛡️ ${effectiveIncoming.shieldAbsorbed} 흡수 → ❤️ HP -0)`
+          : effectiveIncoming.shieldAbsorbed > 0
+            ? `🛡️ 보호막 ${effectiveIncoming.shieldAbsorbed} 흡수 → ❤️ <strong>HP -${effectiveIncoming.hpDamage}</strong>`
+            : `❤️ 내 HP 예상 피해: <strong>-${effectiveIncoming.hpDamage}</strong>${effectiveIncoming.rawDmg !== effectiveIncoming.mitigatedDmg ? ` <span class="muted">(원피해 ${effectiveIncoming.rawDmg} → 방어 적용)</span>` : ''}`;
+      const tagsHtml = effectiveIncoming.extraTags
+        .map((t) => `<span class="badge b-danger">${t}</span>`)
+        .join('');
+      incomingHtml = `
+        <div class="incoming-preview ${previewCls}" id="ui-incoming-preview">
+          <div class="incoming-top">
+            <span>💥 내 예상 피격: <strong class="mono">${effectiveIncoming.mitigatedDmg}</strong>${effectiveIncoming.isLethal ? ' <span class="badge b-danger">☠️ 치명 위험!</span>' : ''}</span>
+            <span class="mono muted">💨 회피 ${effectiveIncoming.dodgePct}%</span>
+          </div>
+          <div class="incoming-sub">${breakdownText}</div>
+          ${tagsHtml ? `<div class="status-row" style="margin-top: 4px;">${tagsHtml}</div>` : ''}
+          ${warningsHtml}
+        </div>
+      `;
+    } else {
+      const tagsHtml = effectiveIncoming.extraTags
+        .map((t) => `<span class="badge b-reflect">${t}</span>`)
+        .join('');
+      incomingHtml = `
+        <div class="incoming-preview is-safe" id="ui-incoming-preview">
+          <div class="incoming-top">
+            <span>🛡️ 이번 턴 직접 공격 없음 (예상 피격: <strong class="mono">0</strong>)</span>
+          </div>
+          ${tagsHtml ? `<div class="status-row" style="margin-top: 4px;">${tagsHtml}</div>` : ''}
+          ${warningsHtml}
+        </div>
+      `;
+    }
   }
+
+  const endTurnBadges = [
+    dotPrev.isLethal
+      ? `<span class="badge b-danger">☠️ 사망 위험</span>`
+      : dotPrev.mayBeLethal
+        ? `<span class="badge b-danger">☠️ 사망 가능</span>`
+        : '',
+    dotPrev.willKillEnemy
+      ? `<span class="badge b-overclock">🏆 처치 확정</span>`
+      : dotPrev.mayKillEnemy
+        ? `<span class="badge b-overclock">🏆 도트 처치 가능</span>`
+        : '',
+  ]
+    .filter(Boolean)
+    .join('');
 
   // Last-hit feedback pill
   let lastHitHtml = '';
@@ -235,8 +518,11 @@ export function renderCombatView(container, combatCtx) {
         ${e.burn > 0 ? `<span class="badge b-reflect">🔥 적 화상 ${e.burn}</span>` : ''}
       </div>
 
+      ${enemyPillHtml ? `<div class="enemy-dot-row">${enemyPillHtml}</div>` : ''}
+
       <div class="intent-banner">
         <div>🎯 다음 행동 예고: ${intent.label}</div>
+        ${dotSummaryHtml}
         ${incomingHtml}
       </div>
       ${lastHitHtml}
@@ -262,6 +548,7 @@ export function renderCombatView(container, combatCtx) {
           ${combat.nextCritBonus > 0 ? `<span class="badge b-overclock">🎯 치명 +${Math.round(combat.nextCritBonus * 100)}%</span>` : ''}
           ${combat.chantElixirTurns > 0 ? `<span class="badge b-shield">✨ 영창가속 ${combat.chantElixirTurns}턴(+6MP)</span>` : ''}
           ${ocReady ? `<span class="badge b-overclock">⚡ 오버클럭!</span>` : ''}
+          ${playerPillHtml}
         </div>
       </div>
 
@@ -285,7 +572,7 @@ export function renderCombatView(container, combatCtx) {
         <button type="button" class="btn btn-sm" data-action="use-skill" data-skill-id="antidote" ${combat.ap < itemAp || (state.antidotes || 0) < 1 ? 'disabled' : ''}>
           🌿 해독(${state.antidotes || 0})
         </button>
-        <button type="button" class="btn btn-gold" style="flex: 1;" data-action="end-turn">⏭️ 턴 종료</button>
+        <button type="button" class="btn btn-gold end-turn-btn" style="flex: 1;" data-action="end-turn">⏭️ 턴 종료${endTurnBadges}</button>
         <button type="button" class="btn btn-danger btn-sm" data-action="flee-combat">도주</button>
       </div>
 
