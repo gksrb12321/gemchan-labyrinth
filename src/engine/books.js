@@ -115,7 +115,7 @@ export function useBookmark(state,data,target) {
   state.bookmarks--;
   if(progress.remaining<=1) {
     takeBook(state,sk);
-    return sk.name+' 제본 완료! 가방에서 읽어 봐.';
+    return sk.name+' 제본 완료! 배낭에서 읽어 봐.';
   }
   state.bookWins ??= {};
   state.bookWins[target]=progress.won+WINS_PER_BINDING/progress.step;

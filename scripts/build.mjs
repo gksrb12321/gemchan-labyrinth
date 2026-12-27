@@ -1,4 +1,4 @@
-/** Portable edition. All catalogue data, images, CSS and modules are local to one file. */
+/** Portable edition. All catalogue data, CSS and modules are local to one file. */
 import { build } from 'esbuild';
 import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -18,11 +18,6 @@ for (const [link,path] of html.matchAll(/<link rel="stylesheet" href="([^"]+)" \
   const css = await readFile(path, 'utf8');
   html = html.replace(link, () => '<style>' + css + '</style>');
 }
-const encoded = (await readFile('assets/city.png')).toString('base64');
-// CSS custom properties have a token-length limit. Use a short URL even in the portable build.
-const artwork = `const city = new Blob([Uint8Array.from(atob('${encoded}'), c => c.charCodeAt(0))], {type:'image/png'});
-document.documentElement.style.setProperty('--city', 'url(' + URL.createObjectURL(city) + ')');`;
-html = html.replace('url("../assets/city.png")', 'none').replace('</head>', () => '<script>' + artwork + '</script></head>');
 const inline = 'globalThis.GEMCHAN_DATA = ' + JSON.stringify(data).replaceAll('<', '\\u003c') + ';\n' + js.outputFiles[0].text;
 html = html.replace('<script type="module" src="./src/main.js"></script>',
   () => '<script type="module">' + inline.replace(/<\/script/gi, '<\\/script') + '</script>');

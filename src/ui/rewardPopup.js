@@ -1,35 +1,30 @@
 /**
  * Standalone reward popup / toast and level-up banner.
  * No game-state access: callers pass what was gained, this file only displays it.
- * Styles live in styles/main.css under "Reward Popup & Level-up"; rarity colours are in styles/components.css.
+ * Styles live in styles/components.css. Every reward row carries the frame and tag of its grade.
  *
  * - Cards and level-up overlays share one queue, so they never overlap.
  * - Toasts stack at the top and never block input.
  * - Every call returns a Promise that resolves once that popup has closed.
  */
 
+import { RARITY_META } from './gearSlots.js';
 import { icon } from './icons.js';
 
 const REWARD_TYPES = {
-  gold: { icon: icon('gold'), label: '골드', tone: 'gold' },
-  shards: { icon: icon('shard'), label: '마력 파편', tone: 'curse' },
-  catalysts: { icon: icon('catalyst'), label: '심연의 촉매', tone: 'teal' },
+  gold: { icon: icon('gold'), label: '골드', tone: 'amber' },
+  shards: { icon: icon('shard'), label: '마력 파편', tone: 'cyan' },
+  catalysts: { icon: icon('catalyst'), label: '심연의 촉매', tone: 'violet' },
   exp: { icon: icon('sparkle'), label: '경험치', tone: 'emerald' },
   skillbook: { icon: icon('skillbook'), label: '스킬북' },
   gear: { icon: icon('sword'), label: '장비' },
   engraving: { icon: icon('engrave'), label: '각인' },
-  relic: { label: '미감정 유물' }, // Shown as a "?" tile tinted by its pre-rolled rarity
+  relic: { label: '미감정 유물' }, // Shown as a "?" tile with the frame of its pre-rolled grade
   item: { icon: icon('potion'), label: '소모품' },
 };
 
-const RARITIES = {
-  common: '일반',
-  uncommon: '고급',
-  rare: '희귀',
-  epic: '영웅',
-  legendary: '전설',
-  mythic: '신화',
-};
+/** Callers may pass the Korean grade or its English key. */
+const RARITIES = { common: '일반', uncommon: '고급', rare: '희귀', epic: '영웅', legendary: '전설', mythic: '신화' };
 
 const SOURCES = {
   combat: { icon: icon('sword'), title: '전투 승리!' },
@@ -83,9 +78,9 @@ function iconEl(tag, className, svg, text = '') {
   return node;
 }
 
-function rarityKey(rarity) {
-  if (Object.hasOwn(RARITIES, rarity)) return rarity;
-  return Object.keys(RARITIES).find((key) => RARITIES[key] === rarity) || null;
+function rarityLabel(rarity) {
+  if (Object.hasOwn(RARITIES, rarity)) return RARITIES[rarity];
+  return Object.hasOwn(RARITY_META, rarity) ? rarity : null;
 }
 
 function formatDelta(value) {
@@ -98,16 +93,16 @@ function visibleItems(items) {
 
 function buildRewardRow(item) {
   const type = REWARD_TYPES[item.type] || REWARD_TYPES.item;
-  const rarity = rarityKey(item.rarity);
-  const row = el('li', `reward-row${rarity ? ` rarity-${rarity}` : ''}`);
-  if (type.tone) row.classList.add(`tone-${type.tone}`);
+  const rarity = rarityLabel(item.rarity);
+  const row = el('li', `reward-row${rarity ? ` ${RARITY_META[rarity].cls}` : ''}`);
+  if (type.tone && !rarity) row.classList.add(`tone-${type.tone}`);
 
   const ico = type.icon ? iconEl('span', 'reward-ico', type.icon) : el('span', 'reward-ico is-relic', '?');
   ico.setAttribute('aria-hidden', 'true');
 
   const text = el('div', 'reward-text');
   const name = el('span', 'reward-name', item.name || type.label);
-  if (rarity) name.appendChild(el('span', `badge rarity-${rarity}`, RARITIES[rarity]));
+  if (rarity) name.prepend(el('span', `r-tag ${RARITY_META[rarity].key}`, rarity), ' ');
   text.appendChild(name);
   const sub = [item.name && type.label, item.desc].filter(Boolean);
   if (sub.length) text.appendChild(el('span', 'reward-sub', sub.join(' · ')));
@@ -144,7 +139,7 @@ function showNext() {
   bg.setAttribute('aria-label', label);
 
   const panel = buildPanel();
-  const button = el('button', 'btn btn-gold fx-ok', '확인');
+  const button = el('button', 'cta-btn fx-ok', '확인');
   button.type = 'button';
   panel.appendChild(button);
   bg.appendChild(panel);
@@ -270,6 +265,7 @@ export function showRewardPopup({
  * Shows the level-up celebration overlay.
  *
  * @param {object} options
+ * @param {string} [options.name] Who levelled up.
  * @param {number} options.toLv New level.
  * @param {number} [options.fromLv] Previous level. Defaults to toLv - 1.
  * @param {Object<string, number|string|{from: number, to: number}>} [options.stats]
@@ -281,6 +277,7 @@ export function showRewardPopup({
  * @returns {Promise<void>} Resolves when the overlay has closed.
  */
 export function showLevelUpBanner({
+  name = '',
   toLv,
   fromLv = toLv - 1,
   stats = {},
@@ -289,22 +286,13 @@ export function showLevelUpBanner({
   duration = 0,
 } = {}) {
   return enqueue({
-    label: `레벨 업! Lv.${toLv}`,
+    label: `${name} 레벨 업! Lv.${toLv}`.trim(),
     className: 'fx-levelup',
     duration,
     buildPanel() {
       const panel = el('div', 'levelup-panel');
 
-      const burst = el('div', 'levelup-burst');
-      burst.setAttribute('aria-hidden', 'true');
-      for (let i = 0; i < 12; i += 1) {
-        const spark = el('i', 'levelup-spark', '✦');
-        spark.style.setProperty('--i', i);
-        burst.appendChild(spark);
-      }
-      panel.appendChild(burst);
-
-      panel.appendChild(el('h2', 'levelup-title', 'LEVEL UP!'));
+      panel.appendChild(el('h2', 'levelup-title', name ? `${name} 레벨 업` : '레벨 업'));
       const lv = el('p', 'levelup-lv');
       lv.append(el('span', 'levelup-from', `Lv.${fromLv}`), ' → ', el('strong', '', `Lv.${toLv}`));
       panel.appendChild(lv);

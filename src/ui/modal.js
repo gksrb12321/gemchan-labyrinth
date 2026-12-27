@@ -1,32 +1,4 @@
-/**
- * Accessible modal dialog controller for events and confirmations.
- */
-
-function renderVentMap({ rows, sides, key }) {
-  const preview = document.createElement('div');
-  preview.className = 'vent-preview';
-  const heading = document.createElement('div');
-  heading.className = 'vent-heading';
-  heading.textContent = '서쪽 ←    온실 환풍도    → 동쪽';
-  preview.appendChild(heading);
-  const grid = document.createElement('div');
-  grid.className = 'vent-grid';
-  grid.style.setProperty('--cols', rows[0].length);
-  for (const [y, row] of rows.entries()) {
-    for (let x = 0; x < row.length; x++) {
-      const pos = `${x},${y}`;
-      const cell = document.createElement('span');
-      const side = sides.east.includes(pos) ? 'east' : sides.west.includes(pos) ? 'west' : '';
-      if (row[x] === '#') cell.className = 'empty';
-      else if (side) cell.className = side;
-      cell.textContent = pos === key ? '나' : ({ B: '보스', E: '정예', H: '샘', v: '적', h: '적', W: '입구' })[row[x]] || '';
-      if (side) cell.setAttribute('aria-label', `${side === 'east' ? '동쪽' : '서쪽'} ${x}, ${y} ${cell.textContent}`);
-      grid.appendChild(cell);
-    }
-  }
-  preview.appendChild(grid);
-  return preview;
-}
+/** The one bottom sheet: confirmations, menus, logs and the combat drawers. */
 
 /** Investment steps read as a list: what is owned, what comes next, what is still locked. */
 function renderLevels(levels) {
@@ -50,17 +22,40 @@ export function createModalController() {
   const titleEl = document.getElementById('modal-title');
   const bodyEl = document.getElementById('modal-body');
   const choicesEl = document.getElementById('modal-choices');
+  const closeEl = document.getElementById('modal-close');
+  const sheetEl = document.getElementById('sheet');
+  let isOpen = false;
+  let closable = false;
+  let opener = null;
 
   function close() {
+    if (!isOpen) return;
+    isOpen = false;
     bg.classList.remove('open');
     choicesEl.innerHTML = '';
+    bodyEl.innerHTML = '';
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    opener = null;
   }
 
-  function open(title, body, choices = []) {
+  function dismiss() {
+    if (closable) close();
+  }
+
+  /**
+   * body: text, `{levels}` or `{html}` (markup built by this app, never raw text from a save).
+   * Without choices, or with `closable`, the sheet also closes by its button, a tap outside or Escape.
+   */
+  function open(title, body, choices = [], options = {}) {
+    if (!isOpen) opener = document.activeElement;
+    isOpen = true;
+    closable = options.closable ?? choices.length === 0;
+    closeEl.hidden = !closable;
     titleEl.textContent = title;
-    bodyEl.textContent = body?.levels ? '' : body?.text ?? body;
+    bodyEl.className = `sheet-body ${body?.html ? 'is-markup' : ''}`;
+    if (body?.html) bodyEl.innerHTML = body.html;
+    else bodyEl.textContent = body?.levels ? '' : body ?? '';
     if (body?.levels) bodyEl.appendChild(renderLevels(body.levels));
-    if (body?.ventMap) bodyEl.appendChild(renderVentMap(body.ventMap));
     choicesEl.innerHTML = '';
 
     for (const choice of choices) {
@@ -78,19 +73,23 @@ export function createModalController() {
       btn.disabled = Boolean(choice.disabled);
       btn.addEventListener('click', () => {
         close();
-        if (typeof choice.onSelect === 'function') {
-          choice.onSelect();
-        }
+        if (typeof choice.onSelect === 'function') choice.onSelect();
       });
       choicesEl.appendChild(btn);
     }
 
     bg.classList.add('open');
     // A new recipe or facility should always start at the heading.
-    // The next investment step is what the button below refers to, so bring it into view first.
+    sheetEl.scrollTo?.(0, 0);
+    // The next investment step is what the button below refers to, so bring it into view.
     bodyEl.querySelector?.('.is-next')?.scrollIntoView?.({ block: 'nearest' });
-    bg.querySelector?.('.modal-panel')?.scrollTo?.(0,0);
+    (closable ? closeEl : choicesEl.querySelector?.('button:not(:disabled)'))?.focus?.({ preventScroll: true });
   }
 
-  return { open, close };
+  closeEl.addEventListener('click', close);
+  bg.addEventListener('click', (ev) => {
+    if (ev.target === bg) dismiss();
+  });
+
+  return { open, close, dismiss, isOpen: () => isOpen };
 }

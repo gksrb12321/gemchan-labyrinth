@@ -1,0 +1,617 @@
+/* Battle: enemies on top, both allies in the middle, the acting member's skills under the thumb. */
+.combat-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 10px;
+}
+
+/* Enemy side */
+.enemy-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.enemy-grid {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.enemy-grid.two {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+
+.enemy-card {
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 9px 10px;
+  text-align: left;
+}
+
+.enemy-card.targeted {
+  border-color: var(--crimson);
+}
+
+.enemy-card.minion.targeted {
+  border-color: var(--violet);
+}
+
+.enemy-head {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.enemy-name-row {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.enemy-name {
+  font-size: 13px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.role-badge {
+  background: var(--s3);
+  border-radius: 4px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+}
+
+.role-badge.elite {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.role-badge.boss {
+  background: var(--crimson-bg);
+  color: var(--crimson);
+}
+
+.role-badge.minion {
+  background: var(--violet-bg);
+  color: var(--violet);
+}
+
+.target-dot {
+  background: var(--crimson-bg);
+  border: 1px solid var(--crimson-bd);
+  border-radius: 4px;
+  color: var(--crimson);
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+}
+
+.minion .target-dot {
+  background: var(--violet-bg);
+  border-color: var(--violet-bd);
+  color: var(--violet);
+}
+
+.intent-row {
+  align-items: center;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  padding: 5px 8px;
+}
+
+.intent-row.attack {
+  background: var(--crimson-bg);
+  border-color: var(--crimson-bd);
+}
+
+.intent-row.guard {
+  background: var(--cyan-bg);
+  border-color: var(--cyan-bd);
+}
+
+.intent-row.debuff {
+  background: var(--violet-bg);
+  border-color: var(--violet-bd);
+}
+
+.intent-left {
+  align-items: center;
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+}
+
+.intent-name {
+  font-size: 11px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.intent-who {
+  color: var(--text-dim);
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.intent-val {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.intent-row.attack .intent-val,
+.intent-row.attack .ui-ico {
+  color: var(--crimson);
+}
+
+.intent-row.guard .intent-val,
+.intent-row.guard .ui-ico {
+  color: var(--cyan);
+}
+
+.intent-row.debuff .intent-val,
+.intent-row.debuff .ui-ico {
+  color: var(--violet);
+}
+
+.calc-mid-tick {
+  background: rgba(255, 255, 255, 0.55);
+  bottom: 0;
+  left: 50%;
+  position: absolute;
+  top: 0;
+  width: 1.5px;
+  z-index: 2;
+}
+
+.status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* Allies */
+.ally-grid {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ally-card {
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 9px;
+  text-align: left;
+}
+
+.ally-card.is-acting {
+  background: linear-gradient(180deg, var(--cyan-bg), var(--s1) 65%);
+  border-color: var(--cyan);
+}
+
+.ally-card.is-down {
+  border-style: dashed;
+  opacity: 0.6;
+}
+
+.ally-card.is-pick {
+  border-color: var(--emerald);
+  cursor: pointer;
+}
+
+.ally-head {
+  align-items: center;
+  display: flex;
+  font-size: 12px;
+  gap: 5px;
+  justify-content: space-between;
+}
+
+.ally-head b,
+.ally-head .s-pill {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ally-head b {
+  flex-shrink: 0;
+}
+
+.ally-sub {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ally-card .bar-num small,
+.enemy-card .bar-num small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.enemy-card .bar-num small.num-crimson {
+  color: var(--crimson);
+}
+
+.ally-card .bar-num .ui-ico {
+  height: 10px;
+  width: 10px;
+}
+
+/* Thumb zone */
+.thumb-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.turn-row {
+  align-items: center;
+  display: flex;
+  font-size: 12px;
+  gap: 8px;
+  justify-content: space-between;
+  min-height: 30px;
+}
+
+.turn-row .card-text {
+  flex: 1;
+}
+
+.ap-box {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  gap: 5px;
+}
+
+.ap-pips {
+  display: flex;
+  gap: 3px;
+}
+
+.ap-pip {
+  background: var(--s3);
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  height: 11px;
+  width: 11px;
+}
+
+.ap-pip.on {
+  background: var(--amber);
+  border-color: var(--amber);
+}
+
+.blood-toggle {
+  align-items: center;
+  background: var(--s2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+}
+
+.blood-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.blood-toggle.on {
+  background: var(--crimson-bg);
+  border-color: var(--crimson);
+  color: var(--crimson);
+}
+
+.blood-dot {
+  background: var(--text-muted);
+  border-radius: 50%;
+  height: 7px;
+  width: 7px;
+}
+
+.blood-toggle.on .blood-dot {
+  background: var(--crimson);
+}
+
+.skill-grid {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.skill-card {
+  background: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: space-between;
+  min-height: 80px;
+  min-width: 0;
+  padding: 8px 10px;
+  text-align: left;
+  transition: border-color 0.12s, transform 0.08s;
+}
+
+.skill-card:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.skill-card:disabled {
+  cursor: not-allowed;
+}
+
+.skill-card:disabled > :not(.skill-foot),
+.skill-card:disabled .skill-tag {
+  opacity: 0.4;
+}
+
+.skill-card.counter-glow {
+  background: linear-gradient(180deg, var(--emerald-bg), var(--s2));
+  border-color: var(--emerald-bd);
+}
+
+.skill-card.blood-mode {
+  border-color: var(--crimson-bd);
+}
+
+.skill-card.is-selected {
+  border-color: var(--emerald);
+}
+
+.skill-top,
+.skill-foot {
+  align-items: center;
+  display: flex;
+  gap: 4px;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.skill-name {
+  font-size: 12px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skill-cost {
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+}
+
+.skill-cost.blood {
+  background: var(--crimson-bg);
+  border-color: var(--crimson-bd);
+  color: var(--crimson);
+}
+
+.skill-big {
+  align-items: center;
+  display: flex;
+  font-size: 22px;
+  font-weight: 700;
+  gap: 5px;
+  line-height: 1.1;
+}
+
+.skill-big .ui-ico {
+  height: 15px;
+  width: 15px;
+}
+
+.skill-big.atk {
+  color: #ff6b81;
+}
+
+.skill-big.def {
+  color: var(--cyan);
+}
+
+.skill-big.brk {
+  color: var(--amber);
+}
+
+.skill-tag {
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-pill {
+  border-radius: 4px;
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+}
+
+.tag-pill.counter {
+  background: var(--emerald-bg);
+  color: var(--emerald);
+}
+
+.tag-pill.break {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.tag-pill.warn {
+  background: var(--crimson-bg);
+  color: var(--crimson);
+}
+
+.combat-actions {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: 1fr 1.5fr 0.85fr;
+}
+
+.act-btn {
+  align-items: center;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 5px;
+  height: 42px;
+  justify-content: center;
+}
+
+.act-btn.primary {
+  background: var(--text);
+  border-color: var(--text);
+  color: #09090b;
+}
+
+.info-line {
+  align-items: baseline;
+  display: flex;
+  font-size: 12px;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.info-line span {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.info-line b {
+  font-weight: 600;
+  text-align: right;
+}
+
+/* Tall phones: the free height goes to bigger numbers and touch targets first. */
+@media (min-height: 780px) {
+  .enemy-card,
+  .ally-card {
+    gap: 9px;
+    padding: 12px;
+  }
+
+  .enemy-name {
+    font-size: 15px;
+  }
+
+  .intent-row {
+    padding: 8px 10px;
+  }
+
+  .intent-name {
+    font-size: 12px;
+  }
+
+  .intent-val {
+    font-size: 16px;
+  }
+
+  .skill-card {
+    min-height: 94px;
+    padding: 10px 11px;
+  }
+
+  .skill-big {
+    font-size: 26px;
+  }
+
+  .act-btn {
+    height: 46px;
+  }
+}
+
+/* Short phones (360x640): everything still has to fit without scrolling. */
+@media (max-height: 700px) {
+  .combat-wrap {
+    gap: 6px;
+    padding: 6px 8px 8px;
+  }
+
+  .enemy-card,
+  .ally-card {
+    gap: 5px;
+    padding: 6px 8px;
+  }
+
+  .enemy-card .intent-row {
+    padding: 3px 8px;
+  }
+
+  .thumb-zone,
+  .skill-grid {
+    gap: 6px;
+  }
+
+  .skill-card {
+    gap: 2px;
+    min-height: 66px;
+    padding: 6px 9px;
+  }
+
+  .skill-big {
+    font-size: 19px;
+  }
+
+  .act-btn {
+    height: 38px;
+  }
+}

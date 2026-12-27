@@ -1,7 +1,7 @@
 // Temporary bridge for the existing town panels. Hero and navigation aliases
 // are non-enumerable and absent from the JSON used for checkpoints and previews.
 import { createLegacyState } from '../engine/state.js';
-import { uiField } from '../engine/party.js';
+import { HEROES, uiField } from '../engine/party.js';
 
 const key='gemchan_labyrinth_ui_v10';
 export function persistPanels(s) {
@@ -15,6 +15,9 @@ export function townState(s,data,restore=false) {
     if (!uiField(k) || k==='floorStates') continue;
     Object.defineProperty(s,k,{configurable:true,enumerable:false,writable:true,value:ui?.[k]??v});
   }
+  // The legacy state never had this one: which member the bag, workshop and library show.
+  Object.defineProperty(s,'selectedHero',{configurable:true,enumerable:false,writable:true,
+    value:HEROES.includes(ui?.selectedHero)?ui.selectedHero:HEROES[0]});
   for (const k of Object.keys(s.party[0])) {
     if (k==='id' || k==='life') continue;
     Object.defineProperty(s,k,{configurable:true,enumerable:false,get(){return s.party[0][k];},

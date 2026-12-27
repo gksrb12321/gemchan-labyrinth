@@ -225,7 +225,7 @@ export function useFieldPotion(state, data, hero='gemchan') {
     gem: {
       mood: 'happy',
       text: pickDialogue(data, 'use_hp_potion', {
-        fallback: `가방에서 포션 꿀꺽! HP +${heal} 회복했어${mult < 1 ? ' (저주 회복 반감 적용)' : '~'}`,
+        fallback: `배낭에서 포션 꿀꺽! HP +${heal} 회복했어${mult < 1 ? ' (저주 회복 반감 적용)' : '~'}`,
       }),
     },
   };
@@ -414,7 +414,7 @@ export function buyShopItem(state, data, shopItemId) {
     const gdb = data.gearsById[item.targetId];
     return {
       ok: true,
-      gem: { mood: 'happy', text: `[${gdb.name}] 구매 완료! 가방이나 공방에서 바로 갈아입어 보자♡` },
+      gem: { mood: 'happy', text: `[${gdb.name}] 구매 완료! 배낭이나 공방에서 바로 갈아입어 보자♡` },
     };
   }
 

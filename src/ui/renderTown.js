@@ -1,50 +1,48 @@
 /**
- * Layered Town Hub (미궁도시):
- * - Hub is one screen: the dungeon gate, three loadout presets, the Inn (paid rest + sortie blessings) and 5 facility cards.
- * - Each facility has its own sub-view:
- *   Workshop uses a lobby menu; Library, Shop and Appraiser use two tabs under the back bar.
- * - Library is one screen without OS dropdowns: state.selectedSkillSlot is the slot to fill,
- *   state.selectedLibrarySkillId is the open skill tile (shared by the loadout and decode tabs),
- *   state.librarySkillDetail shows its full maths in place of the tiles.
- * - Stage 5 Farming-Only Policy: Shop sells ONLY expedition supplies (no weapons, armors, accessories, or engravings!).
+ * The city: one hub screen (sortie card, two-column facility grid, inn, presets) and the facilities behind it.
+ * - Workshop, Appraiser and Codex have their own modules. Shop and Library are here.
+ * - Library: state.selectedSkillSlot is the slot to fill, state.selectedLibrarySkillId the open skill (shared by
+ *   the loadout and decode tabs), state.librarySkillDetail its full maths. Both members have their own loadout.
+ * - Farming-only policy: the shop sells expedition supplies, never gear or engravings.
  */
 
-import { EQUIP_SLOT_ORDER } from '../engine/state.js';
-import { describeSkillStatScaling, getEffectiveStats } from '../engine/stats.js';
-import { getCodexExplorationSummary, canClaimSurvey } from '../engine/exploration.js';
 import { getClaimableCodexRewards } from '../engine/codex.js';
+import { ELEMENT_NAMES, skillCombo, skillElement } from '../engine/elements.js';
+import { canClaimSurvey, getCodexExplorationSummary } from '../engine/exploration.js';
 import { getLibrarySnapshot } from '../engine/library.js';
 import { getSkillMastery, getSkillTrainingQuote, resolveSkill } from '../engine/skillMastery.js';
+import { EQUIP_SLOT_ORDER, isFloorUnlocked } from '../engine/state.js';
+import { describeSkillStatScaling, getEffectiveStats } from '../engine/stats.js';
 import { presetCount, townEffects } from '../engine/town.js';
-import { innMenu, getRestCost } from '../engine/workshop.js';
-import { renderKeepingScroll, getRarityBadgeClass } from './gearSlots.js';
-import { filterSkills } from './skillFilters.js';
-import { ELEMENT_NAMES, skillElement, skillCombo } from '../engine/elements.js';
+import { getRestCost, innMenu } from '../engine/workshop.js';
 import { renderBookTracking } from './bookTracking.js';
+import { renderFacilityBarHtml, renderSegTabsHtml } from './facility.js';
+import { ITEM_RARITY, getRarityBadgeClass, rTag, renderItemRowHtml, renderKeepingScroll } from './gearSlots.js';
+import { escapeHtml, heroName, heroView, renderHeroSwitchHtml, selectedHero } from './heroes.js';
 import { icon } from './icons.js';
-import { renderWorkshopView } from './renderWorkshop.js';
 import { previewDismantle, renderAppraiserView } from './renderAppraiser.js';
 import { renderCodexView } from './renderCodex.js';
+import { FLOOR_TABS, getSortieContracts, getSortieFloor, renderBlessingNotice } from './renderDungeon.js';
+import { renderPartyVitalsHtml } from './renderHeader.js';
+import { renderWorkshopView } from './renderWorkshop.js';
+import { filterSkills } from './skillFilters.js';
 
-const NO_MATCH = '<div class="pick-hint">맞는 술식이 없어. 필터를 열어 전체를 선택해 봐.</div>';
+const NO_MATCH = '<div class="empty-row">맞는 술식이 없어. 필터를 열어 전체를 선택해 봐.</div>';
 const KIND_LABELS = { magic: '마법', physical: '물리', defense: '방어', utility: '보조' };
 
-/** Preset names come from the save file, which a player can edit or import. */
-function escapeHtml(text) {
-  return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-}
+/* ---------- Hub ---------- */
 
 function isPresetWorn(state, preset) {
-  if (preset.members) return state.party.every(m=>isPresetWorn(m,preset.members[m.id]));
+  if (preset.members) return state.party.every((m) => isPresetWorn(m, preset.members[m.id]));
   return (
     EQUIP_SLOT_ORDER.every((slot) => (preset.equipped[slot] ?? null) === (state.equipped[slot] ?? null)) &&
     preset.equippedSkills.every((id, i) => id === state.equippedSkills[i])
   );
 }
 
-/** One row: tap a preset to wear it, 저장 stores the current gear and skills. */
+/** One row: tap a preset to wear it, 저장 stores the current gear and skills of both members. */
 function renderPresetStripHtml(state) {
-  const cells = Array.from({length:presetCount(state)}, (_,i) => {
+  const cells = Array.from({ length: presetCount(state) }, (_, i) => {
     const preset = state.presets?.[i] || null;
     const worn = Boolean(preset) && isPresetWorn(state, preset);
     return `
@@ -53,285 +51,201 @@ function renderPresetStripHtml(state) {
           <small>프리셋 ${i + 1}${worn ? ' ✓' : ''}</small>
           <strong>${preset ? escapeHtml(preset.name) : '비어 있음'}</strong>
         </button>
-        <button type="button" class="preset-save" data-action="save-preset" data-preset-index="${i}" aria-label="프리셋 ${i + 1}에 현재 장비와 스킬 저장" ${worn ? 'disabled' : ''}>저장</button>
-      </div>
-    `;
+        <button type="button" class="preset-save" data-action="save-preset" data-preset-index="${i}" aria-label="프리셋 ${i + 1}에 두 사람의 장비와 스킬 저장" ${worn ? 'disabled' : ''}>저장</button>
+      </div>`;
   });
-  return `<div class="preset-strip${cells.length>3?' extended':''}" style="--slots:${cells.length}" role="group" aria-label="장비·스킬 프리셋">${cells.join('')}</div>`;
+  return `<div class="preset-strip" role="group" aria-label="장비·스킬 프리셋">${cells.join('')}</div>`;
+}
+
+function getVitals(state, data) {
+  const members = (state.party || [state]).map((m) => {
+    const st = getEffectiveStats(state, data, m.id);
+    return { hp: m.hp / st.maxHp, mp: m.mp / st.maxMp };
+  });
+  return { full: members.every((m) => m.hp >= 1 && m.mp >= 1), low: members.some((m) => m.hp < 0.75) };
+}
+
+function renderExpedition(state, data, rest) {
+  const floor = getSortieFloor(state);
+  const contracts = getSortieContracts(state, floor.id);
+  const pills = FLOOR_TABS.map((ft) => `<button type="button" class="floor-pill ${ft === floor ? 'active' : ''}" data-action="select-sortie-floor" data-floor="${ft.id}" aria-pressed="${ft === floor}" ${isFloorUnlocked(state, ft.id) ? '' : 'disabled'}>${ft.id}</button>`).join('');
+  return `
+    <section class="hero-expedition" id="expedition-card">
+      <div class="section-head">
+        <div><b class="card-title">미궁 출정 · ${floor.sub}</b><p class="muted">층을 고르고 바로 노드 맵으로 들어가</p></div>
+        <span class="pill-chip mono num-cyan">권장 Lv.${floor.level}</span>
+      </div>
+      ${renderPartyVitalsHtml(state, (_view, id) => getEffectiveStats(state, data, id))}
+      <div class="floor-pills" role="group" aria-label="출정 층">${pills}</div>
+      ${renderBlessingNotice(state)}
+      <div class="cta-row">
+        <button type="button" class="cta-btn" id="btn-hub-sortie" data-action="confirm-sortie" data-floor="${floor.id}">${icon('sword')} 미궁 출정 · ${floor.id}</button>
+        ${rest.show ? `<button type="button" class="cta-btn secondary is-rest" data-action="rest-town" ${rest.can ? '' : 'disabled'}>휴식 ${rest.label}</button>` : ''}
+      </div>
+      <button type="button" class="pill-btn" data-action="open-view" data-view="dungeon">${floor.id} 브리핑 · 리스크 계약 ${contracts.length}/2 ›</button>
+    </section>`;
+}
+
+function renderFacility({ id, name, desc, pill, action = 'town-facility', wide = false }) {
+  return `
+    <button type="button" class="facility-card ${wide ? 'is-wide' : ''}" id="fac-${id}" data-action="${action}" ${action === 'town-facility' ? `data-facility="${id}"` : ''}>
+      <span class="fac-top"><span class="fac-name">${icon(name[0])} ${name[1]}</span>${pill}</span>
+      <span class="fac-desc">${desc}</span>
+    </button>`;
+}
+
+function renderInn(state, rest) {
+  const booked = [state.pendingBlessing, state.extraBooking].filter(Boolean);
+  const cap = townEffects(state, 'inn').maxBookedBlessings || 1;
+  const buttons = Object.values(innMenu(state)).map((b) => {
+    const isBooked = booked.includes(b.id);
+    const disabled = isBooked || booked.length >= cap || (state.gold || 0) < b.cost;
+    const effect = b.focusProtect ? '집중 보호 1회' : b.shield > 0 ? `시작 보호막 +${b.shield}` : `시작 연산 +${b.calc}`;
+    return `
+      <button type="button" class="contract-chip ${isBooked ? 'is-on' : ''}" id="btn-blessing-${b.id}" data-action="buy-blessing" data-blessing-id="${b.id}" ${disabled ? 'disabled' : ''}>
+        <strong>${isBooked ? `✓ ${b.name}` : `${icon(b.id === 'meal' ? 'meal' : 'burn')} ${b.name}`} <span class="mono num-amber">${b.cost}G</span></strong>
+        <small>${effect} · ${b.uses}전투</small>
+      </button>`;
+  }).join('');
+  return `
+    <section class="card is-wide inn-card" id="fac-inn">
+      <div class="section-head"><b class="card-title">${icon('inn')} 여관</b><span class="s-pill">축복 ${booked.length}/${cap}</span></div>
+      <button type="button" class="cta-btn secondary" id="btn-rest-town" data-action="rest-town" ${rest.can ? '' : 'disabled'}>
+        ${rest.full ? '두 사람 모두 HP·MP가 가득 찼어' : `휴식 (${rest.label}) · 두 사람 HP·MP 전부 회복`}
+      </button>
+      <div class="contract-row">${buttons}</div>
+    </section>`;
+}
+
+function renderHub(container, state, data) {
+  const relics = (state.unidentifiedRelics || []).length;
+  const junk = previewDismantle(state, data).count || 0;
+  const claimable = getClaimableCodexRewards(state, data).length;
+  const { floors, mainTasks, exTasks } = getCodexExplorationSummary(state);
+  const surveys = floors.filter((f) => canClaimSurvey(state, f.fId)).length;
+  const fractured = state.inventoryGear.filter((g) => g.fractured).length;
+  const vitals = getVitals(state, data);
+  const cost = getRestCost(state);
+  const rest = {
+    full: vitals.full, show: vitals.low, can: !vitals.full && state.gold >= cost, label: cost === 0 ? '무료' : `${cost}G`,
+  };
+  const cards = [
+    { id: 'workshop', name: ['workshop', '공방'], desc: '강화 · 각인 · 합성', pill: fractured ? `<span class="s-pill bad">균열 ${fractured}</span>` : '<span class="s-pill good">정상</span>' },
+    { id: 'appraiser', name: ['appraiser', '감정소'], desc: '유물 감정 · 장비 분해', pill: relics ? `<span class="s-pill warn">미감정 ${relics}</span>` : junk ? `<span class="s-pill">분해 ${junk}</span>` : '<span class="s-pill">대기 없음</span>' },
+    { id: 'codex', name: ['codex', '서고'], desc: `층 과제 ${mainTasks}/100 · EX ${exTasks}/10`, pill: surveys + claimable ? `<span class="s-pill warn">보상 ${surveys + claimable}</span>` : '<span class="s-pill info">도감·과제</span>' },
+    { id: 'library', name: ['library', '도서관'], desc: '스킬 편성 · 해독 · 숙련', pill: `<span class="s-pill">${state.unlockedSkills.length}/${data.skills.filter((sk) => sk.owner !== 'gptchan').length}</span>` },
+    { id: 'shop', name: ['shop', '상점'], desc: '물약 · 부적 · 강화 재료', pill: '<span class="s-pill">원정 보급</span>' },
+    { id: 'invest', name: ['town', '도시 투자'], desc: '시설 단계 · 파편 교환', pill: '<span class="s-pill">영구 혜택</span>', action: 'town-invest' },
+  ];
+  renderKeepingScroll(container, `
+    <div class="page town-screen">
+      ${renderExpedition(state, data, rest)}
+      <div class="section-head"><span class="section-title">도시 시설</span><span class="muted mono">${cards.length + 1}개 구역</span></div>
+      <div class="facility-grid">
+        ${cards.map(renderFacility).join('')}
+        ${renderInn(state, rest)}
+      </div>
+      <div class="section-head"><span class="section-title">장비·스킬 프리셋</span><span class="muted">두 사람 세팅을 함께 저장</span></div>
+      ${renderPresetStripHtml(state)}
+    </div>`);
 }
 
 export function renderTownView(container, state, data, opts = {}) {
-  const facility = state.townFacility || 'hub';
-
-  if (facility === 'workshop') {
-    renderWorkshopView(container, state, data, {
-      showBackBar: true,
-      stabilizerChoices: opts.stabilizerChoices || {},
-    });
-    return;
+  switch (state.townFacility) {
+    case 'workshop':
+      renderWorkshopView(container, state, data, { showBackBar: true, stabilizerChoices: opts.stabilizerChoices || {} });
+      return;
+    case 'appraiser': renderAppraiserView(container, state, data); return;
+    case 'codex': renderCodexView(container, state, data); return;
+    case 'library': renderLibraryScreen(container, state, data); return;
+    case 'shop': renderShopScreen(container, state, data); return;
+    default: renderHub(container, state, data);
   }
-  if (facility === 'appraiser') {
-    renderAppraiserView(container, state, data);
-    return;
-  }
-  if (facility === 'codex') {
-    renderCodexView(container, state, data);
-    return;
-  }
-  if (facility === 'library') {
-    renderLibraryScreen(container, state, data);
-    return;
-  }
-  if (facility === 'shop') {
-    renderShopScreen(container, state, data);
-    return;
-  }
-
-  // Main Town Hub
-  const relicCount = (state.unidentifiedRelics || []).length;
-  const junkCount = previewDismantle(state, data).count || 0;
-  const claimableCodex = getClaimableCodexRewards(state, data).length;
-  const seenMobs = Object.values(state.codex?.seenMobs || {}).filter((m) => m.encounters > 0).length;
-  const totalMobs = (data.allMonsters || []).length;
-  const { avgPct: avgExp, floors, mainTasks, exTasks } = getCodexExplorationSummary(state);
-  const surveyRewards = floors.filter(f => canClaimSurvey(state, f.fId)).length;
-  const st = getEffectiveStats(state, data);
-  const restCost = getRestCost(state);
-  const isFullVitals = state.hp >= st.maxHp && state.mp >= st.maxMp;
-  const canRest = !isFullVitals && (state.gold || 0) >= restCost;
-  const restLabel = restCost === 0 ? '무료' : `${restCost}G`;
-  const booked=[state.pendingBlessing,state.extraBooking].filter(Boolean);
-  const cap=townEffects(state,'inn').maxBookedBlessings || 1;
-
-  const blessingBtnsHtml = Object.values(innMenu(state))
-    .map((b) => {
-      const isBooked = booked.includes(b.id);
-      const disabled = isBooked || booked.length>=cap || (state.gold || 0) < b.cost;
-      const effect = b.focusProtect ? '집중 보호 1회' : b.shield > 0 ? `시작 보호막 +${b.shield}` : `시작 연산 +${b.calc}`;
-      return `
-        <button type="button" class="btn btn-sm ${isBooked ? 'btn-gold' : ''}" id="btn-blessing-${b.id}" data-action="buy-blessing" data-blessing-id="${b.id}" ${disabled ? 'disabled' : ''}>
-          <span>${isBooked ? `✓ ${b.name}` : `${icon(b.id === 'meal' ? 'meal' : 'burn')} ${b.name} (${b.cost}G)`}</span>
-          <small>${effect} <span class="blessing-length">· ${b.uses}전투</span></small>
-        </button>
-      `;
-    })
-    .join('');
-
-  const alert = (title, count, label) =>
-    count > 0 ? `<span class="badge b-danger" aria-label="${label} ${count}">${title} ${count}</span>` : '';
-
-  renderKeepingScroll(
-    container,
-    `
-    <div class="one-screen town-screen">
-      <button type="button" class="btn btn-gold town-gate" data-action="open-view" data-view="dungeon">${icon('sword')} 던전 출정</button>
-
-      ${renderPresetStripHtml(state)}
-
-      <section class="card inn-card">
-        <div class="card-head">
-          <span>${icon('inn')} 광장 여관</span>
-          <small>축복 ${booked.length}/${cap}</small>
-          <button type="button" class="btn btn-sm town-invest" data-action="town-invest">도시 투자 ↗</button>
-        </div>
-        <button type="button" class="btn btn-primary" id="btn-rest-town" data-action="rest-town" ${canRest ? '' : 'disabled'}>
-          ${isFullVitals ? 'HP·MP가 이미 가득 찼어' : `휴식 (${restLabel}) · HP·MP 전부 회복 <small>연승 초기화</small>`}
-        </button>
-        <div class="blessing-grid">${blessingBtnsHtml}</div>
-      </section>
-
-      <div class="facility-grid" data-scroll-key="facilities">
-        <button type="button" class="facility-card" id="fac-shop" data-action="town-facility" data-facility="shop">
-          <span class="facility-name">${icon('shop')} 원정 보급상점</span>
-          <span class="facility-desc">포션 · 부적 · 강화 재료</span>
-        </button>
-
-        <button type="button" class="facility-card" id="fac-library" data-action="town-facility" data-facility="library">
-          <span class="facility-name">${icon('library')} 마법 도서관</span>
-          <span class="facility-desc">스킬 편성 · 스킬북 (${state.unlockedSkills.length}/${data.skills.length})</span>
-        </button>
-
-        <button type="button" class="facility-card" id="fac-workshop" data-action="town-facility" data-facility="workshop">
-          <span class="facility-name">${icon('workshop')} 연금 공방</span>
-          <span class="facility-desc">강화 · 장비 가공 · 각인 · 연성</span>
-        </button>
-
-        <button type="button" class="facility-card" id="fac-appraiser" data-action="town-facility" data-facility="appraiser">
-          <span class="facility-name">${icon('appraiser')} 감정소 · 분해소</span>
-          ${
-            relicCount + junkCount > 0
-              ? `<span class="facility-alerts">${alert(`${icon('relic')} 유물`, relicCount, '감정 대기 유물')}${junkCount > 0 ? `<span class="badge">${icon('dismantle')} 잡템 ${junkCount}</span>` : ''}</span>`
-              : '<span class="facility-desc">유물 감정 · 여분 장비 분해</span>'
-          }
-        </button>
-
-        <button type="button" class="facility-card facility-wide" id="fac-codex" data-action="town-facility" data-facility="codex">
-          <span class="row-between">
-            <span class="facility-name">${icon('codex')} 미궁 도감 · 토벌 보상</span>
-            ${surveyRewards > 0 ? alert(`${icon('gift')} 탐사`, surveyRewards, '완전 탐사 보상') : claimableCodex > 0 ? alert(`${icon('gift')} 보상`, claimableCodex, '받을 수 있는 도감 보상') : `<span class="badge b-overclock mono">탐사 ${avgExp}%</span>`}
-          </span>
-          <span class="facility-desc">조사 ${mainTasks}/100 · EX ${exTasks}/10 · 몬스터 ${seenMobs}/${totalMobs} · 변이 ${(state.codex?.discoveredMutations || []).length}/${(data.mutationRecipes || []).length}</span>
-        </button>
-      </div>
-    </div>
-  `
-  );
 }
 
-/** Back bar plus two sub-view tabs, shared by Shop and Library. */
-function renderFacilityHeadHtml(title, tabs, activeSub) {
-  return `
-    <div class="back-bar">
-      <button type="button" class="btn btn-sm" data-action="town-facility" data-facility="hub">← 도시 광장</button>
-      <strong style="color: var(--gold);">${title}</strong>
-    </div>
-    <div class="sub-tabs" style="--tabs: ${tabs.length};">
-      ${tabs
-        .map(
-          (t) =>
-            `<button type="button" class="sub-tab-btn ${t.sub === activeSub ? 'active' : ''}" data-action="facility-sub" data-sub="${t.sub}">${t.label}</button>`
-        )
-        .join('')}
-    </div>
-  `;
-}
+/* ---------- Shop ---------- */
 
-const POTION_KINDS = new Set([
-  'potion',
-  'antidote',
-  'mana_potion',
-  'ether_ampoule',
-  'unstable_mana_drink',
-  'chant_elixir',
-]);
+const POTION_STOCK = {
+  potion: 'potions', antidote: 'antidotes', mana_potion: 'manaPotions', ether_ampoule: 'etherAmpoules',
+  unstable_mana_drink: 'unstableManaDrinks', chant_elixir: 'chantElixirs',
+};
+const TOOL_STOCK = { stabilizer: 'stabilizers', suppressant: 'suppressants' };
+
+function getStockPill(item, state) {
+  const key = POTION_STOCK[item.kind] || TOOL_STOCK[item.kind];
+  if (key) return `<span class="s-pill mono">보유 ${state[key] || 0}</span>`;
+  if (item.kind === 'mana_capsule' && state.carryCalcGauge > 0) return `<span class="s-pill info mono">충전 ${state.carryCalcGauge}</span>`;
+  if (item.kind === 'ward_charm' && state.carryShield > 0) return `<span class="s-pill info mono">예약 보호막 ${state.carryShield}</span>`;
+  return '';
+}
 
 function renderShopRow(item, state) {
   const isShards = item.currency === 'shards';
   const canAfford = (isShards ? state.shards : state.gold) >= item.cost;
-  const costText = isShards ? `◆ ${item.cost}` : `${item.cost}G`;
-  const stockBadge =
-    item.kind === 'potion'
-      ? ` <span class="badge mono">보유 ${state.potions}</span>`
-      : item.kind === 'antidote'
-        ? ` <span class="badge mono">보유 ${state.antidotes || 0}</span>`
-        : item.kind === 'mana_potion'
-          ? ` <span class="badge mono">보유 ${state.manaPotions || 0}</span>`
-          : item.kind === 'ether_ampoule'
-            ? ` <span class="badge mono">보유 ${state.etherAmpoules || 0}</span>`
-            : item.kind === 'unstable_mana_drink'
-              ? ` <span class="badge mono">보유 ${state.unstableManaDrinks || 0}</span>`
-              : item.kind === 'chant_elixir'
-                ? ` <span class="badge mono">보유 ${state.chantElixirs || 0}</span>`
-                : item.kind === 'stabilizer'
-                  ? ` <span class="badge mono">보유 ${state.stabilizers || 0}</span>`
-                  : item.kind === 'suppressant'
-                    ? ` <span class="badge mono">보유 ${state.suppressants || 0}</span>`
-                    : item.kind === 'mana_capsule' && (state.carryCalcGauge || 0) > 0
-                      ? ` <span class="badge b-overclock mono">충전 ${state.carryCalcGauge}</span>`
-                      : item.kind === 'ward_charm' && (state.carryShield || 0) > 0
-                        ? ` <span class="badge b-shield mono">예약 보호막 ${state.carryShield}</span>`
-                        : '';
-
-  return `
-    <div class="item-row row-between">
-      <div style="flex: 1; min-width: 170px;">
-        <strong>${item.name}</strong>${stockBadge}
-        <div class="muted">${item.desc}</div>
-      </div>
-      <button type="button" class="btn btn-sm ${isShards ? 'btn-primary' : 'btn-gold'}" data-action="buy-shop" data-shop-id="${item.id}" ${canAfford ? '' : 'disabled'}>
-        ${costText}
-      </button>
-    </div>
-  `;
+  return renderItemRowHtml({
+    rarity: ITEM_RARITY[item.kind] || '고급',
+    name: item.name,
+    pills: getStockPill(item, state),
+    sub: item.desc,
+    side: `<button type="button" class="pill-btn accent mono" data-action="buy-shop" data-shop-id="${item.id}" ${canAfford ? '' : 'disabled'}>${isShards ? `◆${item.cost}` : `${item.cost}G`}</button>`,
+  });
 }
 
 function renderShopScreen(container, state, data) {
-  const supplies = data.shopItems.filter(
-    (item) => item.kind !== 'gear' && item.kind !== 'engraving'
-  );
-  const potions = supplies.filter((item) => POTION_KINDS.has(item.kind));
-  const tools = supplies.filter((item) => !POTION_KINDS.has(item.kind));
+  const supplies = data.shopItems.filter((item) => item.kind !== 'gear' && item.kind !== 'engraving');
+  const potions = supplies.filter((item) => POTION_STOCK[item.kind]);
+  const tools = supplies.filter((item) => !POTION_STOCK[item.kind]);
   const sub = state.shopSubView === 'tools' ? 'tools' : 'potions';
-  const items = sub === 'tools' ? tools : potions;
-
-  container.innerHTML = `
-    ${renderFacilityHeadHtml(
-      `${icon('shop')} 원정 보급상점`,
-      [
-        { sub: 'potions', label: `${icon('potion')} 회복·마력 포션 (${potions.length})` },
-        { sub: 'tools', label: `${icon('shield')} 부적·강화 재료 (${tools.length})` },
-      ],
-      sub
-    )}
-
-    <section class="card">
-      <div class="card-head">
-        <span>${sub === 'tools' ? `${icon('shield')} 전투 부적·강화 재료` : `${icon('potion')} 회복·마력 포션`}</span>
-        <span class="muted">${sub === 'tools' ? '전투 예열 & 공방용' : '가방·전투에서 사용'}</span>
-      </div>
-      ${items.map((it) => renderShopRow(it, state)).join('')}
-    </section>
-
-    <section class="card" id="shop-farming-notice">
-      <div class="card-head"><span>${icon('sword')} 장비·각인은 던전 파밍 전용!</span></div>
-      <div class="muted">상점에선 안 팔아! 몬스터, 한 칸 탐색, 보라 상자, 도감 처치 보상으로 직접 구해 봐♡</div>
-      <div class="row-gap" style="margin-top: 8px;">
-        <button type="button" class="btn btn-sm btn-primary" style="flex: 1;" data-action="town-facility" data-facility="appraiser">${icon('appraiser')} 감정소로</button>
-        <button type="button" class="btn btn-sm btn-gold" style="flex: 1;" data-action="town-facility" data-facility="codex">${icon('codex')} 도감 보상</button>
-      </div>
-    </section>
-  `;
+  renderKeepingScroll(container, `
+    <div class="page shop-screen">
+      ${renderFacilityBarHtml(`${icon('shop')} 원정 보급상점`)}
+      ${renderSegTabsHtml([['potions', '회복·마력 물약', potions.length], ['tools', '부적·강화 재료', tools.length]], sub, { action: 'facility-sub', key: 'sub', label: '상점 품목' })}
+      <div class="list-col">${(sub === 'tools' ? tools : potions).map((item) => renderShopRow(item, state)).join('')}</div>
+      <section class="card" id="shop-farming-notice">
+        <b class="card-title">${icon('sword')} 장비·각인은 던전 파밍 전용!</b>
+        <p class="card-text">상점에선 안 팔아! 전투, 보물상자, 사건, 도감 보상으로 직접 구해 봐♡</p>
+        <div class="cta-row">
+          <button type="button" class="pill-btn" data-action="town-facility" data-facility="appraiser">${icon('appraiser')} 감정소로</button>
+          <button type="button" class="pill-btn" data-action="town-facility" data-facility="codex">${icon('codex')} 도감 보상</button>
+        </div>
+      </section>
+    </div>`);
 }
 
-/* ---------- Library: one screen, only what the current step needs ---------- */
-
-const LIBRARY_TABS = Object.freeze([
-  { sub: 'loadout', label: () => `${icon('spark')} 전투 편성` },
-  { sub: 'decode', label: (snap) => `${icon('library')} 스킬북 · 해독 (${snap.visibleDecode.length})` },
-]);
+/* ---------- Library ---------- */
 
 function renderLibraryScreen(container, state, data) {
-  const snap = getLibrarySnapshot(state, data);
-  const stats = getEffectiveStats(state, data);
-  const sub = state.librarySubView === 'decode' ? 'decode' : 'loadout';
-  const bodyHtml =
-    sub === 'decode' ? renderDecodeSection(snap, state, stats, data) : renderLoadoutSection(snap, state, stats, data);
-
-  renderKeepingScroll(
-    container,
-    `
-    <div class="one-screen library-screen" data-tab="${sub}">
-      <div class="picker-head">
-        <button type="button" class="btn btn-sm" data-action="town-facility" data-facility="hub" aria-label="도시 광장으로">←</button>
-        ${LIBRARY_TABS.map(
-          (t) =>
-            `<button type="button" class="sub-tab-btn ${t.sub === sub ? 'active' : ''}" data-action="facility-sub" data-sub="${t.sub}">${t.label(snap)}</button>`
-        ).join('')}
-      </div>
-      ${bodyHtml}
-    </div>
-  `
-  );
+  const hero = selectedHero(state);
+  const me = heroView(state, hero);
+  const snap = getLibrarySnapshot(state, data, hero);
+  const stats = getEffectiveStats(state, data, hero);
+  const fixed = me.memberId === 'gptchan';
+  const sub = !fixed && state.librarySubView === 'decode' ? 'decode' : 'loadout';
+  const body = fixed
+    ? renderFixedLoadout(me, stats, data)
+    : sub === 'decode' ? renderDecodeSection(snap, me, stats, data) : renderLoadoutSection(snap, me, stats, data);
+  renderKeepingScroll(container, `
+    <div class="page library-screen" data-tab="${sub}">
+      ${renderFacilityBarHtml(`${icon('library')} 마법 도서관`)}
+      ${renderHeroSwitchHtml(state, data)}
+      ${fixed ? '' : renderSegTabsHtml([['loadout', '전투 편성'], ['decode', '해독·스킬북', snap.visibleDecode.length]], sub, { action: 'facility-sub', key: 'sub', label: '도서관' })}
+      ${body}
+    </div>`);
 }
 
-function kindBadgeHtml(skill) {
-  return `<span class="kind-badge">${KIND_LABELS[skill.kind] || skill.kind}</span>`;
-}
+const costText = (skill) => `AP ${skill.ap} · MP ${skill.mp}`;
 
-function costHtml(skill) {
-  return `<span class="skill-cost">AP${skill.ap}·MP${skill.mp}</span>`;
-}
-
-/** One skill in a 3-column grid. The kind colours the tile, `badge` is the equipped slot or the decode cost. */
+/** One skill in a 2-column grid. The frame is its grade, `badge` the equipped slot or the decode cost. */
 function renderSkillTileHtml(skill, { open, badge = '', extraClass = '' }) {
+  const mastery = skill.masteryLevel
+    ? `<span class="tile-mastery">숙련 ${skill.masteryLevel}${skill.masteryLevel >= skill.mastery.branchLevel && !skill.masteryBranch ? ' · 분기' : ''}</span>`
+    : '';
   return `
-    <button type="button" class="skill-tile kind-${skill.kind} ${extraClass} ${open ? 'is-open' : ''}" data-action="select-library-skill" data-skill-id="${skill.id}" aria-expanded="${open}">
+    <button type="button" class="skill-tile ${getRarityBadgeClass(skill.rarity)} ${extraClass} ${open ? 'is-open' : ''}" data-action="select-library-skill" data-skill-id="${skill.id}" aria-expanded="${open}">
       <span class="skill-tile-name">${skill.name}</span>
-      ${skill.masteryLevel ? `<span class="tile-mastery">숙련 ${skill.masteryLevel}${skill.masteryLevel >= skill.mastery.branchLevel && !skill.masteryBranch ? ' · 분기' : ''}</span>` : ''}
-      ${costHtml(skill)}
-      ${badge}
-    </button>
-  `;
+      <span class="skill-tile-meta"><span>${KIND_LABELS[skill.kind] || skill.kind}</span><span class="mono">${costText(skill)}</span></span>
+      ${mastery || badge ? `<span class="skill-tile-meta">${mastery}${badge}</span>` : ''}
+    </button>`;
 }
 
 /** What the skill is worth right now, in one phrase. Conditions stay in the expanded lines. */
@@ -363,7 +277,7 @@ function renderMasteryHtml(skill, state, data, expanded) {
   const { xp, current, next, branch, canChoose } = mastery;
   const spec = skill.mastery;
   const quote = expanded && getSkillTrainingQuote(state, skill);
-  const training = quote ? `<button type="button" class="btn btn-sm mastery-train"
+  const training = quote ? `<button type="button" class="pill-btn accent mastery-train"
       data-action="train-skill" data-skill="${skill.id}" ${quote.canPay ? '' : 'disabled'}>
       Lv.${quote.nextLevel}까지 ${quote.nextXp - xp} XP 채우기 · ◆${quote.cost}
     </button>` : '';
@@ -409,33 +323,28 @@ function renderMasteryHtml(skill, state, data, expanded) {
   </div>`;
 }
 
-/** Skill card: description and current power. state.librarySkillDetail swaps the list below for the full maths. */
+/** Skill card: description and current power. It opens right under the tapped tile, across both columns. */
 function renderSkillDetailHtml(skill, state, stats, data, actionHtml) {
   const scaling = describeSkillStatScaling(skill, stats, data);
   const expanded = Boolean(state.librarySkillDetail);
   const power = scaling && getPowerText(scaling);
   return `
-    <div class="inspect-card skill-detail kind-${skill.kind}" id="library-skill-detail">
+    <div class="inspect-card skill-detail ${getRarityBadgeClass(skill.rarity)}" id="library-skill-detail">
       <div class="inspect-title">
-        <strong>${skill.name}</strong> ${kindBadgeHtml(skill)} ${costHtml(skill)}
-        <button type="button" class="inspect-close" data-action="select-library-skill" data-skill-id="" aria-label="상세 닫기">✕</button>
+        ${rTag(skill.rarity)}<strong>${skill.name}</strong><span class="s-pill">${KIND_LABELS[skill.kind]}</span><span class="s-pill mono">${costText(skill)}</span>
       </div>
       <div class="inspect-body">
-        <div class="skill-keywords">
-          <b class="rarity-name ${getRarityBadgeClass(skill.rarity)}">${skill.rarity}</b>
-          ${ELEMENT_NAMES[skillElement(skill)]} ${expanded ? '' : skill.comboTags?.map((tag) => '#' + tag).join(' ') || ''}
-        </div>
+        <div class="skill-keywords">${ELEMENT_NAMES[skillElement(skill)]} ${expanded ? '' : skill.comboTags?.map((tag) => `#${tag}`).join(' ') || ''}</div>
         <div class="inspect-text">${skill.masteryLevel > 1 ? '기본 효과 · ' : ''}${skill.desc}</div>
-        ${scaling ? `<div class="skill-ratio">${power ? `<b>${power}</b>` : ''}<span>${scaling.shortLabel}</span></div>` : ''}
+        ${scaling ? `<div class="skill-ratio">${power ? `<b>${power}</b> ` : ''}<span>${scaling.shortLabel}</span></div>` : ''}
         ${renderMasteryHtml(skill, state, data, expanded)}
         ${expanded && scaling ? `<ul class="skill-lines">${scaling.detailLines.map((line) => `<li>${line}</li>`).join('')}</ul>` : ''}
       </div>
       <div class="inspect-actions has-more">
-        <button type="button" class="btn" data-action="toggle-skill-detail" aria-expanded="${expanded}">${expanded ? '접기 ▴' : skill.mastery ? '숙련 · 계산식 ▾' : '계산식 ▾'}</button>
+        <button type="button" class="pill-btn" data-action="toggle-skill-detail" aria-expanded="${expanded}">${expanded ? '접기 ▴' : skill.mastery ? '숙련 · 계산식 ▾' : '계산식 ▾'}</button>
         ${actionHtml}
       </div>
-    </div>
-  `;
+    </div>`;
 }
 
 /** Slot that the next equip goes to. Out-of-range values from old saves fall back to slot 1. */
@@ -444,37 +353,30 @@ function getSelectedSlot(state, maxSlots) {
   return Number.isInteger(index) && index >= 0 && index < maxSlots ? index : 0;
 }
 
-/** `compact` is for choosing a target while a skill card is open: only the number and name matter then. */
-function renderLoadoutSlotHtml(skill, index, { selected, compact, stats, data }) {
+function renderLoadoutSlotHtml(skill, index, { selected, stats, data }) {
   const common = `data-action="select-library-slot" data-slot-index="${index}" aria-pressed="${selected}"`;
-  const cls = `loadout-slot ${selected ? 'is-selected' : ''}`;
   if (!skill) {
-    return `
-      <button type="button" class="${cls} is-empty" ${common}>
-        <span class="loadout-top"><span class="slot-num">${index + 1}</span><strong>빈 슬롯</strong></span>
-      </button>
-    `;
+    return `<button type="button" class="loadout-slot is-empty ${selected ? 'is-selected' : ''}" ${common}><span class="loadout-top"><span class="slot-num mono">${index + 1}</span><strong>빈 슬롯</strong></span></button>`;
   }
-  const scaling = compact ? null : describeSkillStatScaling(skill, stats, data);
+  const scaling = describeSkillStatScaling(skill, stats, data);
   return `
-    <button type="button" class="${cls} kind-${skill.kind}" ${common}>
-      <span class="loadout-top"><span class="slot-num">${index + 1}</span><strong>${skill.name}</strong>${compact ? '' : kindBadgeHtml(skill)}</span>
-      ${compact ? '' : `<span class="loadout-scale">${costHtml(skill)} ${scaling?.shortLabel || ''}</span>`}
-    </button>
-  `;
+    <button type="button" class="loadout-slot ${getRarityBadgeClass(skill.rarity)} ${selected ? 'is-selected' : ''}" ${common}>
+      <span class="loadout-top"><span class="slot-num mono">${index + 1}</span><strong>${skill.name}</strong></span>
+      <span class="loadout-scale"><span class="mono">${costText(skill)}</span> ${scaling?.shortLabel || ''}</span>
+    </button>`;
 }
 
 function renderEquipButtonHtml(skill, slotIndex, equippedIds) {
   const slotNo = slotIndex + 1;
   const equippedAt = equippedIds.indexOf(skill.id);
   if (equippedAt === slotIndex) {
-    return `<button type="button" class="btn btn-gold" disabled>✓ ${slotNo}번 슬롯에 장착 중</button>`;
+    return `<button type="button" class="pill-btn accent" disabled>✓ ${slotNo}번 슬롯에 장착 중</button>`;
   }
   const label =
     equippedAt !== -1
       ? `${equippedAt + 1}번 ↔ ${slotNo}번 자리 교체`
       : `선택 슬롯(${slotNo}번)에 ${equippedIds[slotIndex] ? '교체' : '장착'}`;
-  return `<button type="button" class="btn btn-gold" data-action="quick-equip-skill" data-slot-index="${slotIndex}" data-skill-id="${skill.id}">${label}</button>`;
+  return `<button type="button" class="pill-btn accent" data-action="quick-equip-skill" data-slot-index="${slotIndex}" data-skill-id="${skill.id}">${label}</button>`;
 }
 
 function renderLoadoutSection(snap, state, stats, data) {
@@ -483,89 +385,72 @@ function renderLoadoutSection(snap, state, stats, data) {
   const { skills: owned, controls } = filterSkills(state, 'loadout', data.skills
     .filter((sk) => state.unlockedSkills.includes(sk.id))
     .map((sk) => resolveSkill(state, sk)), data);
-  const picked = owned.find((sk) => sk.id === state.selectedLibrarySkillId);
-
-  const slotsHtml = Array.from({ length: snap.maxSlots }, (_, i) =>
-    renderLoadoutSlotHtml(resolveSkill(state, data.skillsById[equippedIds[i]]), i, {
-      selected: i === slotIndex,
-      compact: Boolean(picked),
-      stats,
-      data,
-    })
-  ).join('');
-
-  const tilesHtml = owned
-    .map((sk) => {
-      const at = equippedIds.indexOf(sk.id);
-      return renderSkillTileHtml(sk, {
-        open: sk === picked,
-        badge: at === -1 ? '' : `<span class="tile-slot">${at + 1}번</span>`,
-        extraClass: at === -1 ? '' : 'is-equipped',
-      });
-    })
-    .join('');
-
+  const slots = Array.from({ length: snap.maxSlots }, (_, i) =>
+    renderLoadoutSlotHtml(resolveSkill(state, data.skillsById[equippedIds[i]]), i, { selected: i === slotIndex, stats, data })).join('');
+  const tiles = owned.map((sk) => {
+    const at = equippedIds.indexOf(sk.id);
+    const open = sk.id === state.selectedLibrarySkillId;
+    return renderSkillTileHtml(sk, {
+      open,
+      badge: at === -1 ? '' : `<span class="tile-slot">${at + 1}번 장착</span>`,
+      extraClass: at === -1 ? '' : 'is-equipped',
+    }) + (open ? renderSkillDetailHtml(sk, state, stats, data, renderEquipButtonHtml(sk, slotIndex, equippedIds)) : '');
+  }).join('');
   return `
-    <div class="loadout-grid" role="group" aria-label="전투 4슬롯">${slotsHtml}</div>
-    ${picked ? '' : controls || `<div class="section-line"><strong>보유 술식 ${owned.length}종</strong><span>칸을 고르고 술식을 눌러 봐~</span></div>`}
-    ${
-      picked && state.librarySkillDetail
-        ? ''
-        : `<div class="inv-scroll ${picked ? 'has-gap' : ''}" data-scroll-key="owned-skills">
-             ${owned.length ? `<div class="skill-tiles" role="group" aria-label="보유 술식">${tilesHtml}</div>` : NO_MATCH}
-           </div>`
-    }
-    ${picked ? renderSkillDetailHtml(picked, state, stats, data, renderEquipButtonHtml(picked, slotIndex, equippedIds)) : ''}
-  `;
+    <div class="loadout-grid" role="group" aria-label="전투 4슬롯">${slots}</div>
+    ${controls || `<div class="section-head"><b class="section-title">보유 술식 ${owned.length}종</b><span class="muted">칸을 고르고 술식을 눌러 봐~</span></div>`}
+    ${owned.length ? `<div class="skill-tiles" role="group" aria-label="보유 술식">${tiles}</div>` : NO_MATCH}`;
+}
+
+/** gptchan knows four fixed techniques. Only their order on the combat screen can change. */
+function renderFixedLoadout(state, stats, data) {
+  const slotIndex = getSelectedSlot(state, state.equippedSkills.length);
+  const rows = state.equippedSkills.map((id, i) => {
+    const skill = data.skillsById[id];
+    const scaling = describeSkillStatScaling(skill, stats, data);
+    const side = i === slotIndex
+      ? '<span class="s-pill info">옮길 자리</span>'
+      : `<button type="button" class="pill-btn" data-action="quick-equip-skill" data-slot-index="${slotIndex}" data-skill-id="${id}">${slotIndex + 1}번으로</button>`;
+    return renderItemRowHtml({
+      rarity: skill.rarity,
+      name: `${i + 1}. ${skill.name}`,
+      pills: `<span class="s-pill mono">${costText(skill)}</span>`,
+      sub: `${skill.desc}${scaling?.shortLabel ? `<br><span class="mono">${scaling.shortLabel}</span>` : ''}`,
+      target: `data-action="select-library-slot" data-slot-index="${i}"`,
+      label: `${skill.name}, ${i + 1}번 자리`,
+      open: i === slotIndex,
+      side,
+    });
+  }).join('');
+  return `
+    <div class="notice"><span>${heroName('gptchan')}의 기술 4종은 고정이야. 스킬북과 숙련은 ${heroName('gemchan')} 전용이고, 전투 화면에 놓이는 순서만 바꿀 수 있어.</span></div>
+    <div class="list-col">${rows}</div>`;
 }
 
 /** Only ordinary skills the current level can decode. Later levels are one teaser line, skill books one notice. */
 function renderDecodeSection(snap, state, stats, data) {
   const { skills, controls } = filterSkills(state, 'decode', snap.visibleDecode, data);
-  const picked = skills.find((sk) => sk.id === state.selectedLibrarySkillId);
   const eligibility = new Map(snap.lockedDetails.map((elig) => [elig.skill.id, elig]));
-
-  const tilesHtml = skills
-    .map((sk) => {
-      const { cost, canLearn } = eligibility.get(sk.id);
-      return renderSkillTileHtml(sk, {
-        open: sk === picked,
-        badge: `<span class="tile-cost ${canLearn ? '' : 'is-short'}">◆${cost}</span>`,
-      });
-    })
-    .join('');
-
-  let detailHtml = '';
-  if (picked) {
-    const { cost, canLearn } = eligibility.get(picked.id);
-    detailHtml = renderSkillDetailHtml(
-      picked,
-      state,
-      stats,
-      data,
-      `<button type="button" class="btn btn-primary" data-action="learn-skill" data-skill-id="${picked.id}" ${canLearn ? '' : 'disabled'}>${canLearn ? `◆${cost}로 해독하기` : `파편 부족 · ◆${state.shards || 0}/${cost}`}</button>`
-    );
-  }
-
-  const emptyText = state.unlockedSkills.length === data.skills.length
+  const tiles = skills.map((sk) => {
+    const { cost, canLearn } = eligibility.get(sk.id);
+    const open = sk.id === state.selectedLibrarySkillId;
+    const learn = `<button type="button" class="pill-btn accent" data-action="learn-skill" data-skill-id="${sk.id}" ${canLearn ? '' : 'disabled'}>${canLearn ? `◆${cost}로 해독하기` : `파편 부족 · ◆${state.shards || 0}/${cost}`}</button>`;
+    return renderSkillTileHtml(sk, {
+      open,
+      badge: `<span class="tile-cost mono ${canLearn ? 'num-cyan' : 'num-crimson'}">◆${cost}</span>`,
+    }) + (open ? renderSkillDetailHtml(sk, state, stats, data, learn) : '');
+  }).join('');
+  const emptyText = data.skills.every((sk) => sk.owner === 'gptchan' || state.unlockedSkills.includes(sk.id))
     ? '모든 술식을 익혔어! 전투 편성에서 숙련도를 올려 봐.'
     : snap.nextUnlockLv === null ? '남은 스킬은 스킬북으로 익혀 봐!' : '스킬북은 레벨 제한 없이 무료로 익힐 수 있어!';
-
+  const list = snap.visibleDecode.length === 0
+    ? `<div class="empty-row">${emptyText}</div>`
+    : `${controls || `<div class="section-head"><b class="section-title">해독 가능 ${skills.length}종</b><span class="muted">일반 4종만 유료 해독</span></div>`}
+       ${skills.length ? `<div class="skill-tiles" role="group" aria-label="해독 가능한 서적">${tiles}</div>` : NO_MATCH}`;
   return `
-    ${
-      snap.visibleDecode.length === 0
-        ? `<div class="pick-hint">${emptyText}</div>`
-        : picked && state.librarySkillDetail
-          ? ''
-          : `${picked ? '' : controls || `<div class="section-line"><strong>해독 가능 ${skills.length}종</strong><span>일반 4종만 유료 해독</span></div>`}
-             <div class="inv-scroll is-fit" data-scroll-key="decode-skills">
-               ${skills.length ? `<div class="skill-tiles" role="group" aria-label="해독 가능한 서적">${tilesHtml}</div>` : NO_MATCH}
-             </div>`
-    }
-    ${detailHtml}
+    ${list}
     <div class="library-notes">
-      ${snap.nextUnlockLv === null ? '' : `<div class="library-note is-locked">${icon('lock')} Lv.${snap.nextUnlockLv} 달성 시 일반 4종 해독 가능</div>`}
+      ${snap.nextUnlockLv === null ? '' : `<div class="notice">${icon('lock')}<span>Lv.${snap.nextUnlockLv} 달성 시 일반 4종 해독 가능</span></div>`}
       ${renderBookTracking(state, data)}
-    </div>
-  `;
+    </div>`;
 }

@@ -301,5 +301,8 @@ export function preview(s,d,cmd) {
   return {valid:true,reason:null,actor:cmd.actor,target:q.target,cost:q.cost,enemyHpAfter:b.enemy.hp,
     auxHpAfter:b.enemy.wave?.aux??null,postureAfter:b.posture,responds:i.answeredBy===cmd.actor && !s.run.battle.intent.answeredBy,
     cancels:i.cancelled,targetBefore,targetAfter,intentSeq:i.seq,incoming:incomingByHero,nextOrder:nextOrder(draft,d),
+    // Read-only board right after the command, before the enemy moves. The buttons show gains from it.
+    enemyShieldAfter:b.enemy.shield,
+    allies:Object.fromEntries(draft.party.map(m=>[m.id,{hp:m.hp,mp:m.mp,shield:b.unit[m.id].shield,gauge:b.unit[m.id].gauge}])),
     confirmationRequired:q.confirmationRequired,includesRoundEnd:false};
 }
