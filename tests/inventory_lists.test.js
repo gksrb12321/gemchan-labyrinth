@@ -1,15 +1,17 @@
+import { townState } from '../src/ui/partyBridge.js';
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
 import { createGear } from '../src/engine/gear.js';
 import { normalizeInventoryLists } from '../src/engine/inventory.js';
-import { decodeSaveCode, encodeSaveCode, migrateSaveState } from '../src/engine/save.js';
-import { createInitialState } from '../src/engine/state.js';
+import { decodeSaveCode, encodeSaveCode, migrateSaveState, normalizeThroughV9 } from '../src/engine/save.js';
+import { createLegacyState } from '../src/engine/state.js';
 import { applyListControls, setListControl } from '../src/ui/listControls.js';
 import { renderInventoryView } from '../src/ui/renderInventory.js';
 
 const data = await loadGameData();
-const fresh = () => createInitialState(data, { seedB1F: 17 });
+const fresh = () => createTownParty(data, { seedB1F: 17 });
 const gear = (uid, id, patch) => Object.assign(createGear(uid, id, patch), patch);
 const render = (s) => {
   const box = {};
@@ -111,10 +113,10 @@ test('Each bag tab has independent settings, typed filters, and a reset to its o
 });
 
 test('A v8 equipped grid selection migrates to the worn slot and v9 accepts only known list settings', () => {
-  const legacy = fresh();
+  const legacy = createLegacyState(data.legacy,{});
   Object.assign(legacy, { saveVersion: 8, selectedInvItem: 'gear:g1', selectedEquippedSlot: 'acc1' });
   delete legacy.inventoryLists;
-  const s = migrateSaveState(legacy, data);
+  const s = normalizeThroughV9(legacy, data);
   assert.deepEqual(s.inventoryLists, {});
   assert.equal(s.selectedInvItem, null);
   assert.equal(s.selectedEquippedSlot, 'weapon');
@@ -126,7 +128,9 @@ test('A v8 equipped grid selection migrates to the worn slot and v9 accepts only
     unknown: { sort: 'recent' }, engravings: null };
   s.inventoryTab = 'constructor';
   s.selectedEquippedSlot = 'constructor';
-  const restored = decodeSaveCode(encodeSaveCode(s), data);
+  const migrated=migrateSaveState(s,data);
+  assert.equal(migrated.party[0].equipped.weapon,'g1');
+  const restored = townState(decodeSaveCode(encodeSaveCode(migrated), data),data);
   assert.deepEqual(restored.inventoryLists, { gear: { sort: 'quality' }, relics: { filter: '신화' } });
   assert.equal(restored.inventoryTab, 'gear');
   assert.equal(restored.selectedEquippedSlot, null);

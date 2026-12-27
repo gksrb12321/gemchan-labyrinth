@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
-import { encodeSaveCode, decodeSaveCode, migrateSaveState } from '../src/engine/save.js';
+import { loadLegacyData as loadGameData } from '../src/engine/dataLoader.js';
+import { createLegacyState } from '../src/engine/state.js';
+import { encodeSaveCode, decodeSaveCode, migrateSaveState } from '../src/engine/legacySave.js';
 import { bookInfo, canBuyLesson, FIRST_GUARDIAN_BOOK, getBindingProgress, takeBook, validateBookCatalog } from '../src/engine/books.js';
 import { equipSkillToSlot, getVisibleDecodeSkills, learnSkill, tryDropSkillBook, useSkillBook } from '../src/engine/library.js';
 import { getSkillMastery, getSkillTrainingQuote, resolveSkill, selectSkillBranch, trainSkill } from '../src/engine/skillMastery.js';
@@ -11,7 +11,7 @@ import { openBookIndex, renderBookTracking } from '../src/ui/bookTracking.js';
 import { renderTownView } from '../src/ui/renderTown.js';
 
 const data = await loadGameData();
-const template = createInitialState(data, { seedB1F: 17 });
+const template = createLegacyState(data, { seedB1F: 17 });
 const fresh = (patch = {}) => Object.assign(structuredClone(template), patch);
 const library = state => {
   const box = {};

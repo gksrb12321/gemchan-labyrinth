@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState, createFloorRunState, EQUIP_SLOT_ORDER } from '../src/engine/state.js';
+import { createLegacyState, createFloorRunState, LEGACY_SLOTS as EQUIP_SLOT_ORDER } from '../src/engine/state.js';
 import { createSeededRng } from '../src/engine/mapGenerator.js';
 import { getEffectiveStats } from '../src/engine/stats.js';
 import { MOB_TILE_MAP, resolveFloorTileEvent } from '../src/engine/dungeon.js';
@@ -14,7 +14,7 @@ import {
 import { renderCombatView } from '../src/ui/renderCombat.js';
 
 const data = await loadGameData();
-const initial = createInitialState(data, {});
+const initial = createLegacyState(data, {});
 const fresh = () => structuredClone(initial);
 const fixed = () => 0.99;
 const fixture = (file) => readFile(new URL('../balance/' + file, import.meta.url), 'utf8').then(JSON.parse);

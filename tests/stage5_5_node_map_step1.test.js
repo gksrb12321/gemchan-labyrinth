@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState, getFloorState, markTilesVisited } from '../src/engine/state.js';
+import { createLegacyState, getFloorState, markTilesVisited } from '../src/engine/state.js';
 import {
   ensureNodeFloor,
   getLinkState,
@@ -25,7 +25,7 @@ function findRoom(layout, predicate) {
 }
 
 test('markTilesVisited records only (x, y) and ensureNodeFloor does not leak fog from visitedTiles', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   const fState = getFloorState(state, 'B1F');
   const { x: sx, y: sy } = fState.layout.spawnPos;
 
@@ -60,7 +60,7 @@ test('markTilesVisited records only (x, y) and ensureNodeFloor does not leak fog
 });
 
 test('getLinkState and stepOneTile enforce link connectivity, shortcut lock, and hostile-room blocking', () => {
-  const state = createInitialState(data, {});
+  const state = createLegacyState(data, {});
   const fState = ensureNodeFloor(state, 'B1F');
   const { layout } = fState;
 
@@ -109,7 +109,7 @@ test('getLinkState and stepOneTile enforce link connectivity, shortcut lock, and
 
 test('flee stays in dungeon at spawn; defeat returns to town with floor reset and quiet re-entry spawn', () => {
   // 1. Flee return
-  const s1 = createInitialState(data);
+  const s1 = createLegacyState(data);
   assert.equal(switchFloor(s1, 'B1F').ok, true);
   const f1 = ensureNodeFloor(s1, 'B1F');
   const spawn1 = f1.layout.spawnPos;
@@ -140,7 +140,7 @@ test('flee stays in dungeon at spawn; defeat returns to town with floor reset an
   assert.equal(s1.unidentifiedRelics.length, relicsBeforeFlee);
 
   // 2. Defeat return (auto returnToTown + needsReroll)
-  const s2 = createInitialState(data);
+  const s2 = createLegacyState(data);
   assert.equal(switchFloor(s2, 'B1F').ok, true);
   const f2 = ensureNodeFloor(s2, 'B1F');
   const spawn2 = f2.layout.spawnPos;

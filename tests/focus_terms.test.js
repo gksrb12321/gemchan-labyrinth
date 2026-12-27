@@ -1,7 +1,7 @@
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
 import { describeSkillStatScaling, getEffectiveStats } from '../src/engine/stats.js';
 import { resolveDungeonEvent } from '../src/engine/events.js';
 import {
@@ -11,7 +11,7 @@ import { renderCombatView } from '../src/ui/renderCombat.js';
 
 const data = await loadGameData();
 
-function session(state = createInitialState(data)) {
+function session(state = createTownParty(data)) {
   return createCombatSession({ state, data, mobId: 'goblin_raider', rng: () => 0.99 });
 }
 
@@ -25,7 +25,7 @@ test('집중 보호 is consistent across skill descriptions, scaling, previews, 
   for (const skill of data.skills) {
     assert.equal(skill.desc.includes('집중 보호'), Boolean(skill.guardFocus), skill.id);
     if (!skill.guardFocus) continue;
-    const state = createInitialState(data);
+    const state = createTownParty(data);
     state.equippedSkills[1] = skill.id;
     if (!state.unlockedSkills.includes(skill.id)) state.unlockedSkills.push(skill.id);
     const ctx = session(state);
@@ -67,7 +67,7 @@ test('집중 보호 prevents one break on direct HP damage, then 집중 끊김 i
 });
 
 test('폭주 마력 구속구 describes one 집중 끊김 cancellation separately from gauge loss', () => {
-  const state = createInitialState(data);
+  const state = createTownParty(data);
   const gear = { id: 'restraint_runaway', uid: 'test-armor', engravings: [] };
   state.inventoryGear.push(gear);
   state.equipped.armor = gear.uid;
@@ -82,7 +82,7 @@ test('폭주 마력 구속구 describes one 집중 끊김 cancellation separatel
 });
 
 test('The quiz, self-curse and field descriptions agree on what cannot cause 집중 끊김', () => {
-  const quiz = resolveDungeonEvent({ eventId: 'evt_whisper_statue', state: createInitialState(data), data });
+  const quiz = resolveDungeonEvent({ eventId: 'evt_whisper_statue', state: createTownParty(data), data });
   assert.match(quiz.body, /집중 끊김/);
   assert.match(quiz.choices[0].label, /자해 저주와 지속 피해.*집중 끊김.*않는다/);
   for (const floor of ['B2F', 'B3F', 'B7F']) {

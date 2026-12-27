@@ -8,7 +8,7 @@ export { promoteEngraving, fuseForbidden, quoteEngravingCraft, applyEngravingCra
 
 import {
   FLOOR_IDS,
-  EQUIP_SLOT_ORDER,
+  LEGACY_SLOTS as EQUIP_SLOT_ORDER,
   healingMultiplier,
   validId,
   validPresetName,
@@ -97,10 +97,12 @@ export function getRestCost(state) {
   return discounted(3*(n-1),townEffects(state,'inn').restCostDiscountPct);
 }
 
+import { equip, ownerOf, applyPartyPreset, savePartyPreset, memberView, member, canEdit, changed, fail } from './party.js';
 export function restInTown(state, data) {
   if (state.inDungeon) return inDungeonFail();
-  const st = getEffectiveStats(state, data);
-  if (state.hp >= st.maxHp && state.mp >= st.maxMp) {
+  const members=state.party ?? [state];
+  const maxima=members.map(m=>getEffectiveStats(state,data,m.id));
+  if (members.every((m,i)=>m.hp>=maxima[i].maxHp && m.mp>=maxima[i].maxMp)) {
     return {
       ok: false,
       reason: 'already_full',
@@ -118,8 +120,11 @@ export function restInTown(state, data) {
     };
   }
   state.gold -= cost;
-  state.hp = st.maxHp;
-  state.mp = st.maxMp;
+  members.forEach((m,i)=>{
+    m.hp=maxima[i].maxHp; m.mp=maxima[i].maxMp;
+    if (state.party) m.life='up';
+  });
+  if (state.party) state.revision++;
   state.winStreak = 0;
   if (townEffects(state,'inn').postRestFirstCombatShield) state.postRestShield=true;
   return {
@@ -185,7 +190,15 @@ export function buyInnBlessing(state, id) {
   };
 }
 
-export function useFieldPotion(state, data) {
+function fieldItem(state, hero, use) {
+  if (!canEdit(state)) return fail('busy');
+  if (!member(state,hero)?.hp) return fail('invalid_target');
+  const result=use(memberView(state,hero));
+  return result.ok ? changed(state,result) : result;
+}
+
+export function useFieldPotion(state, data, hero='gemchan') {
+  if (state.party) return fieldItem(state,hero,view=>useFieldPotion(view,data));
   if ((state.potions || 0) < 1) {
     return {
       ok: false,
@@ -223,7 +236,8 @@ const FIELD_MANA_POTIONS = Object.freeze({
   ether_ampoule: { stateKey: 'etherAmpoules', restore: 38, label: '고농축 에테르 앰플' },
 });
 
-export function useFieldManaPotion(state, data, kind) {
+export function useFieldManaPotion(state, data, kind, hero='gemchan') {
+  if (state.party) return fieldItem(state,hero,view=>useFieldManaPotion(view,data,kind));
   const cfg = FIELD_MANA_POTIONS[kind];
   if (!cfg) return { ok: false, reason: 'invalid_kind' };
   if ((state[cfg.stateKey] || 0) < 1) {
@@ -266,6 +280,10 @@ function pickInsufficientShopLine(data) {
 }
 
 export function buyShopItem(state, data, shopItemId) {
+  if (state.party) {
+    const result=buyShopItem(memberView(state,'gemchan'),data,shopItemId);
+    return result.ok ? changed(state,result) : result;
+  }
   if (state.inDungeon) return inDungeonFail();
   const item = data.shopById?.[shopItemId];
   if (!item) return { ok: false, reason: 'unknown_item' };
@@ -420,7 +438,16 @@ export function buyShopItem(state, data, shopItemId) {
   return { ok: false, reason: 'invalid_kind' };
 }
 
-export function equipGear(state, data, gearUid, preferredSlot = null) {
+export function equipGear(state, data, gearUid, preferredSlot = null, hero='gemchan') {
+  if (state.party) {
+    const m=state.party.find(x=>x.id===hero);
+    const kind=data.gearsById[state.inventoryGear.find(g=>g.uid===gearUid)?.id]?.slot;
+    if (!m || !kind) return {ok:false,reason:'invalid_gear'};
+    const worn=ownerOf(state,gearUid);
+    const slot=kind==='acc' ? preferredSlot || (m.equipped.acc1?'acc2':'acc1') : kind;
+    if (worn?.hero===hero && kind==='acc') return equip(state,data,hero,worn.slot,null);
+    return equip(state,data,hero,slot,gearUid);
+  }
   const gear = state.inventoryGear.find((x) => x.uid === gearUid);
   if (!gear) return { ok: false, reason: 'not_found' };
 
@@ -465,7 +492,7 @@ export function socketEngraving(state, data, gearUid, engUid) {
   }
 
   if (isForbidden(state.engravingsBag[idx])) {
-    const count = Object.values(state.equipped).includes(gearUid) ? forbiddenCount(state) : gear.engravings.filter(isForbidden).length;
+    const count = (state.party ? ownerOf(state,gearUid) : Object.values(state.equipped).includes(gearUid)) ? forbiddenCount(state) : gear.engravings.filter(isForbidden).length;
     if (count >= MAX_FORBIDDEN) return forbiddenLimit();
   }
   const [eng] = state.engravingsBag.splice(idx, 1);
@@ -548,6 +575,7 @@ export function expandGearSlot(state, data, gearUid) {
   if (state.inDungeon) return inDungeonFail();
   const gear = state.inventoryGear.find((x) => x.uid === gearUid);
   if (!gear) return { ok: false, reason: 'not_found' };
+  if (data.gearsById[gear.id]?.partyOnly) return {ok:false,reason:'fixed_slots'};
   if (state.catalysts < 1) {
     return {
       ok: false,
@@ -581,6 +609,7 @@ export function getEnhanceQuote(state, data, uid, options = {}) {
   if (!db) {
     return { ok: false, canEnhance: false, reason: 'invalid_gear' };
   }
+  if (db.slot==='core') return {ok:false,canEnhance:false,reason:'fixed_core'};
   const currentLevel = getEnhanceLevel(gear);
   const fractured = Boolean(gear.fractured);
   if (options.expectedLevel !== undefined && options.expectedLevel !== null && options.expectedLevel !== currentLevel) {
@@ -807,6 +836,7 @@ function presetError(state, index) {
 }
 
 export function savePreset(state, index, name) {
+  if (state.party) return savePartyPreset(state,index,name);
   const error = presetError(state, index);
   if (error) return error;
   if (!validPresetName(name)) return { ok: false, reason: 'invalid_name' };
@@ -834,6 +864,7 @@ export function deletePreset(state, index) {
 }
 
 export function applyPreset(state, data, index) {
+  if (state.party) return applyPartyPreset(state,data,index);
   const error = presetError(state, index);
   if (error) return error;
   const preset = state.presets[index];

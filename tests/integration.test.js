@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGameData, pickDialogue } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
-import { decodeSaveCode, encodeSaveCode } from '../src/engine/save.js';
+import { loadLegacyData as loadGameData, pickDialogue } from '../src/engine/dataLoader.js';
+import { createLegacyState } from '../src/engine/state.js';
+import { decodeSaveCode, encodeSaveCode } from '../src/engine/legacySave.js';
 import { getEffectiveStats } from '../src/engine/stats.js';
 import { getRelicCandidates, grantUnidentifiedRelic, dismantleBatch } from '../src/engine/appraiser.js';
 import { fusionQuotes, applyFusion } from '../src/engine/fusion.js';
@@ -15,7 +15,7 @@ import { recordSurvey, recordFloorExploration, claimSurvey } from '../src/engine
 import { switchFloor, returnToTown } from '../src/engine/dungeon.js';
 
 const data = await loadGameData();
-const fresh = () => createInitialState(data, {});
+const fresh = () => createLegacyState(data, {});
 const restore = state => decodeSaveCode(encodeSaveCode(state), data);
 
 test('The expanded catalogue can appraise every new gear at its listed floor without changing old drops', () => {

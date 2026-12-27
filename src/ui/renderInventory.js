@@ -62,7 +62,8 @@ const TO_ENHANCE = facilityBtn(`${icon('enhance')} 강화 공방 →`, 'workshop
 function getGearTab(state, data, openKey, settings) {
   const activeSlot = state.gearSlotFilter || 'all';
   const validGear = state.inventoryGear.filter((g) => g?.uid && SLOT_META_BY_KEY[data.gearsById[g.id]?.slot]);
-  const spare = validGear.filter((g) => !getEquippedSlotKey(state, g.uid));
+  const spare = validGear.filter(g=>!getEquippedSlotKey(state,g.uid) &&
+    !state.party?.some(m=>Object.values(m.equipped).includes(g.uid)));
   const filtered = applyListControls(spare, 'gear', settings, data);
   const getSlot = (g) => data.gearsById[g.id].slot;
   const shown = activeSlot === 'all' ? filtered : filtered.filter((g) => getSlot(g) === activeSlot);
@@ -91,7 +92,7 @@ function getGearTab(state, data, openKey, settings) {
   return {
     total: spare.length,
     top: `
-      <strong class="worn-heading">착용품 <span>${validGear.length - spare.length}/4</span></strong>
+      <strong class="worn-heading">착용품 <span>${validGear.filter(g=>getEquippedSlotKey(state,g.uid)).length}/4</span></strong>
       ${renderEquippedPaperdollHtml(state, data, {
         inspectedSlot: inspected ? null : openSlot,
         targetSlot: inspected ? getGearTargetSlotKey(state, data, inspected, openSlot) : null,

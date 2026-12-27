@@ -1,14 +1,16 @@
 /**
- * Canonical game state factory (v9) supporting all 11 zones (B1F~B10F + EX Eternal Corridor),
- * step-by-step exploration feed, Codex kill milestone rewards, slot-separated equipment filters,
- * farming-only relics, and Ending/EX endgame state.
+ * P1 uses two members and a shared inventory. Keep the R1 factory for migration,
+ * legacy layout fixtures and the original balance simulator.
  */
 
 import { generateFloorLayout } from './mapGenerator.js';
 import { initialTown } from './town.js';
 import { createGear } from './gear.js';
 
-export const CURRENT_SAVE_VERSION = 9;
+import { assembleParty } from './party.js';
+
+export const CURRENT_SAVE_VERSION = 10;
+export const LEGACY_SAVE_VERSION = 9;
 
 export const FLOOR_MATERIAL_KEYS = Object.freeze({
   B1F: 'outer_rivet',
@@ -175,6 +177,11 @@ export function createFloorRunState(floorId, seed) {
 }
 
 export function createInitialState(data, seeds) {
+  const base = createLegacyState(data?.legacy ?? data, seeds, false);
+  return assembleParty(base, data);
+}
+
+export function createLegacyState(data, seeds, layouts = true) {
   const isFixed = seeds !== undefined && seeds !== null && typeof seeds === 'object';
   const seedMode = isFixed ? 'fixed' : 'random';
   const pickSeed = (floorId) =>
@@ -182,7 +189,7 @@ export function createInitialState(data, seeds) {
 
   const base = data?.statsConfig?.baseStatsLv1 || { maxHp: 80, maxMp: 50 };
   const unlockedSkills = data
-    ? data.skills.filter((s) => s.unlockedByDefault).map((s) => s.id)
+    ? data.skills.filter((s) => s.unlockedByDefault && s.owner !== 'gptchan').map((s) => s.id)
     : ['bolt', 'shield', 'blade', 'burst', 'focus_pulse'];
   const equippedSkills = data
     ? [...data.defaultEquippedSkills]
@@ -192,7 +199,7 @@ export function createInitialState(data, seeds) {
   const starterRobeHp = data?.gearsById?.robe_academy?.stats?.maxHp || 0;
 
   return {
-    saveVersion: CURRENT_SAVE_VERSION,
+    saveVersion: LEGACY_SAVE_VERSION,
     seedMode,
     inDungeon: false,
     presets: [null, null, null],
@@ -245,7 +252,7 @@ export function createInitialState(data, seeds) {
     pendingEndingModal: false,
     exDepth: 1,
     exMaxDepth: 1,
-    floorStates: {
+    floorStates: !layouts ? {} : {
       B1F: createFloorRunState('B1F', pickSeed('B1F')),
       B2F: createFloorRunState('B2F', pickSeed('B2F')),
       B3F: createFloorRunState('B3F', pickSeed('B3F')),
@@ -327,7 +334,8 @@ export function createInitialState(data, seeds) {
   };
 }
 
-export const EQUIP_SLOT_ORDER = Object.freeze(['weapon', 'armor', 'acc1', 'acc2']);
+export const LEGACY_SLOTS = Object.freeze(['weapon', 'armor', 'acc1', 'acc2']);
+export const EQUIP_SLOT_ORDER = Object.freeze([...LEGACY_SLOTS,'core']);
 
 export function getFloorState(state, floorId = state.currentFloor || 'B1F') {
   if (!state.floorStates) state.floorStates = {};

@@ -1,9 +1,9 @@
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
 import { describeSkillStatScaling, getDetailedStatsBreakdown } from '../src/engine/stats.js';
 import { resolveSkill } from '../src/engine/skillMastery.js';
 import { createCombatSession, previewPlayerSkillEffect } from '../src/engine/combat.js';
@@ -49,12 +49,12 @@ function createMockCockpit(panelIds, toggleIds) {
 }
 
 test('Cockpit shows current responses and posture on buttons, complete scaling on all 56 skill sheets', () => {
-  const allSkillIds = data.skills.map((s) => s.id);
+  const allSkillIds = data.skills.filter(sk=>sk.owner==="gemchan").map((s) => s.id);
   assert.equal(allSkillIds.length, 56);
 
   for (let i = 0; i < allSkillIds.length; i += 4) {
     const batch = allSkillIds.slice(i, i + 4);
-    const state = createInitialState(data);
+    const state = createTownParty(data);
     state.equippedSkills = batch;
     const stats = getDetailedStatsBreakdown(state, data).final;
     const ctx = createCombatSession({
@@ -121,7 +121,7 @@ test('Cockpit shows current responses and posture on buttons, complete scaling o
 });
 
 test('Stage 7-2 renderCombatView respects openPanel uiState and guards missing item drawer', () => {
-  const state = createInitialState(data);
+  const state = createTownParty(data);
   state.potions = 2;
   state.antidotes = 0;
   state.manaPotions = 0;

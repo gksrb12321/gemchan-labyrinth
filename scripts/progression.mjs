@@ -3,8 +3,8 @@
 // The route planner can see the map. Combat chooses skills using the same previews as the UI.
 import {measureEconomy} from './economy.mjs';
 import assert from 'node:assert/strict';
-import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState, isFloorUnlocked } from '../src/engine/state.js';
+import { loadLegacyData as loadGameData } from '../src/engine/dataLoader.js';
+import { createLegacyState as createInitialState, isFloorUnlocked } from '../src/engine/state.js';
 import { createSeededRng } from '../src/engine/mapGenerator.js';
 import { getEffectiveStats } from '../src/engine/stats.js';
 import {
@@ -14,7 +14,7 @@ import {
 import {
   createCombatSession, useCombatSkill, endPlayerTurn, previewPlayerSkillEffect, previewEnemyIncomingDamage,
 } from '../src/engine/combat.js';
-import { decodeSaveCode, encodeSaveCode } from '../src/engine/save.js';
+import { decodeSaveCode, encodeSaveCode } from '../src/engine/legacySave.js';
 import {
   restInTown, useFieldPotion, equipGear, enhanceGear, buyShopItem, socketEngraving,
 } from '../src/engine/workshop.js';
