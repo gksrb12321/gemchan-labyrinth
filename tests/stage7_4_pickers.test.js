@@ -1,10 +1,11 @@
+import { persistPanels, townState } from '../src/ui/partyBridge.js';
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { loadGameData } from '../src/engine/dataLoader.js';
 import { equipSkillToSlot, learnSkill } from '../src/engine/library.js';
 import { createSaveManager } from '../src/engine/save.js';
-import { createInitialState } from '../src/engine/state.js';
 import { describeSkillStatScaling, getEffectiveStats } from '../src/engine/stats.js';
 import { socketEngraving } from '../src/engine/workshop.js';
 import { icon } from '../src/ui/icons.js';
@@ -12,7 +13,7 @@ import { renderInventoryView } from '../src/ui/renderInventory.js';
 import { renderTownView } from '../src/ui/renderTown.js';
 
 const data = await loadGameData();
-const fresh = (patch) => Object.assign(createInitialState(data, { seedB1F: 17 }), { view: 'town', tab: 'town' }, patch);
+const fresh = (patch) => Object.assign(createTownParty(data, { seedB1F: 17 }), { view: 'town', tab: 'town' }, patch);
 const render = (view, s) => {
   const box = {};
   view(box, s, data);
@@ -223,7 +224,7 @@ test('Crit and dodge appear once as a total with the stat share inside it', () =
   s.inventoryGear[0].engravings.push(eng('k', 'c_crit_1'));
   assert.deepEqual(rows(show(s)), ['치명타율 총 +6% 연산 +4 효과 +2% · 각인·패시브 +4%']);
   // The first level that reaches the 95% cap
-  s.lv = Array.from({ length: 200 }, (_, i) => i + 1).find((n) => getEffectiveStats({ ...s, lv: n }, custom).critChance >= 0.95);
+  s.lv = Array.from({ length: 200 }, (_, i) => i + 1).find((n) => getEffectiveStats({ ...s, party:[{...s.party[0],lv:n},s.party[1]] }, custom,'gemchan').critChance >= 0.95);
   assert.match(rows(show(s))[0], /상한 95% 적용/);
   s.lv = 1;
   s.equipped.weapon = null; // Not equipped: the comparison shows the same single total
@@ -296,13 +297,14 @@ function installFakeDom(savedState) {
     setItem: (k, v) => store.set(k, v),
     removeItem: (k) => store.delete(k),
   });
-  createSaveManager({ data }).save(savedState);
+  persistPanels(savedState);
+  assert.ok(createSaveManager({ data }).save(savedState).ok);
   define('document', doc);
   define('fetch', async () => ({ ok: false }));
   const main = doc.getElementById('main-view');
   return {
     main,
-    load: () => createSaveManager({ data }).load().state,
+    load: () => townState(createSaveManager({ data }).load().state,data,true),
     click(...attrs) {
       const tag = buttonOf(main.innerHTML, ...attrs)?.match(/^<button\b[^>]*>/)[0];
       assert.ok(tag, `not on screen: ${attrs.join(' ')}`);

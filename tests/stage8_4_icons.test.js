@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 
 import { createCombatSession } from '../src/engine/combat.js';
-import { loadGameData } from '../src/engine/dataLoader.js';
+import { loadLegacyData as loadGameData } from '../src/engine/dataLoader.js';
 import { switchFloor } from '../src/engine/dungeon.js';
-import { createInitialState, CURRENT_SAVE_VERSION } from '../src/engine/state.js';
+import { createLegacyState, LEGACY_SAVE_VERSION as CURRENT_SAVE_VERSION } from '../src/engine/state.js';
 import { ICON_NAMES, icon, mountIcons } from '../src/ui/icons.js';
 import { renderCodexView } from '../src/ui/renderCodex.js';
 import { renderCombatView } from '../src/ui/renderCombat.js';
@@ -29,7 +29,7 @@ test('Every icon is a decorative line drawing that inherits the text colour', ()
   assert.equal(icon('no_such_icon'), '');
 });
 
-test('Every icon name used by the screens and index.html exists', async () => {
+test('Every icon name used by the screens and index.legacy.html exists', async () => {
   // An unknown name renders nothing, so a typo would only show as a missing picture
   const files = (await readdir(new URL('../src/ui/', import.meta.url))).filter((f) => f !== 'icons.js');
   const used = new Set();
@@ -41,12 +41,12 @@ test('Every icon name used by the screens and index.html exists', async () => {
   }
   // Combat status chips: add(class, icon, short text, full text)
   for (const [, name] of (await read('src/ui/renderCombat.js')).matchAll(/\badd\([^;]*?,\s*'(\w+)',\s*['`]/g)) used.add(name);
-  for (const [, name] of (await read('index.html')).matchAll(/data-icon="(\w+)"/g)) used.add(name);
+  for (const [, name] of (await read('index.legacy.html')).matchAll(/data-icon="(\w+)"/g)) used.add(name);
   assert.ok(used.size > 65, `${used.size} names found`);
   assert.deepEqual([...used].filter((name) => !ICON_NAMES.includes(name)), []);
 });
 
-test('mountIcons fills the placeholders of index.html', () => {
+test('mountIcons fills the placeholders of index.legacy.html', () => {
   const el = { dataset: { icon: 'bag' }, innerHTML: '' };
   mountIcons({ querySelectorAll: (selector) => (selector === '[data-icon]:empty' ? [el] : []) });
   assert.equal(el.innerHTML, icon('bag'));
@@ -54,7 +54,7 @@ test('mountIcons fills the placeholders of index.html', () => {
 
 test('Icon markup never ends up in a tooltip or an accessible name', () => {
   const fresh = (patch) => {
-    const s = createInitialState(data);
+    const s = createLegacyState(data);
     s.inventoryGear.push({ uid: 'a', id: 'staff_crystal', extraSlots: 0, enhance: 1, fractured: true, locked: true, engravings: [] });
     return Object.assign(s, { potions: 1, catalysts: 1, b1fCleared: true }, patch);
   };
@@ -89,7 +89,7 @@ test('Icon markup never ends up in a tooltip or an accessible name', () => {
 });
 
 test('Exploring: buttons and badges use icons, while the map, its legend and the feed keep emoji', () => {
-  const s = createInitialState(data);
+  const s = createLegacyState(data);
   assert.equal(switchFloor(s, 'B1F').ok, true);
   s.floorStates.B1F.flags.bossDead = true;
   s.stepFeed = [{ floorId: 'B1F', x: 0, y: 0, kind: 'loot', icon: '🪙', text: '골드' }];

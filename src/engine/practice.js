@@ -1,4 +1,8 @@
 /** The library charges the campaign once. Only a copy enters the battle. */
+import { startRun } from './nodeRun.js';
+import { createPartyBattle } from './partyCombat.js';
+import { gameSnapshot } from './save.js';
+import { changed } from './party.js';
 import { createCombatSession } from './combat.js';
 import { FLOOR_IDS, isFloorUnlocked } from './state.js';
 import { townEffects } from './town.js';
@@ -25,6 +29,17 @@ export function startPractice(state, data, mobId, { rng = Math.random, onGem } =
   if (!floorId) return { ok:false, reason:'unavailable_mob' };
   // Do not charge until the session exists. Consumables, gear progress and
   // current vitals below are all isolated from the persisted campaign.
+  if (state.party) {
+    const copy = gameSnapshot(state);
+    const seed = Math.floor(rng() * 0xffffffff) + 1;
+    const run = startRun(copy, data, floorId, { seed });
+    if (!run.ok) return run;
+    const after = { receiptId:'practice', nodeId:copy.run.current, choiceId:'practice', win:[], winText:'' };
+    const battle = createPartyBattle(copy, data, { mobId, seed, after, practice:true });
+    state.shards -= quote.cost;
+    copy.shards -= quote.cost;
+    return changed(state, { cost:quote.cost, session:battle.outcome ? null : copy, outcome:battle.outcome });
+  }
   const copy = structuredClone(state);
   copy.shards -= quote.cost;
   copy.currentFloor = floorId;

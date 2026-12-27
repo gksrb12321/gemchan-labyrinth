@@ -1,13 +1,13 @@
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
 import { createCombatSession, endPlayerTurn, fieldAction, previewEndTurnDots } from '../src/engine/combat.js';
 import { renderCombatView } from '../src/ui/renderCombat.js';
 
 const data = await loadGameData();
 function session(floorId, mobId, ap) {
-  const state = createInitialState(data, {});
+  const state = createTownParty(data, {});
   state.currentFloor = floorId;
   const ctx = createCombatSession({ state, data, mobId, floorId, inToxicMist:floorId==='B2F',rng:()=>0.99 });
   // Isolate imminent field effects from all independent enemy attacks.

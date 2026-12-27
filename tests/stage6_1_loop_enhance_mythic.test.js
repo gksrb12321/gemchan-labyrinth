@@ -4,11 +4,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { loadGameData } from '../src/engine/dataLoader.js';
+import { loadLegacyData as loadGameData } from '../src/engine/dataLoader.js';
 import {
-  CURRENT_SAVE_VERSION,
+  LEGACY_SAVE_VERSION as CURRENT_SAVE_VERSION,
   FLOOR_IDS,
-  createInitialState,
+  createLegacyState,
   getFloorState,
   isFloorUnlocked,
 } from '../src/engine/state.js';
@@ -64,7 +64,7 @@ import {
 } from '../src/engine/combat.js';
 import { resolveDungeonEvent } from '../src/engine/events.js';
 import { claimAllCodexRewards, claimCodexReward, getMobMilestones } from '../src/engine/codex.js';
-import { SAVE_KEY, createSaveManager, migrateSaveState } from '../src/engine/save.js';
+import { SAVE_KEY, createSaveManager, migrateSaveState } from '../src/engine/legacySave.js';
 import { RARITY_META, getRarityBadgeClass } from '../src/ui/gearSlots.js';
 import { renderDungeonView } from '../src/ui/renderDungeon.js';
 import { renderTownView } from '../src/ui/renderTown.js';
@@ -184,7 +184,7 @@ test('Stage 6-1 §1: 18 base + 3 mythic rows (10k midpoints), depth 2→3 gate, 
   assert.equal(getAppraisalDistribution('final', 'gear', 'B10F', {}).weights.mythicGear, 0);
 
   // dropDepth frozen at combat start
-  const depthState = createInitialState(data);
+  const depthState = createLegacyState(data);
   depthState.b10fCleared = true;
   depthState.exDepth = 2;
   const depthCtx = createCombatSession({ state: depthState, data, mobId: 'ex_eternal_warden', floorId: 'EX', rng: () => 0.99 });
@@ -192,7 +192,7 @@ test('Stage 6-1 §1: 18 base + 3 mythic rows (10k midpoints), depth 2→3 gate, 
   assert.equal(depthCtx.combat.dropDepth, 2);
 
   // Mythic 349G fail (0 RNG/state change) vs 350G succeed (1 RNG call, 40% original and 60% local gear)
-  const ms = createInitialState(data);
+  const ms = createLegacyState(data);
   const mr = grantUnidentifiedRelic(
     ms,
     { kind: 'gear', source: 'final', floorId: 'B10F', label: '오메가 유물', mobId: 'boss_omega_bug' },
@@ -234,7 +234,7 @@ test('Stage 6-1 §1: 18 base + 3 mythic rows (10k midpoints), depth 2→3 gate, 
   assert.equal(grantedMythic.fractured, false);
 
   // relic_box uses exactly 3 RNG calls (id, shards, catalyst)
-  const bs = createInitialState(data);
+  const bs = createLegacyState(data);
   bs.gold = 200;
   const br = grantUnidentifiedRelic(bs, { kind: 'relic_box', source: 'purple', floorId: 'B5F', label: '보라' }, () => 0.6);
   assert.equal(br.rolledRarity, '고급');
@@ -254,7 +254,7 @@ test('Stage 6-1 §1: 18 base + 3 mythic rows (10k midpoints), depth 2→3 gate, 
   assert.equal(Math.round(sumW(b1Cands, 'engraving')), 1000);
 
   // Corrupted v7 relic blocked with 0 RNG / gold / relic mutation
-  const cs = createInitialState(data);
+  const cs = createLegacyState(data);
   cs.gold = 500;
   cs.unidentifiedRelics.push(
     { uid: 'bad1', kind: 'gear', source: 'normal', floorId: 'B1F', label: '손상', rolledRarity: '손상' },
@@ -273,7 +273,7 @@ test('Stage 6-1 §1: 18 base + 3 mythic rows (10k midpoints), depth 2→3 gate, 
 });
 
 test('Stage 6-1 §1: 3 Mythic passives, duplicate acc non-stacking passive, rarity labels & no 100% relic wording', async () => {
-  const s = createInitialState(data);
+  const s = createLegacyState(data);
   s.inventoryGear.push(
     { uid: 'mw', id: 'staff_zero_point', extraSlots: 0, enhance: 0, fractured: false, engravings: [] },
     { uid: 'ma', id: 'mantle_infinite', extraSlots: 0, enhance: 0, fractured: false, engravings: [] },
@@ -318,7 +318,7 @@ test('Stage 6-1 §2: 40% economy, Inn rest cost/guards, Inn blessings lifecycle'
     ['boss_omega_bug', 'B10F', 480, 180],
   ];
   for (const [mobId, floorId, expG, expS] of cases) {
-    const s = createInitialState(data);
+    const s = createLegacyState(data);
     s.gold = 0;
     s.shards = 0;
     const ctx = createCombatSession({ state: s, data, mobId, floorId, rng: () => 0.99 });
@@ -329,7 +329,7 @@ test('Stage 6-1 §2: 40% economy, Inn rest cost/guards, Inn blessings lifecycle'
   }
 
   // B1F room gold 3-4 / shards 2-3
-  const rs = createInitialState(data);
+  const rs = createLegacyState(data);
   const f1 = getFloorState(rs, 'B1F');
   const plain = findTile(f1.layout, '.');
   rs.gold = 0;
@@ -341,20 +341,20 @@ test('Stage 6-1 §2: 40% economy, Inn rest cost/guards, Inn blessings lifecycle'
   assert.ok(rs.shards >= 2 && rs.shards <= 3, `B1F room shards ${rs.shards}`);
 
   // Event combat bonus gold (32G / 44G)
-  const es1 = createInitialState(data);
+  const es1 = createLegacyState(data);
   es1.gold = 0;
   const kModal = resolveDungeonEvent({ eventId: 'evt_cursed_knight', state: es1, data, floorState: getFloorState(es1, 'B3F'), tileKey: '1,1', rng: () => 0.99 });
   kModal.choices[0].action().onWin();
   assert.equal(es1.gold, 32);
 
-  const es2 = createInitialState(data);
+  const es2 = createLegacyState(data);
   es2.gold = 0;
   const gModal = resolveDungeonEvent({ eventId: 'evt_ghost_researcher', state: es2, data, floorState: getFloorState(es2, 'B6F'), tileKey: '2,2', rng: () => 0.99 });
   gModal.choices[0].action().onWin();
   assert.equal(es2.gold, 44);
 
   // Codex totals (normal 54/26, warden 80/37)
-  const cs = createInitialState(data);
+  const cs = createLegacyState(data);
   cs.gold = 0;
   cs.shards = 0;
   cs.codex.seenMobs.goblin_raider = { encounters: 5, kills: 5 };
@@ -363,7 +363,7 @@ test('Stage 6-1 §2: 40% economy, Inn rest cost/guards, Inn blessings lifecycle'
   assert.equal(cs.gold, 54);
   assert.equal(cs.shards, 26);
 
-  const ws = createInitialState(data);
+  const ws = createLegacyState(data);
   ws.gold = 0;
   ws.shards = 0;
   ws.codex.seenMobs.mirror_warden = { encounters: 3, kills: 3 };
@@ -392,7 +392,7 @@ test('Stage 6-1 §2: 40% economy, Inn rest cost/guards, Inn blessings lifecycle'
   });
 
   // Inn rest costs & guards
-  const inn = createInitialState(data);
+  const inn = createLegacyState(data);
   assert.equal(getRestCost(inn), 0);
   inn.b1fCleared = true;
   assert.equal(getRestCost(inn), 3);
@@ -453,7 +453,7 @@ test('Stage 6-1 §2: 40% economy, Inn rest cost/guards, Inn blessings lifecycle'
 });
 
 test('Stage 6-1 §3: Enhancement +5/+10 cumulative costs, roll boundaries, stabilizer, fracture, and shop validation', () => {
-  const s = createInitialState(data);
+  const s = createLegacyState(data);
   s.gold = 5000;
   s.shards = 2000;
   s.catalysts = 10;
@@ -503,7 +503,7 @@ test('Stage 6-1 §3: Enhancement +5/+10 cumulative costs, roll boundaries, stabi
 
   // +10 boundaries: success at <45%, then fracture at <30% conditional on failure
   const setupNine = (stabilizers = 0) => {
-    const st = createInitialState(data);
+    const st = createLegacyState(data);
     st.gold = 2000;
     st.shards = 1000;
     st.catalysts = 5;
@@ -556,7 +556,7 @@ test('Stage 6-1 §3: Enhancement +5/+10 cumulative costs, roll boundaries, stabi
   assert.equal(b5.inventoryGear[0].stability,5);
 
   // Shop kind validation before payment + buy stabilizer/suppressant
-  const sh = createInitialState(data);
+  const sh = createLegacyState(data);
   sh.gold = 500;
   const badData = { ...data, shopById: { ...data.shopById, bad_item: { id: 'bad_item', kind: 'bogus', cost: 50, currency: 'gold' } } };
   const badBuy = buyShopItem(sh, badData, 'bad_item');
@@ -571,8 +571,8 @@ test('Stage 6-1 §3: Enhancement +5/+10 cumulative costs, roll boundaries, stabi
 });
 
 test('Stage 6-1 §4: Floor unlocks, inDungeon guards, boss rematch, EX depth, seeds & inactive exploration stats', () => {
-  const s = createInitialState(data, { seedB1F: 777, seedB2F: 888 });
-  const sDup = createInitialState(data, { seedB1F: 777, seedB2F: 888 });
+  const s = createLegacyState(data, { seedB1F: 777, seedB2F: 888 });
+  const sDup = createLegacyState(data, { seedB1F: 777, seedB2F: 888 });
   assert.equal(s.seedMode, 'fixed');
   assert.equal(s.inDungeon, false);
   assert.equal(s.view, 'town');
@@ -591,7 +591,7 @@ test('Stage 6-1 §4: Floor unlocks, inDungeon guards, boss rematch, EX depth, se
   };
   Object.defineProperty(globalThis, 'crypto', { value: mockCrypto, configurable: true });
   try {
-    const rndState = createInitialState(data);
+    const rndState = createLegacyState(data);
     assert.equal(rndState.seedMode, 'random');
     assert.equal(rngCalls, 11, '11 floors each draw a seed from crypto.getRandomValues');
   } finally {
@@ -681,7 +681,7 @@ test('Stage 6-1 §4: Floor unlocks, inDungeon guards, boss rematch, EX depth, se
 });
 
 test('Stage 6-1 §5: Save v6→v9 migration, deterministic FNV-1a relic roll, uncapped gear, auto-save & UI smoke checks', () => {
-  const baseV6 = createInitialState(data, { seedB1F: 101, seedB2F: 202 });
+  const baseV6 = createLegacyState(data, { seedB1F: 101, seedB2F: 202 });
   const rawV6 = {
     ...baseV6,
     saveVersion: 6,
@@ -730,7 +730,7 @@ test('Stage 6-1 §5: Save v6→v9 migration, deterministic FNV-1a relic roll, un
 
   // UI smoke checks
   const container = { innerHTML: '' };
-  const uiState = createInitialState(data, { seedB1F: 100 });
+  const uiState = createLegacyState(data, { seedB1F: 100 });
   renderDungeonView(container, uiState, data);
   assert.ok(container.innerHTML.includes('id="floor-select-screen"'));
   assert.ok(container.innerHTML.includes('B2F'));

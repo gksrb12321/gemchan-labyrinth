@@ -1,9 +1,10 @@
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadGameData } from '../src/engine/dataLoader.js';
 import { appraiseBatch, dismantleBatch } from '../src/engine/appraiser.js';
-import { FLOOR_IDS, FLOOR_MATERIAL_KEYS, createInitialState, validateContracts } from '../src/engine/state.js';
+import { FLOOR_IDS, FLOOR_MATERIAL_KEYS, validateContracts } from '../src/engine/state.js';
 import { craftTargetedRelic, savePreset } from '../src/engine/workshop.js';
 import { FLOOR_MATERIALS } from '../src/ui/gearSlots.js';
 import { CONTRACTS, getFloorTopRarity, renderDungeonView } from '../src/ui/renderDungeon.js';
@@ -12,7 +13,7 @@ import { renderTownView } from '../src/ui/renderTown.js';
 import { CRAFT_COST } from '../src/ui/renderWorkshop.js';
 
 const data = await loadGameData();
-const fresh = (patch) => Object.assign(createInitialState(data, { seedB1F: 17 }), { view: 'town', tab: 'town' }, patch);
+const fresh = (patch) => Object.assign(createTownParty(data, { seedB1F: 17 }), { view: 'town', tab: 'town' }, patch);
 const render = (view, s) => {
   const box = {};
   view(box, s, data);
@@ -71,7 +72,7 @@ test('Town shows three presets, marks the worn one and escapes imported names', 
   assert.match(buttonOf(render(renderTownView, s), 'apply-preset', 'data-preset-index="0"'), / disabled/);
   savePreset(s, 0, '기본');
   savePreset(s, 1, '<img src=x>');
-  s.presets[1].equipped.weapon = null;
+  s.presets[1].members.gemchan.equipped.weapon = null;
   const html = render(renderTownView, s);
   assert.match(buttonOf(html, 'apply-preset', 'data-preset-index="0"'), /aria-pressed="true"/);
   assert.match(buttonOf(html, 'apply-preset', 'data-preset-index="1"'), /aria-pressed="false"/);

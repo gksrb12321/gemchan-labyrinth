@@ -279,7 +279,7 @@ function signed(n) {
 }
 
 function statsWithSlot(state, data, eqKey, gearUid) {
-  return getEffectiveStats({ ...state, equipped: { ...state.equipped, [eqKey]: gearUid } }, data);
+  return getEffectiveStats({ ...state, ...state.party?.[0], equipped: { ...state.equipped, [eqKey]: gearUid } }, data);
 }
 
 const toPercent = (ratio) => Math.round(ratio * 1000) / 10;

@@ -1,9 +1,9 @@
 // Local, isolated print and touch checks for the actual bundled HTML file.
-// npm run build && node scripts/check_final.cjs [screenshot directory]
+// npm run build:legacy && node scripts/check_final.cjs [screenshot directory]
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const pageUrl='http://game.test/dist/index.html';
+const pageUrl='http://game.test/dist/index.legacy.html';
 const {chromium}=require('playwright');
 
 async function run(){
@@ -25,7 +25,7 @@ async function run(){
     const errors=[];
     const extra=[];
     p.on('pageerror',e=>errors.push(e.message));
-    p.on('request',r=>{if(!r.url().startsWith('data:') && !r.url().endsWith('/dist/index.html')) extra.push(r.url());});
+    p.on('request',r=>{if(!r.url().startsWith('data:') && !r.url().endsWith('/dist/index.legacy.html')) extra.push(r.url());});
     p.setDefaultTimeout(4500);
     const save=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),SAVE_KEY);
     const shot=async name=>{
@@ -38,7 +38,7 @@ async function run(){
     const view=()=>p.waitForSelector('#main-view > *');
     const go=async()=>{await p.reload();await view();};
     await p.route('**/*',route=>route.request().url()===pageUrl
-      ? route.fulfill({path:path.resolve(__dirname,'../dist/index.html')}) : route.abort());
+      ? route.fulfill({path:path.resolve(__dirname,'../dist/index.legacy.html')}) : route.abort());
     await p.goto(pageUrl);
     await p.waitForSelector('.town-screen');
     console.log('Chromium',browser.version(),'in-memory local HTML route');

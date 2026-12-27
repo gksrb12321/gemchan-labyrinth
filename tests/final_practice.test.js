@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
+import { createLegacyState } from '../src/engine/state.js';
 import { practiceQuote, startPractice } from '../src/engine/practice.js';
 import { useCombatSkill, toggleBloodChant, endPlayerTurn, fleeCombat, checkCombatEnd } from '../src/engine/combat.js';
 import { openPracticeArena, renderBookTracking } from '../src/ui/bookTracking.js';
-import { encodeSaveCode, decodeSaveCode } from '../src/engine/save.js';
+import { encodeSaveCode, decodeSaveCode } from '../src/engine/legacySave.js';
 
 const data = await loadGameData();
-const initial = createInitialState(data);
+const initial = createLegacyState(data);
 function campaign(level = 5, shards = 75) {
   const s = structuredClone(initial);
   Object.assign(s, { view:'town', townFacility:'library', shards });

@@ -1,7 +1,7 @@
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
 import { getEffectiveStats, getEnhanceBonus } from '../src/engine/stats.js';
 import { clearFracture, enhanceGear, getEnhanceQuote } from '../src/engine/workshop.js';
 import { decodeSaveCode, encodeSaveCode } from '../src/engine/save.js';
@@ -10,7 +10,7 @@ import { renderInventoryView } from '../src/ui/renderInventory.js';
 
 const data = await loadGameData();
 function stocked(level) {
-  const s = createInitialState(data, {});
+  const s = createTownParty(data, {});
   Object.assign(s, { lv:10, gold:1e10,shards:1e10,stones:100,catalysts:10,stabilizers:1,suppressants:1 });
   for (const key of Object.keys(s.materials)) s.materials[key] = 3;
   Object.assign(s.inventoryGear[0], { enhance:level, itemLv:7,reqLv:5,level:7, quality:90, affixId:'swift', locked:true });

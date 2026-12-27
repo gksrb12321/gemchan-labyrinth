@@ -35,8 +35,9 @@ function escapeHtml(text) {
 }
 
 function isPresetWorn(state, preset) {
+  if (preset.members) return state.party.every(m=>isPresetWorn(m,preset.members[m.id]));
   return (
-    EQUIP_SLOT_ORDER.every((slot) => preset.equipped[slot] === (state.equipped[slot] ?? null)) &&
+    EQUIP_SLOT_ORDER.every((slot) => (preset.equipped[slot] ?? null) === (state.equipped[slot] ?? null)) &&
     preset.equippedSkills.every((id, i) => id === state.equippedSkills[i])
   );
 }

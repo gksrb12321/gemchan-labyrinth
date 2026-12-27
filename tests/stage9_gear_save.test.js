@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState, CURRENT_SAVE_VERSION } from '../src/engine/state.js';
+import * as p1 from '../src/engine/stage10.js';
+import { loadLegacyData as loadGameData } from '../src/engine/dataLoader.js';
+import { createLegacyState, LEGACY_SAVE_VERSION as CURRENT_SAVE_VERSION } from '../src/engine/state.js';
 import { switchFloor } from '../src/engine/dungeon.js';
 import { createGear, getGearInfo, normalizeGearTraits, rollGearTraits } from '../src/engine/gear.js';
 import { appraiseRelic, getRelicCandidates } from '../src/engine/appraiser.js';
@@ -10,12 +11,13 @@ import { resolveDungeonEvent } from '../src/engine/events.js';
 import { getEffectiveStats, getStatInspectionData } from '../src/engine/stats.js';
 import {
   createSaveManager, decodeSaveCode, encodeSaveCode, migrateSaveState, SAVE_KEY,
-} from '../src/engine/save.js';
+} from '../src/engine/legacySave.js';
 import { renderInventoryView } from '../src/ui/renderInventory.js';
 import { renderAppraiserView } from '../src/ui/renderAppraiser.js';
 
 const data = await loadGameData();
-const fresh = () => createInitialState(data, {});
+const current = await p1.loadGameData();
+const fresh = () => createLegacyState(data, {});
 const neutral = { itemLv:1, level:1, reqLv:1, quality:100, affixId:null, stability:0 };
 const roundTrip = (s) => decodeSaveCode(encodeSaveCode(s), data);
 
@@ -56,6 +58,12 @@ test('v8 storage is preferred to v7 and upgraded once without rerolling gear or 
   assert.deepEqual(sm.load().state, loaded);
   assert.equal(writes, 1);
   assert.equal(records.get('gemchan_labyrinth_save_v8'), backup);
+  const party = p1.migrateSaveState(loaded,current);
+  assert.equal(party.saveVersion,10);
+  assert.equal(current.statsConfig.saveVersion,p1.CURRENT_SAVE_VERSION);
+  assert.deepEqual(party.inventoryGear.slice(0,loaded.inventoryGear.length),loaded.inventoryGear);
+  assert.equal(party.presets[0].members.gemchan.equipped.weapon,loaded.equipped.weapon);
+  assert.deepEqual(p1.decodeSaveCode(p1.encodeSaveCode(party),current),party);
 });
 
 test('v9 import validates numbers and affix IDs, keeps high enhancement and never changes the source', () => {
@@ -178,6 +186,12 @@ test('v8 expedition, contracts, blessings and targeted relics survive migration 
     assert.deepEqual(m[key], s[key]);
   }
   assert.deepEqual(roundTrip(m), m);
+  const party = p1.migrateSaveState(m,current);
+  assert.equal(party.migratedFrom.returnedFrom,'B1F');
+  assert.equal(party.run,null);
+  assert.deepEqual(party.activeContracts,[]);
+  assert.deepEqual(party.unidentifiedRelics,m.unidentifiedRelics);
+  assert.deepEqual(party.codex.floorExploration,m.codex.floorExploration);
 });
 
 test('Armor HP and accessory MP cross quality and level thresholds separately, without healing', () => {

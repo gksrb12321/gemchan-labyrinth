@@ -4,7 +4,7 @@
  * under extreme multi-trigger build combinations with zero NaN/crash anomalies.
  */
 
-import { createInitialState, findEquippedEngraving, hasGear } from './state.js';
+import { createLegacyState as createInitialState, findEquippedEngraving, hasGear } from './state.js';
 import { getEffectiveStats } from './stats.js';
 import { createGear } from './gear.js';
 import { createSeededRng } from './mapGenerator.js';

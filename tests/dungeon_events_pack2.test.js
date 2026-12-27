@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { FLOOR_IDS, createInitialState, getFloorState, nextUid } from '../src/engine/state.js';
+import { FLOOR_IDS, createLegacyState, getFloorState, nextUid } from '../src/engine/state.js';
 import { getEffectiveStats } from '../src/engine/stats.js';
 import {
   APPRAISAL_BUCKETS,
@@ -49,7 +49,7 @@ function seqRng(values, fallback = 0.5) {
 }
 
 function makeRichState(overrides = {}) {
-  const s = createInitialState(data, {});
+  const s = createLegacyState(data, {});
   s.gold = 1000;
   s.shards = 500;
   s.catalysts = 10;

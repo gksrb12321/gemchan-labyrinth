@@ -1,7 +1,7 @@
 // Synthetic builds are separate from the fresh campaign and the original 1,000-fight benchmark.
 import assert from 'node:assert/strict';
-import {loadGameData} from '../src/engine/dataLoader.js';
-import {createInitialState} from '../src/engine/state.js';
+import {loadLegacyData as loadGameData} from '../src/engine/dataLoader.js';
+import {createLegacyState as createInitialState} from '../src/engine/state.js';
 import {createSeededRng} from '../src/engine/mapGenerator.js';
 import {beginExpedition} from '../src/engine/expeditionRisk.js';
 import {getEffectiveStats} from '../src/engine/stats.js';

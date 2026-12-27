@@ -1,6 +1,28 @@
-# 젬쨩의 미궁도시 · Stage 9 Final
+# 젬쨩의 미궁도시 · Stage 10
 
-ZIP을 풀고 맨 위의 **Gemchan-Stage9-Final.html**을 최신 브라우저로 연다. 그림, 대사, 스킬, 전투와 지도 데이터가 파일 하나에 들어 있다. 별도 서버와 설치 과정은 필요 없다.
+휴대폰에서는 **Gemchan-Stage10-UI.html**을 내려받아 브라우저로 연다. 저장 위치는 브라우저와 주소에 따라 달라질 수 있으니 기기나 실행 위치를 바꾸기 전에 저장 코드를 백업한다.
+
+## 실행과 배포
+
+Node.js 24에서 `npm ci`로 준비한다. 모바일 검사는 Python Playwright와 Chromium을 사용한다.
+
+| 작업 | 명령 |
+|---|---|
+| 단일 HTML과 GitHub Pages 진입점 생성 | `npm run build:stage10` 또는 `npm run build` |
+| 전체 회귀 검사 | `npm run check` |
+| B1F~B3F 두 봇 비교 | `npm run sim:party -- --strict --out dist/party.json` |
+| 진입점 일치, 엔진 예고 및 모바일 화면 검사 | `npm run qa:ui` |
+| 빌드 후 실행 파일과 소스 패키지 생성 | `python3 scripts/package.py` |
+
+GitHub Pages는 `main` 브랜치의 루트 `index.html`을 게시한다. 빌드 결과인 루트 `index.html`은 커밋에 포함한다. `dist/index.html`과 `dist/Gemchan-Stage10-UI.html`은 같은 내용으로 생성된다. 생성된 HTML은 직접 수정하지 않는다. 입력 원본과 UI 보정은 `ui-stage10/`, 전투 보정값은 `data/stage10/enemies.json`에 있다.
+
+[머지 전 검증 기록](docs/STAGE10_PREMERGE_QA.ko.md) · [2인 파티 API](docs/STAGE10_ENGINE_API.ko.md) · [설계서](STAGE10_SPEC.md)
+
+---
+
+# 이전 버전 기록 · Stage 9 Final
+
+아래는 구 버전의 규칙과 개발 기록이다. 이전 간이 화면의 템플릿은 `index.legacy.html`에 보존한다.
 
 ## 이전 버전에서 이어 하기
 
@@ -52,8 +74,7 @@ ZIP을 풀고 맨 위의 **Gemchan-Stage9-Final.html**을 최신 브라우저로
 | 추격자·웨이브·금기·영창 혼합 전투 1,000판 | `npm run stress` |
 | 엔딩 후 120회 출정 × 5개 시드 | `npm run economy` |
 | 같은 조건에서 골드 교환을 하지 않는 경로 | `npm run economy -- --without-exchange` |
-| 단일 파일 dist/index.html 생성 | `npm run build` |
+| 이전 간이 화면 dist/index.legacy.html 생성 | `npm run build:legacy` |
 | 빌드한 파일의 모바일 화면 검사 | `node scripts/check_chant.cjs --portable` · `node scripts/check_final.cjs` |
-| 배포 HTML과 소스 포함 ZIP 생성 | `python3 scripts/package.py` |
 
 모바일 화면 검사에만 Playwright와 Chromium이 추가로 필요하다. 브라우저 경로는 `CHROMIUM_PATH`로 지정할 수 있다. 실행용 HTML에는 추가 설치가 필요 없다. 이전 검증 기록은 `docs/`에 두었고, 기획서 세 편은 Git 기록(`eb9350e`)에서 볼 수 있다.

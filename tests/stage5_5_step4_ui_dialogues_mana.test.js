@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 import { loadGameData, pickDialogue } from '../src/engine/dataLoader.js';
-import { createInitialState, grantSkillBook } from '../src/engine/state.js';
-import { migrateSaveState } from '../src/engine/save.js';
+import { createLegacyState, grantSkillBook } from '../src/engine/state.js';
+import { migrateSaveState } from '../src/engine/legacySave.js';
 import { buyShopItem, useFieldManaPotion } from '../src/engine/workshop.js';
 import { createCombatSession, endPlayerTurn, useCombatSkill } from '../src/engine/combat.js';
 import { claimAllCodexRewards, claimCodexReward } from '../src/engine/codex.js';
@@ -17,7 +17,7 @@ import { renderCombatView } from '../src/ui/renderCombat.js';
 const data = await loadGameData();
 const rootDir = new URL('../', import.meta.url);
 
-test('Step 4 UI patch: EXP progress formula, toast-stack offset, index.html EXP row, and rewardPopup exports', async () => {
+test('Step 4 UI patch: EXP progress formula, toast-stack offset, legacy EXP row, and rewardPopup exports', async () => {
   assert.deepEqual(getExpProgress({ lv: 1, exp: 25 }), { exp: 25, next: 50, pct: 50 });
   assert.deepEqual(getExpProgress({ lv: 3, exp: 75 }), { exp: 75, next: 150, pct: 50 });
   assert.deepEqual(getExpProgress({ lv: 2, exp: 999 }), { exp: 999, next: 100, pct: 100 });
@@ -32,9 +32,9 @@ test('Step 4 UI patch: EXP progress formula, toast-stack offset, index.html EXP 
   assert.ok(toastBlock, '.toast-stack rule must exist in styles/main.css');
   assert.match(toastBlock[0], /top:\s*124px\s*;/, '.toast-stack must have top: 124px;');
 
-  const html = await readFile(new URL('index.html', rootDir), 'utf8');
+  const html = await readFile(new URL('index.legacy.html', rootDir), 'utf8');
   for (const id of ['ui-exp-row', 'ui-lv', 'ui-exp-track', 'bar-exp', 'ui-exp']) {
-    assert.ok(html.includes(`id="${id}"`), `index.html must contain #${id}`);
+    assert.ok(html.includes(`id="${id}"`), `index.legacy.html must contain #${id}`);
   }
 });
 
@@ -64,7 +64,7 @@ test('Step 4 shop, state & save migration: 10 supplies including 4 mana potions 
     assert.notEqual(item.kind, 'engraving');
   }
 
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   assert.equal(state.manaPotions, 0);
   assert.equal(state.etherAmpoules, 0);
   assert.equal(state.unstableManaDrinks, 0);
@@ -114,7 +114,7 @@ test('Step 4 shop, state & save migration: 10 supplies including 4 mana potions 
 
 test('Step 4 combat mana potions: AP cost, flask_alchemist, unstable_mana_drink self_curse tag, chant_elixir 3-turn regen', () => {
   // 1) mana_potion & ether_ampoule with AP 1 vs flask_alchemist AP 0
-  const s1 = createInitialState(data);
+  const s1 = createLegacyState(data);
   s1.manaPotions = 1;
   s1.etherAmpoules = 1;
   s1.mp = 10;
@@ -128,7 +128,7 @@ test('Step 4 combat mana potions: AP cost, flask_alchemist, unstable_mana_drink 
   assert.equal(s1.mp, data.statsConfig.baseStatsLv1.maxMp + (data.gearsById.robe_academy.stats.maxMp || 0));
 
   // flask_alchemist makes first mana potion AP 0
-  const sf = createInitialState(data);
+  const sf = createLegacyState(data);
   sf.inventoryGear.push({ uid: 'flk', id: 'flask_alchemist', extraSlots: 0, engravings: [] });
   sf.equipped.acc1 = 'flk';
   sf.manaPotions = 1;
@@ -141,7 +141,7 @@ test('Step 4 combat mana potions: AP cost, flask_alchemist, unstable_mana_drink 
   assert.equal(cf.combat.ap, 2, 'flask_alchemist must still grant AP 0 to mana_potion');
 
   // 2) unstable_mana_drink at AP 0 with pain_circuit + vestment_blood: self_curse tag, no focus break, shield/DEF bypassed
-  const su = createInitialState(data);
+  const su = createLegacyState(data);
   su.inventoryGear.push({ uid: 'vb1', id: 'vestment_blood', extraSlots: 0, engravings: [] });
   su.equipped.armor = 'vb1';
   su.inventoryGear[0].engravings.push({ uid: 'pc1', id: 'pain_circuit', state: 'active', progress: 0 });
@@ -169,7 +169,7 @@ test('Step 4 combat mana potions: AP cost, flask_alchemist, unstable_mana_drink 
   assert.ok(su.mp >= 40, 'MP must gain +30 (+pain_circuit bonus)');
 
   // 3) chant_elixir: +6 MP natural regen on exactly 3 subsequent turn starts
-  const sc = createInitialState(data);
+  const sc = createLegacyState(data);
   sc.chantElixirs = 1;
   sc.mp = 0;
   const cc = createCombatSession({ state: sc, data, mobId: 'mirror_warden', floorId: 'B1F', rng: () => 0.99 });
@@ -201,7 +201,7 @@ test('Step 4 combat mana potions: AP cost, flask_alchemist, unstable_mana_drink 
 });
 
 test('Step 4 victory payload, dialogues, codex structured rewards & purple chest reward card', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.exp = 45; // Lv.1 needs 50 EXP; goblin grants enough to reach Lv.2
   grantSkillBook(state, 'triple_dart');
   const gemLines = [];
@@ -260,7 +260,7 @@ test('Step 4 victory payload, dialogues, codex structured rewards & purple chest
 });
 
 test('Step 4 UI rendering: inventory consumables and combat mana potion row (drink enabled at AP 0)', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.inventoryTab = 'consumables';
   state.manaPotions = 2;
   state.etherAmpoules = 1;

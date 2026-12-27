@@ -1003,7 +1003,7 @@ export function previewEndTurnDots(state, combat, data, {hold = false} = {}) {
   };
 }
 
-function recordCodexEncounter(state, mobId, killed = false) {
+export function recordCodexEncounter(state, mobId, killed = false) {
   if (!state.codex) state.codex = { seenMobs: {}, discoveredMutations: [], claimedRewards: {} };
   if (!state.codex.seenMobs) state.codex.seenMobs = {};
   const entry = state.codex.seenMobs[mobId] || { encounters: 0, kills: 0 };

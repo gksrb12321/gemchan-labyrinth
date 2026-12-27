@@ -1,3 +1,7 @@
+import { renderPartyRun } from './ui/partyRun.js';
+import { townState, persistPanels } from './ui/partyBridge.js';
+import { inPreset, ownerOf } from './engine/party.js';
+import { startRun, returnFromRun } from './engine/nodeRun.js';
 import { openEngravingAlchemy } from './ui/engravingAlchemy.js';
 /**
  * Main entry point wiring Stage 6.0 layered views (B1F~B10F + EX),
@@ -193,7 +197,16 @@ async function boot() {
   const appEl = document.getElementById('app');
   const saveManager = createSaveManager({ data });
   const loaded = saveManager.load();
-  let state = loaded.ok && loaded.state ? loaded.state : createInitialState(data);
+  if (loaded.source==='error') {
+    mainEl.textContent='저장 복구 필요 · '+loaded.error+' · 원본을 복사해 보관하세요.';
+    const field=document.createElement('textarea');
+    field.value=loaded.backup || '';
+    mainEl.appendChild(field);
+    return;
+  }
+  let state = townState(loaded.state || createInitialState(data),data,loaded.ok);
+  let runAction=null;
+  let practiceSession=null;
   let combatCtx = null;
   let lastSimReport = null;
   let simJob = null;
@@ -290,19 +303,39 @@ async function boot() {
   }
 
   function persist() {
-    saveManager.save(state);
+    const saved=saveManager.save(state);
+    if (!saved.ok) setGem('panic','저장 안 됨 · '+saved.error);
+    persistPanels(state);
   }
 
   function render() {
     if (state.view !== 'system') simJob = null;
-    const inCombat = Boolean(combatCtx);
+    const session = practiceSession ?? state;
+    const inCombat = Boolean(combatCtx || session.run?.battle);
     syncCombatMode(inCombat);
     updateHeaderView(combatCtx?.state || state, data, inCombat);
-    if (combatCtx?.combat.practice) {
-      document.getElementById('ui-loc-badge').textContent = combatCtx.combat.floorId + ' 모의전';
+    if (practiceSession) {
+      document.getElementById('ui-loc-badge').textContent = session.currentFloor + ' 모의전';
     }
     if (combatCtx) {
       renderCombatView(mainEl, combatCtx, combatUi);
+      return;
+    }
+    if (session.run && (state.view==='dungeon' || session.run.battle)) {
+      runAction=renderPartyRun(mainEl,session,data,result=>{
+        if (result.ok) {
+          if (practiceSession) {
+            if (result.outcome) practiceSession=null;
+            render();
+            return;
+          }
+          if (!state.run) state.view=state.tab='town';
+          if (result.text || result.outcome) setGem('smug',result.text || result.outcome);
+          persist();
+          render();
+          if (result.outcome==='win') checkPendingEnding();
+        } else if (result.reason) setGem('annoyed',result.reason);
+      });
       return;
     }
     if (state.view === 'dungeon') {
@@ -353,7 +386,9 @@ async function boot() {
           label: confirmLabel,
           cls: 'btn-primary',
           onSelect: () => {
-            const ret = returnToTown(state, facility);
+            const ret = returnFromRun(state,data);
+            if (!ret.ok) return;
+            state.view=state.tab='town';
             enterFacility(facility, sub, slot, gearUid);
             if (typeof onAfterReturn === 'function') {
               onAfterReturn(ret);
@@ -377,7 +412,7 @@ async function boot() {
   }
 
   function restoreExploration() {
-    const pending = resumePackedEvent(state, data);
+    const pending = state.party ? null : resumePackedEvent(state, data);
     render();
     if (pending) handleEventOutcome(pending);
     else checkPendingEnding();
@@ -400,7 +435,8 @@ async function boot() {
         cls: 'btn-gold',
         onSelect: () => {
           const enterEx = () => {
-            const res = switchFloor(state, 'EX', { data });
+            const res = startRun(state,data,'EX');
+            if (res.ok) state.view=state.tab='dungeon';
             announceFloor(res);
           };
           if (state.inDungeon) {
@@ -438,7 +474,7 @@ async function boot() {
   // A noisy choice can itself start a battle. Finish that encounter before
   // challenging the player. Escaping the hunter leaves the entrance open for a safe return.
   function offerPursuit(step) {
-    if (combatCtx || state.view !== 'dungeon') return false;
+    if (state.party || combatCtx || state.view !== 'dungeon') return false;
     const encounter = pursuitEncounter(state);
     if (!encounter) return false;
     const active = state.expedition.pursuitActive;
@@ -489,7 +525,7 @@ async function boot() {
 
   function checkPendingEnding() {
     if (offerPursuit()) return;
-    if (!combatCtx && state.pendingEndingModal) {
+    if (!combatCtx && !state.run?.pending && state.pendingEndingModal) {
       openEndingModal();
     }
   }
@@ -793,6 +829,7 @@ async function boot() {
       setGem('annoyed', '잠깐! 지금 전투 중이거든? 빠지려면 도주 버튼을 눌러!');
       return;
     }
+    if (practiceSession || state.run?.battle || state.run?.pending && nextView!=='dungeon') return;
     if (nextView === 'town' && state.inDungeon) {
       requestExit(facility, { sub, slot, gearUid });
       return;
@@ -835,6 +872,8 @@ async function boot() {
     const target = ev.target.closest('[data-action]');
     if (!target) return;
     const action = target.dataset.action;
+    if (action==='party') return runAction?.(target.dataset);
+    if (practiceSession || state.run?.battle) return;
 
     if (action === 'guide') return openGuide(modal);
     if (action === 'glossary') {
@@ -1120,8 +1159,8 @@ async function boot() {
           setGem('annoyed', '현재 입장할 수 없어. 파편과 도서관 단계를 확인해 봐.');
           return;
         }
-        combatCtx = result.ctx.combat.resolved ? null : result.ctx;
-        if (combatCtx) setGem('happy', `모의전 · ◆${result.cost} 지불! 소지품은 연습용이야. 언제든 종료해도 돼.`);
+        practiceSession = result.session;
+        if (practiceSession) setGem('happy', `모의전 · ◆${result.cost} 지불! 소지품은 연습용이야. 언제든 종료해도 돼.`);
         persist();
         render();
       });
@@ -1143,8 +1182,8 @@ async function boot() {
     }
     if (action === 'confirm-sortie') {
       cancelWalk();
-      const res = switchFloor(state, target.dataset.floor, { data, contracts: state.sortieContracts || [] });
-      if (res.ok) state.sortieContracts = [];
+      const res = startRun(state,data,target.dataset.floor,{contracts:state.sortieContracts || []});
+      if (res.ok) { state.sortieContracts=[]; state.view=state.tab='dungeon'; }
       announceFloor(res);
       persist();
       render();
@@ -1493,8 +1532,8 @@ async function boot() {
       const res = applyPreset(state, data, index);
       if (res.ok) {
         const missing = [
-          res.skippedGear.length > 0 && `장비 ${res.skippedGear.length}개`,
-          res.skippedSkills.length > 0 && `스킬 ${res.skippedSkills.length}개`,
+          res.skippedGear?.length > 0 && `장비 ${res.skippedGear.length}개`,
+          res.skippedSkills?.length > 0 && `스킬 ${res.skippedSkills.length}개`,
         ].filter(Boolean);
         setGem(
           missing.length > 0 ? 'annoyed' : 'smug',
@@ -1665,11 +1704,11 @@ async function boot() {
       };
       const gear = state.inventoryGear.find((g) => g.uid === uid);
       const db = gear ? data.gearsById?.[gear.id] : null;
-      const isEquipped = Object.values(state.equipped || {}).includes(uid);
-      const inPreset = state.presets.some(p => p && Object.values(p.equipped).includes(uid));
-      if (!state.inDungeon && gear && !isEquipped && (gear.enhance > 0 || db?.rarity === '신화' || inPreset || gear.inscription || gear.affixes || gear.quality === 120)) {
+      const isEquipped = !!ownerOf(state,uid);
+      const presetReference = inPreset(state,uid);
+      if (!state.inDungeon && gear && !isEquipped && (gear.enhance > 0 || db?.rarity === '신화' || presetReference || gear.inscription || gear.affixes || gear.quality === 120)) {
         const tags = [];
-        if (inPreset) tags.push('프리셋에 사용 중');
+        if (presetReference) tags.push('프리셋에 사용 중');
         if (gear.inscription || gear.affixes) tags.push('수식어 가공');
         if (gear.quality === 120) tags.push('품질 120');
         if ((gear.enhance || 0) > 0) tags.push(`+${gear.enhance} 조율`);
@@ -1708,7 +1747,10 @@ async function boot() {
       const area = document.getElementById('save-code');
       try {
         cancelWalk();
-        state = saveManager.decode(area?.value || '');
+        const imported=saveManager.decode(area?.value || '');
+        if (!globalThis.confirm('Lv.'+imported.party[0].lv+' · '+imported.currentFloor+' 저장을 불러올까요?')) return;
+        globalThis.localStorage?.setItem('gemchan_before_import',saveManager.encode(state));
+        state=townState(imported,data);
         combatCtx = null;
         resetCombatUi();
         persist();
@@ -1736,7 +1778,7 @@ async function boot() {
           onSelect: () => {
             cancelWalk();
             saveManager.clear();
-            state = createInitialState(data);
+            state = townState(createInitialState(data),data);
             for (const key of Object.keys(stabilizerChoices)) delete stabilizerChoices[key];
             combatCtx = null;
             resetCombatUi();

@@ -1,0 +1,44 @@
+/* A group shares its name, intent and posture. The whole panel opens details. */
+.enemy-card:has(.swarm-row) { gap: 6px; padding: 9px 10px; }
+.swarm-row {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 6px;
+}
+.swarm-unit {
+  display: grid;
+  gap: 4px;
+  padding: 5px 7px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.25;
+}
+.swarm-label { display: flex; align-items: center; justify-content: space-between; }
+.swarm-label span { color: var(--text-dim); font-size: 10px; }
+.swarm-track { position: relative; background: var(--line-strong); height: 4px; border-radius: 2px; overflow: hidden; }
+.swarm-track > * { position: absolute; inset: 0 auto 0 0; background: var(--crimson); }
+.swarm-track > span { opacity: .45; }
+.swarm-hp { font-size: 10px; text-align: right; font-variant-numeric: tabular-nums; }
+.swarm-unit[data-active=false] { color: var(--text-muted); background: var(--s1); }
+.swarm-unit[data-active=true]:not([data-active=true] ~ *) { border-color: var(--crimson-bd); }
+.swarm-unit[data-active=true]:not([data-active=true] ~ *) .swarm-label span { color: var(--crimson); }
+@media (max-height: 700px) {
+  .enemy-card:has(.swarm-row) { gap: 4px; padding: 5px 7px; }
+  .swarm-unit { padding: 3px 5px; gap: 2px; }
+}
+/* Leave room for two rows of status chips after the mixed attack + shield. */
+@media (max-height: 820px) {
+  .combat-wrap:has(.swarm-row) .skill-card { min-height: 80px; gap: 3px; padding: 7px 9px; }
+  .combat-wrap:has(.swarm-row) .ally-card { gap: 4px; padding-block: 6px; }
+  .combat-wrap:has(.swarm-row) .skill-big { font-size: 22px; }
+  .enemy-card:has(.swarm-row) { gap: 5px; padding-block: 6px; }
+}
+@media (max-height: 740px) {
+  .combat-wrap:has(.swarm-row) { gap: 4px; padding-block: 4px; }
+  .combat-wrap:has(.swarm-row) .skill-card { min-height: 64px; padding-block: 4px; gap: 1px; }
+  .combat-wrap:has(.swarm-row) .skill-big { font-size: 18px; }
+  .combat-wrap:has(.swarm-row) .ally-card { gap: 3px; padding-block: 4px; }
+  .enemy-card:has(.swarm-row) { gap: 3px; padding-block: 4px; }
+}

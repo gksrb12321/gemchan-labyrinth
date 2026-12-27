@@ -2,9 +2,9 @@ import test from 'node:test';
 import { renderInventoryView } from '../src/ui/renderInventory.js';
 import { renderAppraiserView } from '../src/ui/renderAppraiser.js';
 import assert from 'node:assert/strict';
-import { loadGameData } from '../src/engine/dataLoader.js';
+import { loadLegacyData as loadGameData } from '../src/engine/dataLoader.js';
 import {
-  addProficiencyXp, createInitialState, CURRENT_SAVE_VERSION, FLOOR_MATERIAL_KEYS, getFloorState, getProficiencyLevel, proficiencyPrice,
+  addProficiencyXp, createLegacyState, LEGACY_SAVE_VERSION as CURRENT_SAVE_VERSION, FLOOR_MATERIAL_KEYS, getFloorState, getProficiencyLevel, proficiencyPrice,
 } from '../src/engine/state.js';
 import {
   appraiseBatch, appraiseRelic, dismantleBatch, dismantleGear, getAppraisalCost,
@@ -23,10 +23,10 @@ import {
   createCombatSession, checkCombatEnd, computeEnemyIntentSnapshot, endPlayerTurn, fleeCombat, previewPlayerSkillEffect, useCombatSkill,
 } from '../src/engine/combat.js';
 import { getEffectiveStats } from '../src/engine/stats.js';
-import { createSaveManager, decodeSaveCode, encodeSaveCode, migrateSaveState, SAVE_KEY, LEGACY_SAVE_KEYS } from '../src/engine/save.js';
+import { createSaveManager, decodeSaveCode, encodeSaveCode, migrateSaveState, SAVE_KEY, LEGACY_SAVE_KEYS } from '../src/engine/legacySave.js';
 
 const data = await loadGameData();
-const fresh = () => createInitialState(data, { seedB1F: 17 });
+const fresh = () => createLegacyState(data, { seedB1F: 17 });
 const roundTrip = (s) => decodeSaveCode(encodeSaveCode(s), data);
 const noRoll = () => assert.fail('unexpected RNG call');
 const gear = (uid, id = 'staff_novice', extra = {}) => ({ uid, id, enhance: 0, locked: false, engravings: [], ...extra });

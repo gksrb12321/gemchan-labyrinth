@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState, getFloorState } from '../src/engine/state.js';
+import { loadLegacyData as loadGameData } from '../src/engine/dataLoader.js';
+import { createLegacyState, getFloorState } from '../src/engine/state.js';
 import {
   switchFloor, pursuitEncounter, pursuitTile, resolveTileStepIncident, stepOneTile, returnToTown,
 } from '../src/engine/dungeon.js';
@@ -17,10 +17,10 @@ import {
 } from '../src/engine/combat.js';
 import { renderCombatView } from '../src/ui/renderCombat.js';
 import { tacticalMonsterArt } from '../src/ui/tacticalArt.js';
-import { decodeSaveCode, encodeSaveCode } from '../src/engine/save.js';
+import { decodeSaveCode, encodeSaveCode } from '../src/engine/legacySave.js';
 
 const data = await loadGameData();
-const template = createInitialState(data, { seedB1F:14 });
+const template = createLegacyState(data, { seedB1F:14 });
 const pack = data.stage9Pack.chasers.floorChasers;
 const reload = s => decodeSaveCode(encodeSaveCode(s),data);
 function enter(id) {
@@ -77,7 +77,7 @@ test('Stage 9 replaces only B1F to B10F and shows each exact profile, hold respo
 });
 
 test('Noise intercepts a fresh plain room, never a chest or entrance. A reload cannot change the pending fight', () => {
-  const state=createInitialState(data,{seedB1F:1});
+  const state=createLegacyState(data,{seedB1F:1});
   assert.ok(switchFloor(state,'B1F',{data}).ok);
   const f=getFloorState(state);
   makeNoise(state);

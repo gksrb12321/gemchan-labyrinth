@@ -1,8 +1,8 @@
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
 import { equipGear } from '../src/engine/workshop.js';
 import { RARITY_META, getRarityBadgeClass, renderRelicMainHtml } from '../src/ui/gearSlots.js';
 import { renderInventoryView } from '../src/ui/renderInventory.js';
@@ -39,7 +39,7 @@ test('Six rarity tiers share token values, badge classes and pre-rolled relic co
 });
 
 test('Equipped inspection shows one slot, effective bonuses, engraving and matching shortcuts', () => {
-  const s = createInitialState(data);
+  const s = createTownParty(data);
   const weapon = s.inventoryGear[0];
   weapon.enhance = 3;
   weapon.fractured = true;
@@ -84,7 +84,7 @@ test('Equipped inspection shows one slot, effective bonuses, engraving and match
 });
 
 test('Consumables omit zero stock, actions and materials, including fully empty sections', () => {
-  const s = createInitialState(data);
+  const s = createTownParty(data);
   Object.assign(s, {
     inventoryTab: 'consumables', potions: 0, antidotes: 0, manaPotions: 0, etherAmpoules: 0,
     unstableManaDrinks: 0, chantElixirs: 0, stabilizers: 0, suppressants: 0, catalysts: 0,
@@ -105,7 +105,7 @@ test('Consumables omit zero stock, actions and materials, including fully empty 
 });
 
 test('Town renders only the selected facility tab and protects equipped gear from dismantling', () => {
-  const s = createInitialState(data);
+  const s = createTownParty(data);
   s.lv = 2; // First ordinary decode becomes visible.
   s.inventoryGear.push({ ...s.inventoryGear[0], uid: 'spare' });
   s.selectedLibrarySkillId = 'sk_cinder_wick'; // The decode button is in the card of the picked book
@@ -127,7 +127,7 @@ test('Town renders only the selected facility tab and protects equipped gear fro
 });
 
 test('Workshop lobby routes to distinct screens and quotes the selected gear level', () => {
-  const s = createInitialState(data);
+  const s = createTownParty(data);
   s.townFacility = 'workshop';
   s.selectedWorkshopEngUid = s.engravingsBag[0].uid; // The transfer button belongs to a picked engraving
   const menu = render(renderTownView, s);
