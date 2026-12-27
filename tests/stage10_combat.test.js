@@ -8,7 +8,7 @@ import { down, posture } from '../src/engine/partyEffects.js';
 import { createGear } from '../src/engine/gear.js';
 
 const d=await g.loadGameData();
-function fight(mobId='mirror_warden',seed=4,opener='none') {
+function fight(mobId='mirror_warden',seed=4,opener='none',rules=d) {
   const s=g.createInitialState(d,{});
   g.startRun(s,d,'B1F',{seed});
   const n=g.nextNodes(s)[0];
@@ -16,7 +16,7 @@ function fight(mobId='mirror_warden',seed=4,opener='none') {
   const p=s.run.pending;
   Object.assign(p,{actor:'gptchan',choiceId:'fight',passed:true,stage:'committed'});
   const after={receiptId:p.receiptId,nodeId:n.id,choiceId:p.choiceId,win:[],winText:'승리'};
-  createPartyBattle(s,d,{mobId,opener,seed,after});
+  createPartyBattle(s,rules,{mobId,opener,seed,after});
   return s;
 }
 function action(s,kind,id,target,chant=false) {
@@ -41,21 +41,23 @@ test('T01 · ties, caps and integer AGI growth',()=>{
   assert.equal(g.initiative([{id:'enemy',agi:12},{id:'gemchan',agi:10,flatSPD:3}])[0].id,'enemy');
 });
 test('T02 · haste and slow are consumed once at the next snapshot, never reordering this round',()=>{
-  const s=fight(),snapshot=structuredClone(b(s).order);
+  const s=fight('mirror_warden',4,'scout'),snapshot=structuredClone(b(s).order);
+  const slowed=39+b(s).enemy.flatSPD-12;
   scheduleSpeedEffect(b(s),'enemy','slow');
   scheduleSpeedEffect(b(s),'gptchan','haste');
   scheduleSpeedEffect(b(s),'gptchan','haste');
   assert.deepEqual(b(s).order,snapshot);
-  assert.deepEqual(g.nextOrder(s,d).map(e=>e.spd),[43,38,27]);
+  assert.deepEqual(g.nextOrder(s,d).map(e=>e.spd),[43,38,slowed]);
   end(s);end(s);
   assert.equal(b(s).round,2);
-  assert.deepEqual(b(s).order.map(e=>e.spd),[43,38,27]);
+  assert.deepEqual(b(s).order.map(e=>e.spd),[43,38,slowed]);
   assert.equal(b(s).enemy.fx.nextSlow,false);
   assert.equal(g.nextOrder(s,d).find(e=>e.id==='gptchan').spd,33);
 });
 test('T03 · when the enemy acts between members the slower hero answers a fresh telegraph',()=>{
-  const s=fight();
-  b(s).enemy.agi=10;
+  const s=fight('mirror_warden',4,'scout');
+  Object.assign(b(s).enemy,{agi:10,flatSPD:0});
+  b(s).unit.gptchan.shield=60; // Keep the responder alive for two attacks.
   end(s); end(s);
   assert.deepEqual(order(s),['gemchan','enemy','gptchan']);
   end(s);
@@ -66,7 +68,8 @@ test('T03 · when the enemy acts between members the slower hero answers a fresh
   assert.equal(b(s).intent.answeredBy,'gptchan');
 });
 test('T04 · stun skips the next unused slot, respects immunity, and two stuns do not cause a wipe',()=>{
-  const s=fight();
+  const s=fight('mirror_warden',4,'scout');
+  b(s).enemy.fx.nextSlow=true;
   const other=b(s).unit.gptchan;
   addCondition(b(s),'gptchan','chill',3,{});
   assert.equal(other.fx.stun,1);
@@ -74,7 +77,8 @@ test('T04 · stun skips the next unused slot, respects immunity, and two stuns d
   assert.equal(b(s).unit.gptchan.fx.stunImmuneThrough,2);
   addCondition(b(s),'gptchan','stun',1,{});
   assert.equal(b(s).unit.gptchan.fx.stun,0);
-  const second=fight();
+  const second=fight('mirror_warden',4,'scout');
+  b(second).unit.gptchan.shield=60;
   for (const u of Object.values(b(second).unit)) u.fx.stun=1;
   b(second).phase='roundStart';
   advanceUntilInput(second,d);
@@ -101,11 +105,12 @@ test('K01 · lethal damage cleans the unit, rescue is paid once and skips this r
   assert.equal(g.applyAction(s,d,g.commandFor(s,'rescue',null,'gptchan')).reason,'cannot_rescue');
 });
 test('K02 · AoE uses individual charms before deciding whether the party was wiped out',()=>{
-  const s=fight();
+  const s=fight('mirror_warden',4,'scout');
   s.inventoryGear.push(createGear('charm','charm_phase'));
   s.party[1].equipped.acc1='charm';
   for (const m of s.party) m.hp=1;
   b(s).intent.target='all';
+  b(s).enemy.flatSPD=0;
   b(s).enemy.fx.nextSlow=true; // Inspect after this slot, before a faster second enemy turn.
   end(s);end(s);
   assert.equal(s.party[0].life,'down');
@@ -150,7 +155,9 @@ test('K05 · defeat time limit and safe retreat',()=>{
   assert.deepEqual([t.gold,t.shards,t.run],[146,42,null]);
 });
 test('C01 · 제5.6 mirror warden reference, including party synergy and shield retention',()=>{
-  const s=fight();
+  // Reproduce the published §5.6 board, including its original enemy numbers.
+  const reference={...d,enemyRules:{...d.enemyRules,encounters:{}}};
+  const s=fight('mirror_warden',4,'none',reference);
   assert.deepEqual(b(s).order.map(e=>e.spd),[38,33,31]);
   assert.deepEqual([b(s).enemy.maxHp,b(s).threshold],[336,140]);
   cast(s,'bolt');cast(s,'blade');
@@ -181,17 +188,17 @@ test('C02 · chant confirmation is revision bound, non-serializable and never le
   assert.equal(g.applyAction(s,d,cmd).reason,'stale_action');
 });
 test('C03 · break suppresses the whole slot, exposure resists a second cancellation',()=>{
-  const s=fight();
-  b(s).posture=115;b(s).intent.answer='defense';
+  const s=fight('mirror_warden',4,'scout');
+  b(s).posture=b(s).threshold-25;b(s).intent.answer='defense';
   b(s).enemy.fx.nextSlow=true;
   cast(s,'shield','gemchan');assert.equal(b(s).intent.cancelled,true);
-  cast(s,'shield','gemchan');assert.equal(b(s).posture,140);
+  cast(s,'shield','gemchan');assert.equal(b(s).posture,b(s).threshold);
   s.party[1].mp=10;
   end(s);
   assert.equal(s.party[1].mp,16);
   assert.equal(b(s).exposedSeq,2);assert.equal(b(s).resistSeq,2);
   assert.equal(b(s).posture,0);posture(b(s),999);
-  assert.equal(b(s).posture,139);assert.equal(b(s).intent.cancelled,false);
+  assert.equal(b(s).posture,b(s).threshold-1);assert.equal(b(s).intent.cancelled,false);
 });
 test('C04 · cross barrier privately tracks cost, shield split and cooldown',()=>{
   const s=fight();end(s);
@@ -227,7 +234,7 @@ test('C06 · per-hit bypass, punishment and periodic empowered AoE',()=>{
   assert.equal(b(s).intent.snapshot.pierceBP,2500);
 });
 test('C07 · one response per intent and stable previews',()=>{
-  const s=fight();
+  const s=fight('mirror_warden',4,'scout');
   const cmd=g.commandFor(s,'cast','bolt');
   const before=structuredClone(s);
   for (let i=0;i<100;i++) assert.equal(g.preview(s,d,cmd).postureAfter,32);

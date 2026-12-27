@@ -13,6 +13,23 @@ export const partyStats=(s,d)=>Object.fromEntries(s.party.map(m=>[m.id,getEffect
 export const mitigate=(raw,def)=>raw<=0?0:Math.max(1,Math.round(raw*100/(100+2*Math.max(-40,def))));
 const kinds={'정예':'elite','수문장':'boss','최종 보스':'final','추격자':'pursuer'};
 const pct=(n,bp)=>Math.round(n*bp/10000);
+// Stage 10's two heroes can survive a solo detonation and win by doing
+// nothing. Keep the warning and response type, but discharge the core in place.
+// Work on copies only. Reactions may also contain a copied countdown attack.
+function tuneMove(source,minPower,charging=false) {
+  const move={...source};
+  if (!minPower) return move;
+  move.label=move.label.replace(/\s*(?:（[^）]*）|\([^)]*\)|\[[^\]]*\])/g,'').trim();
+  if (move.type==='self_destruct') {
+    move.type='heavy';
+    move.label=source.label.includes('코어')?'코어 방전':'심지 폭발';
+  }
+  if (move.dmg || charging) {
+    if (!move.dmg) move.label+=' · 타격';
+    move.dmg=Math.max(move.dmg||0,minPower);
+  }
+  return move;
+}
 export function scaleEnemy(data,mobId,floorId,{kind,depth=1,contracts=[]}={}) {
   const mob=data.monstersById[mobId]??data.chasersById[mobId];
   const i=data.floorOrder.indexOf(floorId);
@@ -22,16 +39,20 @@ export function scaleEnemy(data,mobId,floorId,{kind,depth=1,contracts=[]}={}) {
   const tier=kind==='pursuer'?'pursuer':promoted?'elite':lesser?'normal':kinds[mob.tier]??'normal';
   const rules=data.enemyRules;
   const t=rules.tiers[tier],band=rules.bands[Math.floor(i/3)];
+  // Local modifiers keep EX, pursuers and later floors on their original curves.
+  const group=rules.encounters?.[floorId]?.[tier];
+  const tuning={...group,...group?.variants?.[mobId]};
   const ex=floorId==='EX'?100+18*(depth-1):100;
   const base=Math.round(mob.maxHp*(promoted?1.75:lesser ? 0.65:1));
-  const maxHp=Math.round(base*t.hp*band.hp*ex*(contracts.includes('fortified')?125:100)/1e12);
+  const maxHp=Math.round(base*((tuning.hpBP??10000)/10000)*t.hp*band.hp*ex*(contracts.includes('fortified')?125:100)/1e12);
   const reward=n=>Math.round((n??0)*(promoted?1.5:lesser ? 0.6:1));
-  const atkFactor=t.atk*band.atk*ex*(contracts.includes('fury')?115:100)/1e12*(promoted?1.15:lesser ? 0.8:1);
+  const atkFactor=(tuning.atkBP??10000)/10000*t.atk*band.atk*ex*(contracts.includes('fury')?115:100)/1e12*(promoted?1.15:lesser ? 0.8:1);
+  const pattern=mob.pattern.map(m=>tuneMove(m,tuning.minPower,true));
   return {id:mobId,mobId,name:mob.name,tier,sourceTier:promoted?'정예':lesser?'일반':mob.tier,
     maxHp,hp:maxHp,def:mob.def+(promoted?4:0),agi:rules.agi[i]+t.agi,shield:0,gauge:0,
-    atkFactor,shieldBP:t.shield,period:t.period,band:{...band},threshold:Math.max(t.poise,Math.round((mob.poise??0)*1.4))+band.poise,
+    flatSPD:tuning.spd??0,atkFactor,shieldBP:t.shield,period:t.period,band:{...band},threshold:Math.max(t.poise,Math.round((mob.poise??0)*1.4))+band.poise+(tuning.poise??0),
     exp:reward(mob.exp),gold:reward(mob.gold),shards:reward(mob.shards),
-    pattern:structuredClone(mob.pattern),patternCursor:0,reactionReady:{},wave:null,fx:statuses(),
+    minPower:tuning.minPower??0,pattern,patternCursor:0,reactionReady:{},wave:null,fx:statuses(),
     passive:mob.passive??null,reflect:false,iceShell:mob.shellHits??0,poison:0,burn:0,chill:0,infernoStacks:0};
 }
 
@@ -61,7 +82,7 @@ export function selectIntent(s,d,b,seq) {
     source='punish'; moveId=e.id+'/punish';
   } else if (reaction>=0) {
     const r=reactions[reaction];
-    move=r.intent; source='reaction'; moveId=e.id+'/reaction/'+reaction;
+    move=tuneMove(r.intent,e.minPower); source='reaction'; moveId=e.id+'/reaction/'+reaction;
     e.reactionReady[reaction]=seq+r.cooldown+1;
   } else {
     const i=e.patternCursor++%e.pattern.length;
