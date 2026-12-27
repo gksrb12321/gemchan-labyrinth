@@ -1,8 +1,8 @@
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
 import { calcMitigatedDamage, getEffectiveStats } from '../src/engine/stats.js';
 import { EVENT_HOOKS, EventBus, MAX_TRIGGER_DEPTH } from '../src/engine/eventBus.js';
 import {
@@ -16,7 +16,7 @@ import {
 const data = await loadGameData();
 
 test('DESIGN.md Lv1 base stats & mitigation formula match specification exactly', () => {
-  const state = createInitialState(data);
+  const state = createTownParty(data);
   // Unequip starting gear to inspect pure Lv1 unarmed stats
   state.equipped = { weapon: null, armor: null, acc1: null, acc2: null };
   const st = getEffectiveStats(state, data);
@@ -38,7 +38,7 @@ test('DESIGN.md Lv1 base stats & mitigation formula match specification exactly'
 });
 
 test('Damage tag separation: self_curse, dot, reflect NEVER break concentration', () => {
-  const state = createInitialState(data);
+  const state = createTownParty(data);
   const ctx = createCombatSession({ state, data, mobId: 'goblin_raider', rng: () => 0.99 });
   ctx.combat.calcGauge = 80;
   ctx.combat.shield = 0;
@@ -80,7 +80,7 @@ test('Damage tag separation: self_curse, dot, reflect NEVER break concentration'
 });
 
 test('Damage tag separation: external_attack breaks concentration ONLY when unguarded HP is lost', () => {
-  const state = createInitialState(data);
+  const state = createTownParty(data);
   const ctx = createCombatSession({ state, data, mobId: 'goblin_raider', rng: () => 0.99 });
   ctx.combat.calcGauge = 70;
 
@@ -114,7 +114,7 @@ test('Damage tag separation: external_attack breaks concentration ONLY when ungu
 });
 
 test('overload + pain_circuit combo: turn-end self_curse fuels MP & calcGauge without breaking concentration', () => {
-  const state = createInitialState(data);
+  const state = createTownParty(data);
   state.inventoryGear[0].engravings.push({ uid: 'ov1', id: 'overload', state: 'active', progress: 0 });
   state.inventoryGear[1].engravings.push({ uid: 'pc1', id: 'pain_circuit', state: 'active', progress: 0 });
   state.mp = 20;
@@ -173,7 +173,7 @@ test('EventBus enforces all 10 required hooks and MAX_TRIGGER_DEPTH = 5 infinite
 });
 
 test('Live combat session stops adversarial infinite damage-trigger loop via MAX_TRIGGER_DEPTH = 5', () => {
-  const state = createInitialState(data);
+  const state = createTownParty(data);
   state.hp = 80;
   const ctx = createCombatSession({ state, data, mobId: 'goblin_raider', rng: () => 0.99 });
 
@@ -193,7 +193,7 @@ test('Live combat session stops adversarial infinite damage-trigger loop via MAX
 });
 
 test('Magic reflection triggers reflect tag damage and preserves concentration', () => {
-  const state = createInitialState(data);
+  const state = createTownParty(data);
   const ctx = createCombatSession({ state, data, mobId: 'mirror_slime', rng: () => 0.99 });
   ctx.combat.enemy.reflect = true;
   ctx.combat.calcGauge = 65;
@@ -207,7 +207,7 @@ test('Magic reflection triggers reflect tag damage and preserves concentration',
 });
 
 test('All 10 EventBus hooks fire across a combat flow (including onDodge & onSkillCast)', () => {
-  const state = createInitialState(data);
+  const state = createTownParty(data);
   state.inventoryGear[0].engravings.push({ uid: 'ov', id: 'overload', state: 'active', progress: 0 });
   state.inventoryGear[1].engravings.push({ uid: 'ws', id: 'wraith_step', state: 'active', progress: 0 });
 

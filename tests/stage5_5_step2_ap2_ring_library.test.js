@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { loadGameData } from '../src/engine/dataLoader.js';
 import {
-  createInitialState,
+  createLegacyState,
   getActiveCurseCount,
   getFloorState,
   getSealedCurseUid,
@@ -26,7 +26,7 @@ import {
 import { learnSkill, tryDropSkillBook, useSkillBook } from '../src/engine/library.js';
 import { purifyEngraving, equipGear, unsocketEngraving } from '../src/engine/workshop.js';
 import { resolveFloorTileEvent } from '../src/engine/dungeon.js';
-import { migrateSaveState } from '../src/engine/save.js';
+import { migrateSaveState } from '../src/engine/legacySave.js';
 
 const data = await loadGameData();
 
@@ -48,12 +48,12 @@ function addGearAndEquip(state, uid, gearId, slotOverride = null, engravings = [
 
 test('A1: AP 2 start bonuses (base / watch / watch+blitz / cryo_reserve x2) and penalty cap (-1)', () => {
   // Base Lv.1 -> AP 2
-  const sBase = createInitialState(data);
+  const sBase = createLegacyState(data);
   const cBase = createCombatSession({ state: sBase, data, mobId: 'goblin_raider', rng: () => 0.99 });
   assert.equal(cBase.combat.ap, 2);
 
   // watch_broken -> Turn 1 AP 3, Turn 2 AP 2
-  const sWatch = createInitialState(data);
+  const sWatch = createLegacyState(data);
   addGearAndEquip(sWatch, 'gw', 'watch_broken', 'acc1');
   const cWatch = createCombatSession({ state: sWatch, data, mobId: 'goblin_raider', rng: () => 0.99 });
   assert.equal(cWatch.combat.ap, 3);
@@ -62,7 +62,7 @@ test('A1: AP 2 start bonuses (base / watch / watch+blitz / cryo_reserve x2) and 
   assert.equal(cWatch.combat.ap, 2);
 
   // watch_broken + blitz_tempo -> Turn 1 AP 4, Turn 2 AP 2
-  const sWB = createInitialState(data);
+  const sWB = createLegacyState(data);
   addGearAndEquip(sWB, 'gw', 'watch_broken', 'acc1');
   sWB.inventoryGear[0].engravings.push({ uid: 'ebt', id: 'blitz_tempo', state: 'active', progress: 0 });
   const cWB = createCombatSession({ state: sWB, data, mobId: 'goblin_raider', rng: () => 0.99 });
@@ -72,7 +72,7 @@ test('A1: AP 2 start bonuses (base / watch / watch+blitz / cryo_reserve x2) and 
   assert.equal(cWB.combat.ap, 2);
 
   // cryo_reserve cast twice -> reservedBonusAp capped at 1, no duplicate log, next turn AP 3
-  const sCryo = createInitialState(data);
+  const sCryo = createLegacyState(data);
   sCryo.unlockedSkills.push('cryo_reserve');
   sCryo.equippedSkills = ['cryo_reserve', 'shield', 'blade', 'bolt'];
   const cCryo = createCombatSession({ state: sCryo, data, mobId: 'goblin_raider', rng: () => 0.99 });
@@ -85,7 +85,7 @@ test('A1: AP 2 start bonuses (base / watch / watch+blitz / cryo_reserve x2) and 
   assert.equal(cCryo.combat.ap, 3);
 
   // Freeze + Frost Gaze + Exhaust -> total AP penalty capped at -1 (AP 1); with reserve +1 -> AP 2
-  const sPen = createInitialState(data);
+  const sPen = createLegacyState(data);
   const cPen = createCombatSession({ state: sPen, data, mobId: 'goblin_raider', rng: () => 0.99 });
   cPen.combat.shield = 100;
   cPen.combat.apPenaltyNextTurn = 1; // Freeze/Gaze
@@ -102,7 +102,7 @@ test('A1: AP 2 start bonuses (base / watch / watch+blitz / cryo_reserve x2) and 
 });
 
 test('A2: Crit AP refund cap (blade priority, rapier preserved, triple_dart multi-hit, +2 start cap, free/follow-up excluded)', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   addGearAndEquip(state, 'grap', 'rapier_flash', 'weapon');
   state.unlockedSkills.push('triple_dart');
   state.equippedSkills = ['blade', 'triple_dart', 'bolt', 'shield'];
@@ -132,7 +132,7 @@ test('A2: Crit AP refund cap (blade priority, rapier preserved, triple_dart mult
   assert.equal(ctx.combat.bonusApGranted, 2);
 
   // Start bonus +2 -> refunds are all 0
-  const sCap = createInitialState(data);
+  const sCap = createLegacyState(data);
   const rapCap = addGearAndEquip(sCap, 'grap', 'rapier_flash', 'weapon');
   addGearAndEquip(sCap, 'gwat', 'watch_broken', 'acc1');
   rapCap.engravings.push({ uid: 'ebt', id: 'blitz_tempo', state: 'active', progress: 0 });
@@ -145,7 +145,7 @@ test('A2: Crit AP refund cap (blade priority, rapier preserved, triple_dart mult
   assert.equal(cCap.combat.bonusApGranted, 2);
 
   // Free cast & follow-up cannot refund AP
-  const sFree = createInitialState(data);
+  const sFree = createLegacyState(data);
   addGearAndEquip(sFree, 'grap', 'rapier_flash', 'weapon');
   const cFree = createCombatSession({ state: sFree, data, mobId: 'goblin_raider', rng: () => 0.0 });
   cFree.combat.enemy.hp = 500;
@@ -158,7 +158,7 @@ test('A2: Crit AP refund cap (blade priority, rapier preserved, triple_dart mult
 });
 
 test('A3: mad_chain free 3rd AP-1 skill, burst fails keeping ticket, 4th costs AP 1, MP 11/12 self_curse 6/0', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.inventoryGear[0].engravings.push({ uid: 'emc', id: 'mad_chain', state: 'active', progress: 0 });
   state.mp = 50;
   const ctx = createCombatSession({ state, data, mobId: 'boss_axiom', floorId: 'B9F', rng: () => 0.99 });
@@ -206,7 +206,7 @@ test('A3: mad_chain free 3rd AP-1 skill, burst fails keeping ticket, 4th costs A
 });
 
 test('A4: B4F consecutive AP 0 chill progression (0,1,1,2,2,0 -> T7 AP 1), 0-1-0 reset, coat_cryo full immunity', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   const ctx = createCombatSession({ state, data, mobId: 'frost_skeleton', floorId: 'B4F', rng: () => 0.99 });
 
   const chills = [];
@@ -221,7 +221,7 @@ test('A4: B4F consecutive AP 0 chill progression (0,1,1,2,2,0 -> T7 AP 1), 0-1-0
   assert.equal(ctx.combat.ap, 1, 'Turn 7 AP reduced to 1 by Freeze');
 
   // 0, 1, 0 -> no B4F field chill
-  const s2 = createInitialState(data);
+  const s2 = createLegacyState(data);
   const c2 = createCombatSession({ state: s2, data, mobId: 'frost_skeleton', floorId: 'B4F', rng: () => 0.99 });
   for (const apVal of [0, 1, 0]) {
     c2.combat.shield = 200;
@@ -231,7 +231,7 @@ test('A4: B4F consecutive AP 0 chill progression (0,1,1,2,2,0 -> T7 AP 1), 0-1-0
   assert.equal(c2.combat.playerChill, 0);
 
   // coat_cryo blocks chill, frost_gaze, freeze_slot, and preview freeze tag
-  const sImm = createInitialState(data);
+  const sImm = createLegacyState(data);
   addGearAndEquip(sImm, 'gcryo', 'coat_cryo', 'armor');
   const cImm = createCombatSession({ state: sImm, data, mobId: 'boss_glacia', floorId: 'B4F', rng: () => 0.99 });
   cImm.combat.enemy.turnIdx = 1; // freeze_slot intent
@@ -249,7 +249,7 @@ test('A4: B4F consecutive AP 0 chill progression (0,1,1,2,2,0 -> T7 AP 1), 0-1-0
   assert.equal(cImm.combat.apPenaltyNextTurn, 0);
 
   // Explicit coat_cryo check against frost_skeleton's frost_gaze
-  const sGaze = createInitialState(data);
+  const sGaze = createLegacyState(data);
   addGearAndEquip(sGaze, 'gcryo2', 'coat_cryo', 'armor');
   const cGaze = createCombatSession({ state: sGaze, data, mobId: 'frost_skeleton', floorId: 'B4F', rng: () => 0.99 });
   cGaze.combat.enemy.turnIdx = 1; // frost_gaze intent
@@ -260,7 +260,7 @@ test('A4: B4F consecutive AP 0 chill progression (0,1,1,2,2,0 -> T7 AP 1), 0-1-0
 });
 
 test('A5: Scale Knight consecutive AP 0 sequence (0,0,0,1,0,0) counters raw 16 (14 at DEF 8) on Turns 2 & 6 only; death skips normal attack', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   // Lv 1 base DEF is 8; remove default robe_academy so DEF stays exactly 8
   state.equipped.armor = null;
   state.hp = getEffectiveStats(state, data).maxHp;
@@ -284,7 +284,7 @@ test('A5: Scale Knight consecutive AP 0 sequence (0,0,0,1,0,0) counters raw 16 (
   assert.deepEqual(counterHits, [0, 14, 0, 0, 0, 14]);
 
   // Death from counter skips normal enemy attack
-  const sDie = createInitialState(data);
+  const sDie = createLegacyState(data);
   sDie.equipped.armor = null;
   sDie.gold = 60;
   const cDie = createCombatSession({ state: sDie, data, mobId: 'scale_knight', floorId: 'B9F', rng: () => 0.99 });
@@ -301,7 +301,7 @@ test('A5: Scale Knight consecutive AP 0 sequence (0,0,0,1,0,0) counters raw 16 (
 });
 
 test('A6: Axiom 1P pinned 67% HP, tempo_limit, 4x bolt -> MP 4,4,7,7, counter 18 on 3rd only; 66% none; triple_dart=1 cast; death prevents hit', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.equipped.armor = null;
   state.hp = 80;
   state.mp = 100;
@@ -324,7 +324,7 @@ test('A6: Axiom 1P pinned 67% HP, tempo_limit, 4x bolt -> MP 4,4,7,7, counter 18
   assert.deepEqual(counters, [0, 0, 16, 0], 'raw 18 mitigated at DEF 8 -> 16 on 3rd cast ONLY');
 
   // HP 66% (Phase 2) -> no counter
-  const s2 = createInitialState(data);
+  const s2 = createLegacyState(data);
   s2.mp = 100;
   const c2 = createCombatSession({ state: s2, data, mobId: 'boss_axiom', floorId: 'B9F', rng: () => 0.99 });
   c2.combat.b9fAxiom = B9F_AXIOMS.find((a) => a.id === 'tempo_limit');
@@ -337,7 +337,7 @@ test('A6: Axiom 1P pinned 67% HP, tempo_limit, 4x bolt -> MP 4,4,7,7, counter 18
   assert.equal(s2.hp, hp2Before, 'no Axiom 1P counter at <= 66% HP');
 
   // triple_dart counts as 1 cast; counter death prevents main hit
-  const s3 = createInitialState(data);
+  const s3 = createLegacyState(data);
   s3.unlockedSkills.push('triple_dart');
   s3.equippedSkills = ['triple_dart', 'bolt', 'shield', 'blade'];
   s3.mp = 100;
@@ -360,7 +360,7 @@ test('A6: Axiom 1P pinned 67% HP, tempo_limit, 4x bolt -> MP 4,4,7,7, counter 18
 });
 
 test('A7: Ring of Abyss Seal priority ordering (weapon > armor > acc) and duplicate UID isolation', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   addGearAndEquip(state, 'ring', 'ring_abyss_seal', 'acc1');
   const w = state.inventoryGear.find((g) => g.uid === state.equipped.weapon);
   const a = state.inventoryGear.find((g) => g.uid === state.equipped.armor);
@@ -395,7 +395,7 @@ test('A7: Ring of Abyss Seal priority ordering (weapon > armor > acc) and duplic
 
 test('A8: Sealed taboo_greed & overload, basic/mutated exclusion, purify/unequip retarget & clampVitals without free heal', () => {
   // 1. Sealed taboo_greed: enemyCrit 0, flee allowed, gold/dmg kept
-  const s1 = createInitialState(data);
+  const s1 = createLegacyState(data);
   addGearAndEquip(s1, 'ring', 'ring_abyss_seal', 'acc1');
   s1.inventoryGear[0].engravings.push({ uid: 'tg1', id: 'taboo_greed', state: 'active', progress: 0 });
   assert.equal(getEffectiveStats(s1, data).enemyCritChanceBonus, 0);
@@ -411,7 +411,7 @@ test('A8: Sealed taboo_greed & overload, basic/mutated exclusion, purify/unequip
   assert.equal(s1.gold - gBefore, Math.round(baseGold * 1.3 * 0.4), 'taboo_greed gold bonus preserved when sealed (0.4x economy)');
 
   // 2. Sealed overload: self-damage 0, onSelfDamage 0
-  const s2 = createInitialState(data);
+  const s2 = createLegacyState(data);
   addGearAndEquip(s2, 'ring', 'ring_abyss_seal', 'acc1');
   s2.inventoryGear[0].engravings.push({ uid: 'ov1', id: 'overload', state: 'active', progress: 0 });
   const c2 = createCombatSession({ state: s2, data, mobId: 'goblin_raider', rng: () => 0.99 });
@@ -431,7 +431,7 @@ test('A8: Sealed taboo_greed & overload, basic/mutated exclusion, purify/unequip
       mock_common: { id: 'mock_common', tier: 'common', mutated: false, curseDesc: '', target: 0 },
     },
   };
-  const s3 = createInitialState(customData);
+  const s3 = createLegacyState(customData);
   addGearAndEquip(s3, 'ring', 'ring_abyss_seal', 'acc1');
   s3.inventoryGear[0].engravings.push(
     { uid: 'mc1', id: 'mock_common', state: 'active', progress: 0 },
@@ -442,7 +442,7 @@ test('A8: Sealed taboo_greed & overload, basic/mutated exclusion, purify/unequip
   assert.equal(getSealedCurseUid(s3, customData), null);
 
   // 4. Purify & unequip retarget + clampVitals never free-heals
-  const s4 = createInitialState(data);
+  const s4 = createLegacyState(data);
   addGearAndEquip(s4, 'ring', 'ring_abyss_seal', 'acc1');
   s4.inventoryGear[0].engravings.push({ uid: 'ws1', id: 'wraith_step', state: 'active', progress: 0 });
   s4.inventoryGear[1].engravings.push({ uid: 're1', id: 'relic_eye', state: 'active', progress: 0 });
@@ -483,7 +483,7 @@ test('Spec 1.1/1.3/1.4/1.5 mechanics: skills, B7F 11-turn/15% cap, doppel x4, ak
   assert.equal(data.skillsById.disrupt_ray.calcGain, 12);
 
   // B7F Inferno Core 11-turn enrage & +15% max 4 stacks (not reapplied to 120)
-  const sInf = createInitialState(data);
+  const sInf = createLegacyState(data);
   const cInf = createCombatSession({ state: sInf, data, mobId: 'boss_inferno', floorId: 'B7F', rng: () => 0.99 });
   cInf.combat.turn = 10;
   cInf.combat.enemy.infernoStacks = 4;
@@ -494,14 +494,14 @@ test('Spec 1.1/1.3/1.4/1.5 mechanics: skills, B7F 11-turn/15% cap, doppel x4, ak
   assert.equal(snap11.rawDmg, 120, 'Turn 11 enrage is exact raw 120 without stack re-multiplication');
 
   // Doppelganger HP floor = maxHp * 4
-  const sDop = createInitialState(data);
+  const sDop = createLegacyState(data);
   sDop.lv = 20;
   const stDop = getEffectiveStats(sDop, data);
   const cDop = createCombatSession({ state: sDop, data, mobId: 'gemchan_doppel', floorId: 'B6F', rng: () => 0.99 });
   assert.equal(cDop.combat.enemy.maxHp, stDop.maxHp * 4);
 
   // Akashic reserve-only turn blocks consecutive re-reserve
-  const sAk = createInitialState(data);
+  const sAk = createLegacyState(data);
   sAk.inventoryGear[0].engravings.push({ uid: 'ak1', id: 'mut_akashic_accel', state: 'overcome', progress: 1 });
   sAk.mp = 100;
   const cAk = createCombatSession({ state: sAk, data, mobId: 'boss_axiom', floorId: 'B9F', rng: () => 0.99 });
@@ -529,7 +529,7 @@ test('Spec 1.1/1.3/1.4/1.5 mechanics: skills, B7F 11-turn/15% cap, doppel x4, ak
   assert.equal(cAk.combat.akashicBonusApNextTurn, false, 'reserve-only turn cannot re-reserve');
 
   // disruptedUntilTurn persists through next player turn
-  const sDis = createInitialState(data);
+  const sDis = createLegacyState(data);
   const cDis = createCombatSession({ state: sDis, data, mobId: 'goblin_raider', rng: () => 0.99 });
   cDis.combat.calcGauge = 50;
   applyPlayerDamage(cDis, 15, 'external_attack', 0);
@@ -544,7 +544,7 @@ test('Spec 1.1/1.3/1.4/1.5 mechanics: skills, B7F 11-turn/15% cap, doppel x4, ak
 });
 
 test('Inventory skill books: library block, consumption, drops, and save migration', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.shards = 200;
   state.lv = 4;
 
@@ -567,7 +567,7 @@ test('Inventory skill books: library block, consumption, drops, and save migrati
   assert.ok(state.unlockedSkills.includes('triple_dart'));
 
   // B7F purple chest drops flare_nova skill book
-  const sChest = createInitialState(data);
+  const sChest = createLegacyState(data);
   const f7 = getFloorState(sChest, 'B7F');
   f7.flags.chestOpen = false;
   resolveFloorTileEvent({ state: sChest, data, floorId: 'B7F', tile: 'P', x: 0, y: 0, rng: () => 0.99 });

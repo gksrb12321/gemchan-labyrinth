@@ -1,0 +1,21 @@
+{
+  "heroes": {
+    "gemchan": {
+      "name":"젬쨩", "deck":["bolt","shield","blade","burst"],
+      "baseStatsLv1":{"maxHp":80,"maxMp":50,"atk":18,"calc":20,"agi":12,"def":8,"ap":2},
+      "levelGrowth":{"maxHp":7,"maxMp":4,"atk":2,"calc":2,"agi":1,"def":1}
+    },
+    "gptchan": {
+      "name":"지피쨩", "deck":["gp_bash","gp_wall","gp_call","gp_finish"],
+      "baseStatsLv1":{"maxHp":108,"maxMp":36,"atk":16,"calc":10,"agi":9,"def":14,"ap":2},
+      "levelGrowth":{"maxHp":9,"maxMp":3,"atk":2,"calc":1,"agi":1,"def":2}
+    }
+  },
+  "gears":[
+    {"id":"gp_training_ram","name":"훈련용 충각","slot":"weapon","rarity":"일반","stats":{"atk":4}},
+    {"id":"gp_training_plate","name":"훈련용 판금","slot":"armor","rarity":"일반","stats":{"maxHp":8,"def":4}},
+    {"id":"core_quick","name":"가속 코어","slot":"core","rarity":"고급","stats":{"agi":3}},
+    {"id":"core_guard","name":"수호 코어","slot":"core","rarity":"고급","stats":{"def":4}},
+    {"id":"core_flux","name":"순환 코어","slot":"core","rarity":"고급","stats":{"maxMp":8}}
+  ]
+}

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { loadGameData } from '../src/engine/dataLoader.js';
-import { CURRENT_SAVE_VERSION, createInitialState, getFloorState } from '../src/engine/state.js';
+import { loadLegacyData as loadGameData } from '../src/engine/dataLoader.js';
+import { LEGACY_SAVE_VERSION as CURRENT_SAVE_VERSION, createLegacyState, getFloorState } from '../src/engine/state.js';
 import { getEffectiveStats } from '../src/engine/stats.js';
 import {
   applyPlayerDamage,
@@ -13,7 +13,7 @@ import {
   useCombatSkill,
 } from '../src/engine/combat.js';
 import { equipSkillToSlot, learnSkill, useSkillBook } from '../src/engine/library.js';
-import { createSaveManager, decodeSaveCode, encodeSaveCode } from '../src/engine/save.js';
+import { createSaveManager, decodeSaveCode, encodeSaveCode } from '../src/engine/legacySave.js';
 import { findPathAStar, getLinkState, resolveFloorTileEvent, stepAlongPath } from '../src/engine/dungeon.js';
 import { purifyEngraving, restInTown, synthesizeMutation } from '../src/engine/workshop.js';
 
@@ -33,7 +33,7 @@ test('Stage 9 data contains 103 gears (97+6 mythic), 44 engravings (24 cursed + 
 
 test('Stage 1 engravings (glass_cannon, unstable_amp, counter_barrier, mana_siphon) work via EventBus', () => {
   // 1. counter_barrier: DEF -6 curse + player shield break counter-attack + calc +20
-  const state1 = createInitialState(data);
+  const state1 = createLegacyState(data);
   const baseDef = getEffectiveStats(state1, data).def;
   state1.inventoryGear[1].engravings.push({
     uid: 'cb1',
@@ -51,7 +51,7 @@ test('Stage 1 engravings (glass_cannon, unstable_amp, counter_barrier, mana_siph
   assert.ok(ctx1.combat.enemy.hp < enemyHpBefore, 'counter_barrier must counter-attack when player shield breaks');
 
   // 2. unstable_amp: non-crit drains MP -4
-  const state2 = createInitialState(data);
+  const state2 = createLegacyState(data);
   state2.inventoryGear[0].engravings.push({
     uid: 'ua1',
     id: 'unstable_amp',
@@ -64,7 +64,7 @@ test('Stage 1 engravings (glass_cannon, unstable_amp, counter_barrier, mana_siph
   assert.equal(state2.mp, 26, 'non-crit hit with active unstable_amp drains MP -4');
 
   // 3. mana_siphon: suppresses turn-start MP regen AND restores MP+15 / HP+8 on kill
-  const state3 = createInitialState(data);
+  const state3 = createLegacyState(data);
   state3.inventoryGear[0].engravings.push({
     uid: 'ms1',
     id: 'mana_siphon',
@@ -89,7 +89,7 @@ test('Stage 1 engravings (glass_cannon, unstable_amp, counter_barrier, mana_siph
   assert.equal(state3.winStreak, 0);
 
   // 4. glass_cannon
-  const state4 = createInitialState(data);
+  const state4 = createLegacyState(data);
   state4.inventoryGear[0].engravings.push({
     uid: 'gc1',
     id: 'glass_cannon',
@@ -104,7 +104,7 @@ test('Stage 1 engravings (glass_cannon, unstable_amp, counter_barrier, mana_siph
 });
 
 test('taboo_greed blocks flee while active, allows flee after force purification', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.inventoryGear[0].engravings.push({
     uid: 'tg1',
     id: 'taboo_greed',
@@ -125,7 +125,7 @@ test('taboo_greed blocks flee while active, allows flee after force purification
 });
 
 test('Hidden mutation synthesis combines overload + pain_circuit into mut_perpetual', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.engravingsBag.push(
     { uid: 'e_ov', id: 'overload', state: 'active', progress: 0 },
     { uid: 'e_pc', id: 'pain_circuit', state: 'active', progress: 0 }
@@ -137,7 +137,7 @@ test('Hidden mutation synthesis combines overload + pain_circuit into mut_perpet
 });
 
 test('Town Library unlocks skills, swaps 4-slot deck without duplicates, and combat uses new skills', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.shards = 50;
 
   // venom_needle is book-only even with sufficient funds.
@@ -185,7 +185,7 @@ test('SaveManager handles blocked localStorage without throwing and migrates a v
   };
 
   const sm = createSaveManager({ storage: brokenStorage, data });
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.gold = 321;
   state.equippedSkills = ['focus_pulse', 'shield', 'blade', 'burst'];
 
@@ -232,7 +232,7 @@ test('SaveManager handles blocked localStorage without throwing and migrates a v
 });
 
 test('A* pathfinding reaches procedural lever L, unlocks shortcut gate link, and steps along links', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   const fState = getFloorState(state, 'B1F');
   const map = fState.layout.map;
 

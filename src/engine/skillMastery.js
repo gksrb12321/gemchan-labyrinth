@@ -4,6 +4,7 @@
  * current level, never against the previous cast's modified result.
  */
 import { discounted, townEffects } from './town.js';
+import { memberView, changed } from './party.js';
 import { RARITY_ORDER } from './appraiser.js';
 
 // The original spells keep their Lv.1 values. The same additive table format
@@ -41,7 +42,7 @@ export function baseSkillMastery(skill) {
 export function getSkillMastery(state, skill) {
   const spec = skill?.mastery;
   if (!spec) return null;
-  const saved = state.skillMastery?.[skill.id];
+  const saved = (state.party?.[0] ?? state).skillMastery?.[skill.id];
   const maxXp = spec.levels.at(-1).xp;
   const xp = Number.isSafeInteger(saved?.xp) ? Math.max(0, Math.min(maxXp, saved.xp)) : 0;
   const index = spec.levels.findLastIndex((entry) => entry.xp <= xp);
@@ -68,6 +69,10 @@ export function normalizeSkillMastery(state, data) {
 }
 
 export function selectSkillBranch(state, data, skillId, branchId) {
+  if (state.party) {
+    const result=selectSkillBranch(memberView(state,'gemchan'),data,skillId,branchId);
+    return result.ok ? changed(state,result) : result;
+  }
   if (state.inDungeon) return { ok: false, reason: 'in_dungeon' };
   const skill = data.skillsById[skillId];
   if (!skill?.mastery || !state.unlockedSkills?.includes(skillId)) return { ok: false, reason: 'not_unlocked' };
@@ -82,6 +87,7 @@ export function selectSkillBranch(state, data, skillId, branchId) {
 // The cumulative price matches the six grade tables at Lv.2, 5 and 10.
 // Credit XP already earned in this level before charging for the remainder.
 export function getSkillTrainingQuote(state, skill) {
+  if (state.party) state=memberView(state,'gemchan');
   if (state.inDungeon || !skill?.mastery || !state.unlockedSkills?.includes(skill.id)) return null;
   const { xp, credit, current, next, branch } = getSkillMastery(state, skill);
   const grade = RARITY_ORDER.indexOf(skill.rarity);
@@ -98,6 +104,10 @@ export function getSkillTrainingQuote(state, skill) {
 }
 
 export function trainSkill(state, data, skillId, expectedXp) {
+  if (state.party) {
+    const result=trainSkill(memberView(state,'gemchan'),data,skillId,expectedXp);
+    return result.ok ? changed(state,result) : result;
+  }
   const skill = data.skillsById[skillId];
   const quote = getSkillTrainingQuote(state, skill);
   if (!quote || quote.xp !== expectedXp) return { ok: false, reason: 'unavailable' };

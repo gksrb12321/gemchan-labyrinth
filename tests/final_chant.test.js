@@ -1,21 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
+import { createLegacyState } from '../src/engine/state.js';
 import { getEffectiveStats } from '../src/engine/stats.js';
 import { bloodChantQuote } from '../src/engine/bloodChant.js';
 import {
   createCombatSession, checkCombatEnd, endPlayerTurn, getEffectiveSkillCost, grantBonusAp,
   previewPlayerSkillEffect, toggleBloodChant, useCombatSkill,
 } from '../src/engine/combat.js';
-import { decodeSaveCode, encodeSaveCode } from '../src/engine/save.js';
+import { decodeSaveCode, encodeSaveCode } from '../src/engine/legacySave.js';
 import { getSkillTrainingQuote, trainSkill } from '../src/engine/skillMastery.js';
 import { codexWeakness, getCodexMasteryBonus } from '../src/engine/codex.js';
 import { renderCombatView } from '../src/ui/renderCombat.js';
 import { renderCodexView } from '../src/ui/renderCodex.js';
 
 const data = await loadGameData();
-const initial = createInitialState(data);
+const initial = createLegacyState(data);
 const fresh = () => structuredClone(initial);
 const fight = (state = fresh(), rng = () => 0.99) =>
   createCombatSession({ state, data, mobId:'goblin_raider', rng });

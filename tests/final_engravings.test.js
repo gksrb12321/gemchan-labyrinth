@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState, getActiveCurseCount, getSealedCurseUid } from '../src/engine/state.js';
-import { decodeSaveCode, encodeSaveCode } from '../src/engine/save.js';
+import { createLegacyState, getActiveCurseCount, getSealedCurseUid } from '../src/engine/state.js';
+import { decodeSaveCode, encodeSaveCode } from '../src/engine/legacySave.js';
 import { applyPreset, equipGear, purifyEngraving, savePreset, socketEngraving, synthesizeMutation } from '../src/engine/workshop.js';
 import { applyEngravingCraft, fuseForbidden, promoteEngraving, quoteEngravingCraft } from '../src/engine/engravingCraft.js';
 import { benefit, describeEngraving, forbiddenCount, rankInfo, recoveryRate } from '../src/engine/engravingEffects.js';
@@ -15,7 +15,7 @@ import { renderTownView } from '../src/ui/renderTown.js';
 import { openEngravingAlchemy } from '../src/ui/engravingAlchemy.js';
 
 const data = await loadGameData();
-const template = createInitialState(data,{seedB1F:17});
+const template = createLegacyState(data,{seedB1F:17});
 const {rules,steps,scalingTable} = data.engravingPromotions;
 const fusions = data.forbiddenFusions.recipes;
 const fresh = (...engr) => Object.assign(structuredClone(template), {

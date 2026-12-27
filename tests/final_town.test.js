@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadGameData} from '../src/engine/dataLoader.js';
-import {createInitialState} from '../src/engine/state.js';
+import {createLegacyState} from '../src/engine/state.js';
 import {getEffectiveStats} from '../src/engine/stats.js';
-import {encodeSaveCode,decodeSaveCode,migrateSaveState} from '../src/engine/save.js';
+import {encodeSaveCode,decodeSaveCode,migrateSaveState} from '../src/engine/legacySave.js';
 import {switchFloor,returnToTown} from '../src/engine/dungeon.js';
 import {protectRelic,backpack,settleDefeat} from '../src/engine/expeditionRisk.js';
 import {investTown,investmentQuote,grantExtras,exchangeShards} from '../src/engine/town.js';
@@ -17,7 +17,7 @@ import {renderTownView} from '../src/ui/renderTown.js';
 import {openTownInvestment} from '../src/ui/townUpgrades.js';
 
 const d=await loadGameData();
-const base=createInitialState(d,{seedB1F:100});
+const base=createLegacyState(d,{seedB1F:100});
 const fresh=(levels={})=>{
   const s=structuredClone(base);
   Object.assign(s.townUpgrades,levels);

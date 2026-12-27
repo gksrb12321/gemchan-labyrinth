@@ -1,19 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState, FLOOR_IDS } from '../src/engine/state.js';
+import { createLegacyState, FLOOR_IDS } from '../src/engine/state.js';
 import {
   advanceExDepth, getFloorExplorationStats, regenerateFloor, returnToTown, stepOneTile, switchFloor,
 } from '../src/engine/dungeon.js';
 import { getCodexExplorationSummary } from '../src/engine/exploration.js';
 import { createCombatSession, endPlayerTurn } from '../src/engine/combat.js';
-import { decodeSaveCode, encodeSaveCode, migrateSaveState } from '../src/engine/save.js';
+import { decodeSaveCode, encodeSaveCode, migrateSaveState } from '../src/engine/legacySave.js';
 import { renderCodexView } from '../src/ui/renderCodex.js';
 import { renderDungeonView } from '../src/ui/renderDungeon.js';
 import { renderTownView } from '../src/ui/renderTown.js';
 
 const data = await loadGameData();
-const fresh = () => createInitialState(data, {});
+const fresh = () => createLegacyState(data, {});
 const render = (view, state) => {
   const box = {};
   view(box, state, data);

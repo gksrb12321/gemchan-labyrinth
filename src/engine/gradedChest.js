@@ -1,6 +1,7 @@
 /** One additional chest per new expedition. The original purple chest is independent. */
 import { getAppraisalPoolForBucket, RARITY_ORDER } from './appraiser.js';
 import { createGear, rollGearTraits } from './gear.js';
+import { partyLevel } from './party.js';
 import { bookInfo, missingBook, takeBook } from './books.js';
 import { createSeededRng } from './mapGenerator.js';
 import { grantExtras } from './town.js';
@@ -120,40 +121,7 @@ function chestPlan(args, { ticket, slot } = {}) {
       if (paid || state.floorStates[floorId] !== floorState || !state.inDungeon ||
           layout.packedMap[tileKey] !== id || !floorState.flags.clearedTiles[tileKey]) return;
       paid = true;
-      const notes = [`파편 +${row.shards}`];
-      state.shards += row.shards;
-      if (grade === 0) {
-        state.gold += 16;
-        state.potions += 1;
-        notes.push('골드 +16', '포션 +1');
-      }
-      if (rng() * 100 < row.gear || slot) {
-        let rank = Math.min(grade, 2);
-        const roll = rng() * 100;
-        if (grade === 4 && roll < 40) rank = 3;
-        if (grade === 5) rank = roll < 25 ? 4 : mythic && roll < 26 ? 5 : 3;
-        const candidates = () => getAppraisalPoolForBucket(BUCKETS[rank], floorId, data)
-          .filter(id => !slot || data.gearsById[id].slot === slot);
-        while (rank > 0 && !candidates().length) rank--;
-        const pool = candidates();
-        const gearId = pool[Math.floor(rng() * pool.length)];
-        const traits = rollGearTraits(FLOOR_IDS.indexOf(floorId) + 1, rng(), state.lv, state.exDepth);
-        const gear = createGear(nextUid(state, 'g'), gearId, traits);
-        state.inventoryGear.push(gear);
-        notes.push(`[${RARITY_ORDER[rank]}] ${data.gearsById[gear.id].name}`);
-      }
-      if (poison) {
-        const pool = poisonPool();
-        const skill = pool[Math.floor(rng() * pool.length)];
-        if (skill && takeBook(state, skill)) notes.push('맹독 스킬북 ' + skill.name);
-        else notes.push(...grantExtras(state, { bookmarks:3 }));
-      }
-      // A guardian can itself drop a book. Do not award a second copy.
-      if (chanceBook && rng() * 100 < chanceBook) {
-        const books = availableBooks(state, data, floorId);
-        const skill = books[Math.floor(rng() * books.length)];
-        if (skill && takeBook(state, skill)) notes.push('스킬북 ' + skill.name);
-      }
+      const notes = awardChest(state,data,floorId,{grade,slot,poison,chanceBook},rng);
       report(title + ' · ' + notes.join(' · '));
     }
     if (mobId) {
@@ -177,4 +145,77 @@ function chestPlan(args, { ticket, slot } = {}) {
       } },
     ],
   };
+}
+
+// Node runs keep only a serializable payment plan until a guardian is defeated.
+export function quoteNodeChest(state,data,node,payer,{ticket=null,slot=null}={}) {
+  const grade=Number(node.chestId.at(-1))+Number(ticket==='upgradeVouchers');
+  if (ticket!==null && (!['slotVouchers','upgradeVouchers','poisonVouchers'].includes(ticket) ||
+      !(state[ticket]>0))) return {ok:false,reason:'missing_ticket'};
+  if ((ticket==='slotVouchers' ? !Object.hasOwn(SLOTS,slot) : slot!==null) ||
+      (ticket==='upgradeVouchers' && grade>4)) return {ok:false,reason:'invalid_ticket'};
+  const m=state.party.find(m=>m.id===payer);
+  const row=CHESTS[grade];
+  const hp=row.hp||0,mp=row.mp||0;
+  if (!m || m.hp<=hp || m.mp<mp) return {ok:false,reason:'chest_cost',hp,mp};
+  return {ok:true,grade,ticket,slot,payer,hp,mp,mimicPct:row.mimic,guarded:grade>=4};
+}
+
+export function payNodeChest(s,d,node,q,lootSeed) {
+  const {grade,ticket,slot,payer,hp,mp}=q;
+  const m=s.party.find(m=>m.id===payer);
+  m.hp-=hp; m.mp-=mp;
+  if (ticket) s[ticket]--;
+  const mobs=d.floors[s.currentFloor].monsters;
+  const guard=grade>=4 ? mobs.find(mob=>mob.tier==='정예') || mobs[0] : null;
+  const guardMobId=createSeededRng(lootSeed)()*100<CHESTS[grade].mimic?'mimic_greed':guard?.id??null;
+  return {chestId:node.chestId,grade,ticket,slot,payer,guardMobId,lootSeed};
+}
+
+export function awardNodeChest(state,data,plan) {
+  const rng=createSeededRng(plan.lootSeed);
+  rng(); // Guard roll was already paid at confirmation.
+  return awardChest(state,data,state.currentFloor,{...plan,poison:plan.ticket==='poisonVouchers',
+    chanceBook:CHESTS[plan.grade].book},rng);
+}
+
+function awardChest(state,data,floorId,{grade,slot,poison,chanceBook},rng) {
+  const row=CHESTS[grade];
+  const mythic=floorId==='B10F' || (floorId==='EX' && state.exDepth>=3);
+  const poisonPool=()=>availableBooks(state,data,floorId).filter(sk=>skillElement(sk)==='poison');
+  const notes = [`파편 +${row.shards}`];
+  state.shards += row.shards;
+  if (grade === 0) {
+    state.gold += 16;
+    state.potions += 1;
+    notes.push('골드 +16', '포션 +1');
+  }
+  if (rng() * 100 < row.gear || slot) {
+    let rank = Math.min(grade, 2);
+    const roll = rng() * 100;
+    if (grade === 4 && roll < 40) rank = 3;
+    if (grade === 5) rank = roll < 25 ? 4 : mythic && roll < 26 ? 5 : 3;
+    const candidates = () => getAppraisalPoolForBucket(BUCKETS[rank], floorId, data)
+      .filter(id => !slot || data.gearsById[id].slot === slot);
+    while (rank > 0 && !candidates().length) rank--;
+    const pool = candidates();
+    const gearId = pool[Math.floor(rng() * pool.length)];
+    const traits = rollGearTraits(FLOOR_IDS.indexOf(floorId) + 1, rng(), partyLevel(state), state.exDepth);
+    const gear = createGear(nextUid(state, 'g'), gearId, traits);
+    state.inventoryGear.push(gear);
+    notes.push(`[${RARITY_ORDER[rank]}] ${data.gearsById[gear.id].name}`);
+  }
+  if (poison) {
+    const pool = poisonPool();
+    const skill = pool[Math.floor(rng() * pool.length)];
+    if (skill && takeBook(state, skill)) notes.push('맹독 스킬북 ' + skill.name);
+    else notes.push(...grantExtras(state, { bookmarks:3 }));
+  }
+  // A guardian can itself drop a book. Do not award a second copy.
+  if (chanceBook && rng() * 100 < chanceBook) {
+    const books = availableBooks(state, data, floorId);
+    const skill = books[Math.floor(rng() * books.length)];
+    if (skill && takeBook(state, skill)) notes.push('스킬북 ' + skill.name);
+  }
+  return notes;
 }

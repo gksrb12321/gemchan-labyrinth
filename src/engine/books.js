@@ -62,7 +62,7 @@ export function getBindingProgress(state, skill) {
 }
 
 export function missingBook(state, skill) {
-  return !!bookInfo(skill) && !state.unlockedSkills.includes(skill.id) && !hasSkillBook(state, skill.id);
+  return !!bookInfo(skill) && !(state.party?.[0] ?? state).unlockedSkills.includes(skill.id) && !hasSkillBook(state, skill.id);
 }
 
 export function normalizeBooks(state, data) {

@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
 import { getRelicCandidates } from '../src/engine/appraiser.js';
-import { FLOOR_IDS, createInitialState, createFloorRunState } from '../src/engine/state.js';
+import { FLOOR_IDS, createLegacyState, createFloorRunState } from '../src/engine/state.js';
 import { createCombatSession, checkCombatEnd, fleeCombat } from '../src/engine/combat.js';
-import { decodeSaveCode, encodeSaveCode } from '../src/engine/save.js';
+import { decodeSaveCode, encodeSaveCode } from '../src/engine/legacySave.js';
 import { resolveDungeonEvent } from '../src/engine/events.js';
 import { placeEventPacks, installEventPacks, resolvePackedEvent, VENT_ID } from '../src/engine/eventPack.js';
 import { isGuaranteedFloorEvent } from '../src/engine/mapGenerator.js';
@@ -18,7 +18,7 @@ import roomPack from '../data/events.room.json' with { type: 'json' };
 import tilePack from '../data/events.tile.json' with { type: 'json' };
 
 const data = await loadGameData();
-const base = createInitialState(data, { seedB1F: 14, seedB2F: 3 });
+const base = createLegacyState(data, { seedB1F: 14, seedB2F: 3 });
 const fresh = (floorId = 'B1F') => {
   const s = structuredClone(base);
   for (const f of FLOOR_IDS.slice(0, -1)) s[f.toLowerCase() + 'Cleared'] = true;

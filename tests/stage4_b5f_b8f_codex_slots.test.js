@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState, getFloorState } from '../src/engine/state.js';
+import { loadLegacyData as loadGameData } from '../src/engine/dataLoader.js';
+import { createLegacyState, getFloorState } from '../src/engine/state.js';
 import { getEffectiveStats } from '../src/engine/stats.js';
 import { generateFloorLayout } from '../src/engine/mapGenerator.js';
 import {
@@ -56,7 +56,7 @@ test('B5F-B8F procedural maps vary across seeds, stay reachable, and track floor
     assert.notDeepEqual(a.map, b.map, `${floorId} maps must differ across seeds`);
   }
 
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.b4fCleared = true;
   assert.equal(switchFloor(state, 'B5F').ok, true);
   const fState = getFloorState(state, 'B5F');
@@ -83,14 +83,14 @@ test('B5F-B8F procedural maps vary across seeds, stay reachable, and track floor
 });
 
 test('B5F Gravity Flip halves odd-turn shields and doubles even-turn dodge; Gravion pierces odd shields', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   const ctx = createCombatSession({ state, data, mobId: 'boss_gravion', floorId: 'B5F', rng: () => 0.99 });
   assert.equal(ctx.combat.turn, 1);
 
   // Odd turn: shield skill efficiency -50% (38 -> 19 for Lv1 + novice staff)
   useCombatSkill(ctx, 'shield');
   const oddShield = ctx.combat.shield;
-  const ctxEven = createCombatSession({ state: createInitialState(data), data, mobId: 'boss_gravion', floorId: 'B5F', rng: () => 0.99 });
+  const ctxEven = createCombatSession({ state: createLegacyState(data), data, mobId: 'boss_gravion', floorId: 'B5F', rng: () => 0.99 });
   ctxEven.combat.turn = 2;
   useCombatSkill(ctxEven, 'shield');
   assert.equal(oddShield, Math.round(ctxEven.combat.shield * 0.5), `B5F odd turn shield (${oddShield}) must be half of even turn (${ctxEven.combat.shield})`);
@@ -103,7 +103,7 @@ test('B5F Gravity Flip halves odd-turn shields and doubles even-turn dodge; Grav
   assert.equal(ctx.combat.turn, 2);
 
   // Even turn: player dodge chance doubles (rng 0.09 dodges Lv1 6% base -> 12%!)
-  const ctxDodge = createCombatSession({ state: createInitialState(data), data, mobId: 'gravity_eye', floorId: 'B5F', rng: () => 0.09 });
+  const ctxDodge = createCombatSession({ state: createLegacyState(data), data, mobId: 'gravity_eye', floorId: 'B5F', rng: () => 0.09 });
   ctxDodge.combat.turn = 2; // even turn, turnIdx=0 -> gravity_eye attacks for 28
   const hp2 = ctxDodge.state.hp;
   endPlayerTurn(ctxDodge);
@@ -112,7 +112,7 @@ test('B5F Gravity Flip halves odd-turn shields and doubles even-turn dodge; Grav
 });
 
 test('B6F Curse Resonance + Mirage HP 50% clones + Gold Slime 1-dmg cap + Doppelganger catalyst', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.lv = 10;
   const ctx = createCombatSession({ state, data, mobId: 'boss_mirage', floorId: 'B6F', rng: () => 0.99 });
   // Drop Mirage below 50% HP -> spawns 2 clones!
@@ -126,14 +126,14 @@ test('B6F Curse Resonance + Mirage HP 50% clones + Gold Slime 1-dmg cap + Doppel
   assert.equal(ctx.combat.enemy.mirageClones, 1, 'Crit breaks 1 Mirage clone');
 
   // Gold slime takes max 1 direct dmg per hit (maxHp 4 for AP 2 fairness)
-  const gsState = createInitialState(data);
+  const gsState = createLegacyState(data);
   const gsCtx = createCombatSession({ state: gsState, data, mobId: 'gold_slime', floorId: 'B6F', rng: () => 0.99 });
   assert.equal(gsCtx.combat.enemy.maxHp, 4);
   dealEnemyDamage(gsCtx, 999, { kind: 'magic', label: '극딜' }, 0);
   assert.equal(gsCtx.combat.enemy.hp, 3, 'Gold Slime caps direct damage at 1 per hit');
 
   // Doppelganger kill grants Catalyst +1 and records Codex kill
-  const dpState = createInitialState(data);
+  const dpState = createLegacyState(data);
   const dpCtx = createCombatSession({ state: dpState, data, mobId: 'gemchan_doppel', floorId: 'B6F', rng: () => 0.99 });
   dpCtx.combat.enemy.hp = 1;
   useCombatSkill(dpCtx, 'bolt');
@@ -143,7 +143,7 @@ test('B6F Curse Resonance + Mirage HP 50% clones + Gold Slime 1-dmg cap + Doppel
 });
 
 test('B7F Furnace Guard crit armor shatter (2x dmg) & Incinerator burn/heal-40% + Inferno 8-turn escalation', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.lv = 10;
   const ctx = createCombatSession({ state, data, mobId: 'furnace_guard', floorId: 'B7F', rng: () => 0.01 });
   assert.equal(ctx.combat.enemy.def, 45);
@@ -158,7 +158,7 @@ test('B7F Furnace Guard crit armor shatter (2x dmg) & Incinerator burn/heal-40% 
   assert.equal(ctx.combat.disruptedTurns, 0, 'B7F burn (dot) never breaks concentration');
 
   // Inferno Core escalates every 2 turns
-  const infState = createInitialState(data);
+  const infState = createLegacyState(data);
   const infCtx = createCombatSession({ state: infState, data, mobId: 'boss_inferno', floorId: 'B7F', rng: () => 0.99 });
   infCtx.combat.turn = 2;
   infCtx.combat.shield = 200;
@@ -169,7 +169,7 @@ test('B7F Furnace Guard crit armor shatter (2x dmg) & Incinerator burn/heal-40% 
 });
 
 test('B8F Silence blocks pure magic unless phys_convert equipped; Inquisitor counters 2 magic casts; cloak_silence grants immunity', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.lv = 12;
   const ctx = createCombatSession({ state, data, mobId: 'bell_silencer', floorId: 'B8F', rng: () => 0.99 });
   ctx.combat.playerSilenced = true;
@@ -189,7 +189,7 @@ test('B8F Silence blocks pure magic unless phys_convert equipped; Inquisitor cou
   assert.equal(convertedOk.ok, true, 'phys_convert allows casting magic while silenced');
 
   // Cloak of Silence prevents silence from Grand Inquisitor 2-magic counter
-  const stateImm = createInitialState(data);
+  const stateImm = createLegacyState(data);
   stateImm.inventoryGear.push({ uid: 'g_cs', id: 'cloak_silence', extraSlots: 0, engravings: [] });
   stateImm.equipped.armor = 'g_cs';
   assert.equal(getEffectiveStats(stateImm, data).silenceImmune, true);
@@ -200,7 +200,7 @@ test('B8F Silence blocks pure magic unless phys_convert equipped; Inquisitor cou
 });
 
 test('Stage 4 Legendaries (grimoire_blank, robe_scales, ribbon_gemchan, locket_purifier) & deaths_edge / mut_zero_point', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.inventoryGear.push(
     { uid: 'g_gb', id: 'grimoire_blank', extraSlots: 0, engravings: [] },
     { uid: 'g_rs', id: 'robe_scales', extraSlots: 0, engravings: [] },
@@ -235,7 +235,7 @@ test('Stage 4 Legendaries (grimoire_blank, robe_scales, ribbon_gemchan, locket_p
   assert.ok(lost <= Math.max(1, Math.round(st.maxHp * 0.35)), `robe_scales caps single hit at 35% maxHp (lost ${lost}/${st.maxHp})`);
 
   // Synthesizing mut_zero_point records rec_zero_point in Codex!
-  const synState = createInitialState(data);
+  const synState = createLegacyState(data);
   synState.engravingsBag.push(
     { uid: 'e_de', id: 'deaths_edge', state: 'active', progress: 0 },
     { uid: 'e_gc', id: 'glass_cannon', state: 'active', progress: 0 }
@@ -247,7 +247,7 @@ test('Stage 4 Legendaries (grimoire_blank, robe_scales, ribbon_gemchan, locket_p
 });
 
 test('All 40 events resolve cleanly and gearSlots helper separates weapon/armor/acc', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.gold = 300;
   state.shards = 150;
   state.potions = 5;

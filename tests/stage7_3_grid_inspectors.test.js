@@ -1,9 +1,10 @@
+import { persistPanels, townState } from '../src/ui/partyBridge.js';
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadGameData } from '../src/engine/dataLoader.js';
 import { createSaveManager } from '../src/engine/save.js';
-import { createInitialState } from '../src/engine/state.js';
 import { getEffectiveStats, getStatInspectionData } from '../src/engine/stats.js';
 import { icon } from '../src/ui/icons.js';
 import { getRarityBadgeClass } from '../src/ui/gearSlots.js';
@@ -11,7 +12,7 @@ import { renderInventoryView } from '../src/ui/renderInventory.js';
 import { renderStatsView } from '../src/ui/renderStats.js';
 
 const data = await loadGameData();
-const fresh = () => createInitialState(data, { seedB1F: 17 });
+const fresh = () => createTownParty(data, { seedB1F: 17 });
 function render(view, state) {
   const box = {};
   view(box, state, data);
@@ -183,7 +184,8 @@ function installFakeDom(savedState) {
     setItem: (k, v) => store.set(k, v),
     removeItem: (k) => store.delete(k),
   });
-  createSaveManager({ data }).save(savedState);
+  persistPanels(savedState);
+  assert.ok(createSaveManager({ data }).save(savedState).ok);
   define('document', doc);
   define('fetch', async () => ({ ok: false }));
   const main = doc.getElementById('main-view');
@@ -191,7 +193,7 @@ function installFakeDom(savedState) {
   return {
     main,
     popups: () => doc.body.children.map(text),
-    load: () => createSaveManager({ data }).load().state,
+    load: () => townState(createSaveManager({ data }).load().state,data,true),
     /** Clicks the first rendered element that carries all these attributes. */
     click(...attrs) {
       const tag = (main.innerHTML.match(/<(?:button|tr)\b[^>]*>/g) || []).find((t) => attrs.every((a) => t.includes(a)));

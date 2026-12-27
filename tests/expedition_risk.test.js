@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState, FLOOR_IDS, FLOOR_MATERIAL_KEYS, getFloorState } from '../src/engine/state.js';
+import { createLegacyState, FLOOR_IDS, FLOOR_MATERIAL_KEYS, getFloorState } from '../src/engine/state.js';
 import { backpack, protectRelic, rollFloorMaterial, makeNoise, pursuer } from '../src/engine/expeditionRisk.js';
 import { createCombatSession, fleeCombat, checkCombatEnd } from '../src/engine/combat.js';
 import { advanceExDepth, pursuitEncounter, resolveFloorTileEvent, returnToTown, stepOneTile, switchFloor } from '../src/engine/dungeon.js';
 import { resolveDungeonEvent } from '../src/engine/events.js';
 import { grantUnidentifiedRelic, getRelicCandidates } from '../src/engine/appraiser.js';
-import { decodeSaveCode, encodeSaveCode } from '../src/engine/save.js';
+import { decodeSaveCode, encodeSaveCode } from '../src/engine/legacySave.js';
 import { renderDungeonView } from '../src/ui/renderDungeon.js';
 import { renderInventoryView } from '../src/ui/renderInventory.js';
 
 const data = await loadGameData();
-const base = createInitialState(data, { seedB1F: 14 });
+const base = createLegacyState(data, { seedB1F: 14 });
 const noRoll = () => assert.fail('guarantees should not consume RNG');
 const reload = state => decodeSaveCode(encodeSaveCode(state),data);
 function enter(id = 'B1F', first = false) {

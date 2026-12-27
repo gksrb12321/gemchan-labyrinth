@@ -1,8 +1,8 @@
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
 import { getEffectiveStats } from '../src/engine/stats.js';
 import {
   createCombatSession,
@@ -52,7 +52,7 @@ function withRngTrap(ctx, fn) {
 
 function createHarness(configureFn, { rngFn = () => 0.999 } = {}) {
   const data = structuredClone(baseData);
-  const state = createInitialState(data, {});
+  const state = createTownParty(data, {});
   const counters = { onWin: 0, onGem: 0, rngCalls: 0 };
   const cfg = configureFn({ state, data }) || {};
 
