@@ -9,6 +9,7 @@ export const forbiddenLimit = () => ({ ok:false, reason:'forbidden_limit',
   gem:{mood:'annoyed',text:'금기 융합은 두 개까지만 동시에 장착할 수 있어. 먼저 하나를 빼 줘!'} });
 
 export function forbiddenCount(state, equipped = state.equipped) {
+  if (state.party) return state.party.reduce((n,m)=>n+getAllEquippedEngravings({...state,equipped:m.equipped}).filter(isForbidden).length,0);
   return getAllEquippedEngravings({...state, equipped}).filter(isForbidden).length;
 }
 

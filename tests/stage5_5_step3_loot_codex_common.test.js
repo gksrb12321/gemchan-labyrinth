@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { loadGameData } from '../src/engine/dataLoader.js';
 import {
-  createInitialState,
+  createLegacyState,
   getActiveCurseCount,
   getFloorState,
   getSealedCurseUid,
@@ -116,7 +116,7 @@ test('C1: 10,000-slot exhaustive primary & appraisal tables, boundary rolls, rel
   });
 
   // Duplicate relic_eye does not multiply twice; purified gives 1.2x
-  const reState = createInitialState(data);
+  const reState = createLegacyState(data);
   reState.inventoryGear[0].engravings.push(
     { uid: 're_a', id: 'relic_eye', state: 'active', progress: 0 },
     { uid: 're_b', id: 'relic_eye', state: 'active', progress: 0 }
@@ -128,7 +128,7 @@ test('C1: 10,000-slot exhaustive primary & appraisal tables, boundary rolls, rel
   assert.equal(getRelicEyeMultiplier(reState), 1.2);
 
   // noRelicDrop flag & unregistered tier warn + 0 drop (no boss promotion)
-  const noDropState = createInitialState(data);
+  const noDropState = createLegacyState(data);
   const noDropCtx = createCombatSession({
     state: noDropState,
     data,
@@ -141,7 +141,7 @@ test('C1: 10,000-slot exhaustive primary & appraisal tables, boundary rolls, rel
   checkCombatEnd(noDropCtx);
   assert.equal(noDropState.unidentifiedRelics.length, 0, 'noRelicDrop forces 0 relics');
 
-  const warnState = createInitialState(data);
+  const warnState = createLegacyState(data);
   const warnCtx = createCombatSession({
     state: warnState,
     data,
@@ -165,7 +165,7 @@ test('C1: 10,000-slot exhaustive primary & appraisal tables, boundary rolls, rel
   assert.equal(warnState.unidentifiedRelics.length, 0, 'unregistered tier drops 0 relics');
 
   // gremlin_thief separate catalyst drop gets relic_eye relative multiplier (0.45 * 1.4 = 0.63)
-  const gState = createInitialState(data);
+  const gState = createLegacyState(data);
   gState.inventoryGear[0].engravings.push({ uid: 're_g', id: 'relic_eye', state: 'active', progress: 0 });
   const gCtx = createCombatSession({
     state: gState,
@@ -217,7 +217,7 @@ test('C1: 10,000-slot exhaustive primary & appraisal tables, boundary rolls, rel
 
   // purple relic_box independent 5% catalyst roll (500 / 10,000) using 3 RNG calls (id, shards, catalyst)
   let catHits = 0;
-  const rbState = createInitialState(data);
+  const rbState = createLegacyState(data);
   for (let i = 0; i < 10000; i += 1) {
     rbState.gold = 100;
     rbState.shards = 0;
@@ -243,7 +243,7 @@ test('C1: 10,000-slot exhaustive primary & appraisal tables, boundary rolls, rel
 
   // 3. Failure paths incur zero resource/state loss
   // (a) insufficient_gold (일반 costs 20G -> 19G fails)
-  const f1 = createInitialState(data);
+  const f1 = createLegacyState(data);
   f1.gold = 19;
   f1.unidentifiedRelics.push({ uid: 'r1', kind: 'gear', source: 'normal', floorId: 'B1F', label: 'x', rolledRarity: '일반' });
   const snap1 = structuredClone({
@@ -277,7 +277,7 @@ test('C1: 10,000-slot exhaustive primary & appraisal tables, boundary rolls, rel
   );
 
   // (b) invalid_kind
-  const f2 = createInitialState(data);
+  const f2 = createLegacyState(data);
   f2.gold = 100;
   f2.unidentifiedRelics.push({ uid: 'r2', kind: 'unknown_kind', source: 'normal', floorId: 'B1F', label: 'x', rolledRarity: '일반' });
   const rKind = appraiseRelic(f2, data, 'r2', () => {
@@ -291,7 +291,7 @@ test('C1: 10,000-slot exhaustive primary & appraisal tables, boundary rolls, rel
   assert.equal(f2.unidentifiedRelics.length, 1);
 
   // (c) empty_pool
-  const f3 = createInitialState(data);
+  const f3 = createLegacyState(data);
   f3.gold = 100;
   f3.unidentifiedRelics.push({ uid: 'r3', kind: 'gear', source: 'normal', floorId: 'B1F', label: 'x', rolledRarity: '일반' });
   const emptyData = { ...data, gearsById: {} };
@@ -342,7 +342,7 @@ test('C2: pool integrity, floor locks, starter/mutation exclusion, legacy fallba
   assert.deepEqual(exLeg, b10Leg);
 
   // Legacy fallback for missing/invalid source or invalid floor (label cannot escalate source!)
-  const legState = createInitialState(data);
+  const legState = createLegacyState(data);
   legState.gold = 300;
   legState.currentFloor = 'B10F';
   const gl1 = grantUnidentifiedRelic(legState, { kind: 'gear', floorId: 'B10F', label: '전설 보따리' }, () => 0.99);
@@ -373,7 +373,7 @@ test('C2: pool integrity, floor locks, starter/mutation exclusion, legacy fallba
 });
 
 test('C3: codex mastery decoupled from claims, exact reward totals, codex gear relic restricted, zero re-claim', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.gold = 100;
   state.shards = 0;
   state.catalysts = 0;
@@ -427,10 +427,10 @@ test('C3: codex mastery decoupled from claims, exact reward totals, codex gear r
 
 test('Step C extras: uncommon badge/dismantle, purple chest P, all event sources, and all 12 common engravings exclusion + effects', () => {
   // 1. Uncommon badge & dismantle reward
-  assert.equal(RARITY_BADGE_CLASS['고급'], 'rarity-uncommon');
-  assert.equal(getRarityBadgeClass('고급'), 'rarity-uncommon');
+  assert.equal(RARITY_BADGE_CLASS['고급'], 'r-uncommon');
+  assert.equal(getRarityBadgeClass('고급'), 'r-uncommon');
   assert.deepEqual(DISMANTLE_REWARDS['고급'], { gold: 9, shards: 5 });
-  const disState = createInitialState(data);
+  const disState = createLegacyState(data);
   disState.gold = 0;
   disState.shards = 0;
   disState.inventoryGear.push({ uid: 'gu1', id: 'staff_silver', extraSlots: 0, enhance: 0, fractured: false, engravings: [] });
@@ -441,7 +441,7 @@ test('Step C extras: uncommon badge/dismantle, purple chest P, all event sources
 
   // 2. Purple chest P across ALL floors gives exactly 1 source='purple' kind='relic_box' (no gear/eng/catalyst)
   for (const floorId of LOOT_FLOOR_ORDER) {
-    const s = createInitialState(data);
+    const s = createLegacyState(data);
     const fState = getFloorState(s, floorId);
     fState.flags.chestOpen = false;
     const gearBefore = s.inventoryGear.length;
@@ -462,7 +462,7 @@ test('Step C extras: uncommon badge/dismantle, purple chest P, all event sources
   }
 
   // 3. Plain room excavation tags source='chest'
-  const digState = createInitialState(data);
+  const digState = createLegacyState(data);
   const f1 = getFloorState(digState, 'B1F');
   let plain = null;
   for (let y = 0; y < f1.layout.height && !plain; y += 1) {
@@ -491,7 +491,7 @@ test('Step C extras: uncommon badge/dismantle, purple chest P, all event sources
     ['evt_space_rift', 0, 'purple', 0.1],
   ];
   for (const [eventId, choiceIdx, expSource, rollVal] of expectedEventSources) {
-    const es = createInitialState(data);
+    const es = createLegacyState(data);
     es.gold = 200;
     es.hp = 100;
     es.mp = 100;
@@ -506,7 +506,7 @@ test('Step C extras: uncommon badge/dismantle, purple chest P, all event sources
   }
 
   // 5. All 12 common engravings excluded from curse count, ring seal, purify, overcome, mutation
-  const excState = createInitialState(data);
+  const excState = createLegacyState(data);
   excState.gold = 200;
   excState.shards = 200;
   excState.inventoryGear.push({ uid: 'ring_s', id: 'ring_abyss_seal', extraSlots: 12, engravings: [] });
@@ -539,7 +539,7 @@ test('Step C extras: uncommon badge/dismantle, purple chest P, all event sources
   assert.equal(synthesizeMutation({ ...excState, engravingsBag: [{ uid: 'm1', id: 'c_atk_1', state: 'active', progress: 0 }] }, data, 0).ok, false);
 
   // Socketing message omits curse wording
-  const sockState = createInitialState(data);
+  const sockState = createLegacyState(data);
   sockState.inventoryGear[0].extraSlots = 1;
   sockState.engravingsBag.push({ uid: 'c_msg', id: 'c_atk_1', state: 'active', progress: 0 });
   const sockRes = socketEngraving(sockState, data, sockState.equipped.weapon, 'c_msg');
@@ -547,9 +547,9 @@ test('Step C extras: uncommon badge/dismantle, purple chest P, all event sources
   assert.ok(!sockRes.gem.text.includes('저주'));
 
   // 6. Common engraving stat, crit, dodge, shield (pre-B5F halve), and gold (pre-round) bonuses
-  const baseState = createInitialState(data);
+  const baseState = createLegacyState(data);
   const baseSt = getEffectiveStats(baseState, data);
-  const statState = createInitialState(data);
+  const statState = createLegacyState(data);
   statState.inventoryGear[0].extraSlots = 12;
   const host = statState.inventoryGear[0];
   ['c_atk_1', 'c_atk_2', 'c_calc_1', 'c_calc_2', 'c_agi_1', 'c_def_1', 'c_hp_1', 'c_mp_1', 'c_crit_1', 'c_dodge_1'].forEach(
@@ -567,8 +567,8 @@ test('Step C extras: uncommon badge/dismantle, purple chest P, all event sources
   assert.ok(Math.abs(bd.final.dodgeChance - Math.min(0.75, bd.final.agi * cc.dodgePerAgi + 0.04)) < 1e-9);
 
   // c_shield_1 applied before B5F odd-turn halving
-  const shBase = createInitialState(data);
-  const shBuff = createInitialState(data);
+  const shBase = createLegacyState(data);
+  const shBuff = createLegacyState(data);
   shBuff.inventoryGear[0].extraSlots = 1;
   shBuff.inventoryGear[0].engravings.push({ uid: 'cs_sh', id: 'c_shield_1', state: 'active', progress: 0 });
   const cSh0 = createCombatSession({ state: shBase, data, mobId: 'gravity_eye', floorId: 'B5F', rng: () => 0.99 });
@@ -583,8 +583,8 @@ test('Step C extras: uncommon badge/dismantle, purple chest P, all event sources
   assert.equal(cSh1.combat.shield, Math.max(1, Math.round(Math.round(rawShield * 1.1) * 0.5)));
 
   // c_gold_1 applied before final rounding
-  const gBase = createInitialState(data);
-  const gBuff = createInitialState(data);
+  const gBase = createLegacyState(data);
+  const gBuff = createLegacyState(data);
   gBuff.inventoryGear[0].extraSlots = 1;
   gBuff.inventoryGear[0].engravings.push({ uid: 'cs_g', id: 'c_gold_1', state: 'active', progress: 0 });
   const g0Before = gBase.gold;

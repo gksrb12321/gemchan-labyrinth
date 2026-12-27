@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState, getFloorState } from '../src/engine/state.js';
+import { createLegacyState, getFloorState } from '../src/engine/state.js';
 import { switchFloor } from '../src/engine/dungeon.js';
 import { resolvePackedEvent } from '../src/engine/eventPack.js';
 import { grantExtras } from '../src/engine/town.js';
 
 const data=await loadGameData();
-const template=createInitialState(data,{seedB1F:14});
+const template=createLegacyState(data,{seedB1F:14});
 function chest(grade=0, floorId='B1F') {
   const state=structuredClone(template);
   for(const id of data.floorOrder.slice(0,10))state[id.toLowerCase()+'Cleared']=true;

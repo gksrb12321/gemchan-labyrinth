@@ -50,8 +50,21 @@ function limit(id, label, value, op) {
   return source('limit', id, label, value, { op });
 }
 
-export function getDetailedStatsBreakdown(state, data) {
-  return computeBreakdown(state, data);
+import { memberView, clampParty } from './party.js';
+import { speed, dodgeBP } from './turnOrder.js';
+
+export function getDetailedStatsBreakdown(state, data, hero, trace=null) {
+  if (state.party && hero) state = memberView(state,hero);
+  if (state.party && !state.equipped) throw Error('hero_required');
+  const owner = state.memberId || (state.party && 'gemchan');
+  if (!owner) return computeBreakdown(state,data,trace);
+  const result = computeBreakdown(state, {...data,statsConfig:{...data.statsConfig,...data.heroes[owner]}},trace);
+  const st = result.final;
+  st.spd = speed(st.agi);
+  st.dodgeBP = dodgeBP(st.agi,Math.round(result.engBonus.dodgeBonus*10000));
+  st.dodgeChance = st.dodgeBP/10000;
+  st.critBP = Math.max(0,Math.round(st.critChance*10000));
+  return result;
 }
 
 function computeBreakdown(state, data, trace = null) {
@@ -201,7 +214,8 @@ function computeBreakdown(state, data, trace = null) {
   const calcCrit = calc * cc.critPerCalc;
   const agiDodge = agi * cc.dodgePerAgi;
   const critChance = Math.min(CRIT_CAP, cc.baseCritChance + calcCrit + lowHpCritBonus + engBonus.critChanceBonus);
-  const dodgeChance = Math.min(DODGE_CAP, agiDodge + engBonus.dodgeBonus);
+  const dodgeCap=state.saveVersion===10?.45:DODGE_CAP;
+  const dodgeChance = Math.min(dodgeCap, agiDodge + engBonus.dodgeBonus);
   const critMultiplier = cc.critMultiplier + engBonus.critDamageBonus;
   const staff = equipped.find((g) => g.id === 'staff_zero_point') || equipped.find((g) => g.id === 'staff_astra');
   const overclockBase = staff ? (staff.id === 'staff_zero_point' ? 2.2 : 2) : cc.overclockMultiplier;
@@ -234,7 +248,7 @@ function computeBreakdown(state, data, trace = null) {
     trace.dodgeChance.unshift(source('stat', 'agi', STAT_NAMES.agi, agiDodge, {
       parts: trace.agi, note: `${agi} × ${percent(cc.dodgePerAgi)}`,
     }));
-    trace.dodgeChance.push(limit('dodgeChance', '회피율 상한', DODGE_CAP, 'min'));
+    trace.dodgeChance.push(limit('dodgeChance', '회피율 상한', dodgeCap, 'min'));
     trace.effectiveDef = effectiveDef;
     trace.defIncomingRatio = [
       source('stat', 'def', STAT_NAMES.def, def, { op: 'set', parts: trace.def }),
@@ -295,11 +309,15 @@ function computeBreakdown(state, data, trace = null) {
   };
 }
 
-export function getEffectiveStats(state, data) {
-  return getDetailedStatsBreakdown(state, data).final;
+export function getEffectiveStats(state, data, hero) {
+  return getDetailedStatsBreakdown(state, data, hero).final;
 }
 
 export function clampVitals(state, data) {
+  if (state.party) {
+    clampParty(state,data);
+    return getEffectiveStats(state,data,'gemchan');
+  }
   const st = getEffectiveStats(state, data);
   state.hp = Math.max(0, Math.min(st.maxHp, state.hp));
   state.mp = Math.max(0, Math.min(st.maxMp, state.mp));
@@ -492,9 +510,10 @@ function addSkillImpacts(byStat, skill, slotIndex, scaling, ap) {
   }
 }
 
-export function getStatInspectionData(state, data) {
+export function getStatInspectionData(state, data, hero) {
+  if (state.party && hero) state=memberView(state,hero);
   const trace = {};
-  const breakdown = computeBreakdown(state, data, trace);
+  const breakdown = getDetailedStatsBreakdown(state, data, undefined, trace);
   const { final: f, derived: d } = breakdown;
   const byDerived = describeMetrics(breakdown, trace);
   const stat = (key, role) => ({ role, value: f[key], impacts: [] });

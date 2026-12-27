@@ -1,61 +1,53 @@
-/* Design tokens: Gilded Obsidian & Arcane Brass palette for Gem-chan's Labyrinth.
-   Every existing variable name is kept, so main.css and components.css need no change.
-   Names marked "new" are used by polish.css. */
-
+/** Design tokens. One dark surface scale, 1px hairlines, five signal colours and the rarity ladder. */
 :root {
-  /* Abyss obsidian: page -> shell -> panel -> raised -> floating, plus one recessed well */
-  --bg-canvas: #050507;
-  --bg-shell: #0b0b0f;
-  --surface-1: #131318;
-  --surface-2: #1c1c23;
-  --surface-3: #27272f; /* new: floating layer (open cards, drawers) */
-  --surface-inset: #08080b;
-  --border-subtle: #26262d;
-  --border-strong: #3b3a42;
+  color-scheme: dark;
 
-  /* new: light that falls on the top edge of every plate */
-  --hairline: rgba(255, 240, 200, 0.08);
-  --hairline-strong: rgba(255, 240, 200, 0.18);
+  --bg: #070709;
+  --shell: #0b0b0e;
+  --s1: #121216;
+  --s2: #19191f;
+  --s3: #22222a;
+  --line: #25252e;
+  --line-strong: #373744;
+  --text: #f1f2f6;
+  --text-dim: #9a9dac;
+  --text-muted: #747789;
 
-  /* Parchment text: title, explanation, footnote. All three pass 4.5:1 on --surface-1 and --surface-2 */
-  --text-primary: #f1eadb;
-  --text-secondary: #aea698;
-  --text-dim: #938c80;
+  /* Signals: crimson = HP and damage, cyan = MP and guard, amber = AP, posture and gold,
+     emerald = good, violet = curse and minion */
+  --crimson: #f43f5e;
+  --crimson-bg: rgba(244, 63, 94, 0.12);
+  --crimson-bd: rgba(244, 63, 94, 0.35);
+  --cyan: #22d3ee;
+  --cyan-bg: rgba(34, 211, 238, 0.12);
+  --cyan-bd: rgba(34, 211, 238, 0.35);
+  --amber: #f59e0b;
+  --amber-bg: rgba(245, 158, 11, 0.13);
+  --amber-bd: rgba(245, 158, 11, 0.35);
+  --emerald: #10b981;
+  --emerald-bg: rgba(16, 185, 129, 0.13);
+  --emerald-bd: rgba(16, 185, 129, 0.35);
+  --violet: #a855f7;
+  --violet-bg: rgba(168, 85, 247, 0.14);
+  --violet-bd: rgba(168, 85, 247, 0.35);
 
-  /* Arcane brass */
-  --gold: #e3bf74;
-  --gold-soft: rgba(227, 191, 116, 0.12);
-  --gold-bright: #faebc4; /* new: engraved edge, active mark */
-  --gold-deep: #86662f; /* new: shaded side of the metal */
-  --gold-line: rgba(227, 191, 116, 0.28); /* new: thin brass rule */
+  /* Rarity: text colour, hairline and tint. The game has a sixth tier above legend. */
+  --r-common: #71717a;
+  --r-common-bd: rgba(113, 113, 122, 0.32);
+  --r-uncommon: #34d399;
+  --r-uncommon-bd: rgba(52, 211, 153, 0.36);
+  --r-rare: #38bdf8;
+  --r-rare-bd: rgba(56, 189, 248, 0.4);
+  --r-epic: #c084fc;
+  --r-epic-bd: rgba(192, 132, 252, 0.44);
+  --r-legend: #fbbf24;
+  --r-legend-bd: rgba(251, 191, 36, 0.48);
+  --r-mythic: #fb7185;
+  --r-mythic-bd: rgba(251, 113, 133, 0.52);
 
-  --crimson: #e8596d;
-  --crimson-soft: rgba(232, 89, 109, 0.14);
-  --teal: #54c8c6;
-  --teal-soft: rgba(84, 200, 198, 0.12);
-  --emerald: #52cf8e;
-  --emerald-soft: rgba(82, 207, 142, 0.13);
-  --curse: #e07396;
-  --curse-bg: #25121b;
-  --amber: #eba650;
-  --amber-soft: rgba(235, 166, 80, 0.14);
-
-  /* Stage 6.0: single source for the 6 rarity tiers (unchanged) */
-  --rarity-common: #f1f3f5;
-  --rarity-uncommon: #52cf8e;
-  --rarity-rare: #4da6ff;
-  --rarity-epic: #b97aff;
-  --rarity-legendary: #ff922b;
-  --rarity-mythic: #ff4757;
-  --rarity-mythic-glow: rgba(255, 71, 87, 0.38);
-
-  /* Tighter corners read as cut stone and metal */
-  --radius-sm: 4px;
-  --radius-md: 7px;
-  --radius-lg: 12px;
-  --shadow-panel: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 var(--hairline);
-  --shadow-inset: inset 0 1px 3px rgba(0, 0, 0, 0.75);
-
-  --font-sans: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --font-sans: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, 'Noto Sans KR', monospace;
 }

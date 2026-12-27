@@ -1,14 +1,16 @@
-import { describeEngraving } from '../engine/engravingEffects.js';
 /**
- * Detailed Character Stats Screen (스탯): one screen with two sub-tabs.
+ * 능력치: one member at a time, [젬쨩 | 지피쨩] on top, two tabs below.
  * 1) 능력치 — 7 stat rows (tap = where this stat is used) and 4 derived cards (tap = what adds up to it).
  *    Both inspectors read getStatInspectionData() and link to each other.
- * 2) 장착 세팅 — equipped gear in rarity colours, battle skills and engravings.
+ * 2) 장착 세팅 — equipped gear, battle skills and engravings as rows with the frame of their grade.
  *
  * UI state: state.statsTab ("numbers" | "loadout"), and state.selectedStatKey or state.selectedDerivedKey.
  * src/main.js opens one of the two at a time.
  */
 
+import { describeEngraving } from '../engine/engravingEffects.js';
+import { getEnhanceLevel, getGearInfo } from '../engine/gear.js';
+import { getSkillMastery } from '../engine/skillMastery.js';
 import {
   getAllEquippedEngravings,
   getAllEquippedGear,
@@ -18,14 +20,16 @@ import {
   isActiveCurse,
 } from '../engine/state.js';
 import { getDetailedStatsBreakdown, getStatInspectionData } from '../engine/stats.js';
+import { renderSegTabsHtml } from './facility.js';
 import {
   SLOT_META_BY_KEY,
-  getEngravingStateClass,
+  getEngravingRarity,
   getRarityBadgeClass,
   renderEngravingStateBadgeHtml,
+  renderItemRowHtml,
+  renderKeepingScroll,
 } from './gearSlots.js';
-import { getEnhanceLevel, getGearInfo } from '../engine/gear.js';
-import { getSkillMastery } from '../engine/skillMastery.js';
+import { heroName, heroView, renderHeroSwitchHtml, selectedHero } from './heroes.js';
 import { icon } from './icons.js';
 
 const fmtSigned = (n) => (n > 0 ? `+${n}` : n < 0 ? `${n}` : '0');
@@ -249,89 +253,75 @@ function renderDerivedGridHtml({ final: f, derived }, openGroup, traceHtml) {
 
 /* ---------- Loadout tab ---------- */
 
-function renderGearBadgeHtml(gear, data) {
-  const gdb = data.gearsById[gear.id];
-  const rCls = getRarityBadgeClass(gdb?.rarity);
+function renderGearRow(gear, data) {
+  const db = data.gearsById[gear.id];
   const enh = getEnhanceLevel(gear);
-  return `
-    <span class="badge gear-badge ${rCls}">
-      <span aria-hidden="true">${SLOT_META_BY_KEY[gdb?.slot]?.icon || icon('sword')}</span>
-      <span class="rarity-name ${rCls}">${gdb?.name || gear.id}</span>
-      <small>${getGearInfo(gear, data)}</small>
-      ${enh > 0 ? `<b class="mono">+${enh}</b>` : ''}
-      ${gear.fractured ? `<b class="c-red">${icon('fracture')} 균열</b>` : ''}
-    </span>
-  `;
+  return renderItemRowHtml({
+    rarity: db?.rarity,
+    name: db?.name || gear.id,
+    plus: enh > 0 ? `+${enh}` : '',
+    pills: gear.fractured ? '<span class="s-pill bad">균열</span>' : '',
+    sub: `${SLOT_META_BY_KEY[db?.slot]?.label || ''} · ${getGearInfo(gear, data)}`,
+  });
 }
 
-function renderRingSealHtml(state, data, activeCurses) {
-  if (!hasGear(state, 'ring_abyss_seal')) return '';
-  const target = getSealedCurseTarget(state, data);
+function renderRingSealHtml(me, data, activeCurses) {
+  if (!hasGear(me, 'ring_abyss_seal')) return '';
+  const target = getSealedCurseTarget(me, data);
   if (!target) {
-    return `<div class="gimmick-banner theme-tribunal" id="ui-ring-seal-info">${icon('acc')} <strong>심연의 인장 반지</strong>: 봉인 대상 활성 저주 없음 (활성 저주 수 <strong>${activeCurses}개</strong>)</div>`;
+    return `<div class="notice warn" id="ui-ring-seal-info"><span><b>심연의 인장 반지</b> · 봉인 대상 활성 저주 없음 (활성 저주 수 <b>${activeCurses}개</b>)</span></div>`;
   }
-  const gdb = data.gearsById[target.gear.id];
-  const slotLabel = SLOT_META_BY_KEY[gdb?.slot]?.label || target.slotKey;
-  return `<div class="gimmick-banner theme-tribunal" id="ui-ring-seal-info">${icon('acc')} <strong>심연의 인장 반지 봉인 대상</strong>: ${slotLabel} [${gdb?.name || target.gear.id}] ${target.engIndex + 1}번 슬롯 · <strong>${target.db.name}</strong> (페널티 무효 · 활성 저주 수 <strong>${activeCurses}개</strong> 유지)</div>`;
+  const db = data.gearsById[target.gear.id];
+  const slotLabel = SLOT_META_BY_KEY[db?.slot]?.label || target.slotKey;
+  return `<div class="notice warn" id="ui-ring-seal-info"><span><b>심연의 인장 반지 봉인 대상</b> · ${slotLabel} [${db?.name || target.gear.id}] ${target.engIndex + 1}번 슬롯 · <b>${target.db.name}</b> (페널티 무효 · 활성 저주 수 <b>${activeCurses}개</b> 유지)</span></div>`;
 }
 
-function renderLoadoutHtml(state, data, activeCurses) {
-  const gearHtml = getAllEquippedGear(state)
-    .map((gear) => renderGearBadgeHtml(gear, data))
-    .join('');
-  const skillHtml = state.equippedSkills
-    .map((id) => {
-      const skill = data.skillsById[id];
-      const progress = getSkillMastery(state, skill);
-      const level = progress ? ` · Lv.${progress.current.level}${progress.branch ? ' ' + progress.branch.name : ''}` : '';
-      return `<span class="badge b-shield">${skill?.name || id}${level}</span>`;
-    })
-    .join('');
-  const engravings = getAllEquippedEngravings(state).filter((e) => data.engravingsById[e.id]);
-  const engHtml = engravings
-    .map((eng) => {
-      const db = describeEngraving(data,eng);
-      const sealed = isActiveCurse(eng, data) && !isCursePenaltyActive(state, data, eng);
-      return `
-        <div class="eng-slot-card ${getEngravingStateClass(eng, data)}">
-          <strong>${db.name}</strong> ${renderEngravingStateBadgeHtml(eng, db, { sealed })}
-          <div class="muted">${db.optDesc}${eng.state === 'purified' ? ' (정화 · 수치 효과 50%)' : ''}</div>
-          ${db.forbidden ? `<div class="muted">${db.curseDesc}</div>` : ''}
-        </div>
-      `;
-    })
-    .join('');
-
+function renderLoadoutHtml(me, data, activeCurses) {
+  const gear = getAllEquippedGear(me).map((g) => renderGearRow(g, data)).join('');
+  const skills = me.equippedSkills.map((id, i) => {
+    const skill = data.skillsById[id];
+    const progress = getSkillMastery(me, skill);
+    const level = progress ? `<span class="s-pill info">숙련 ${progress.current.level}${progress.branch ? ` · ${progress.branch.name}` : ''}</span>` : '';
+    return renderItemRowHtml({
+      rarity: skill?.rarity, name: `${i + 1}. ${skill?.name || id}`, pills: level, sub: skill ? `AP ${skill.ap} · MP ${skill.mp}` : '',
+    });
+  }).join('');
+  const engravings = getAllEquippedEngravings(me).filter((e) => data.engravingsById[e.id]);
+  const engRows = engravings.map((eng) => {
+    const db = describeEngraving(data, eng);
+    const sealed = isActiveCurse(eng, data) && !isCursePenaltyActive(me, data, eng);
+    return renderItemRowHtml({
+      rarity: getEngravingRarity(db),
+      name: db.name,
+      pills: renderEngravingStateBadgeHtml(eng, db, { sealed }),
+      sub: `${db.optDesc}${eng.state === 'purified' ? ' (정화 · 수치 효과 50%)' : ''}${db.forbidden ? `<br>${db.curseDesc}` : ''}`,
+    });
+  }).join('');
+  const section = (title, rows, empty) => `
+    <div class="section-head"><span class="section-title">${title}</span></div>
+    <div class="list-col">${rows || `<div class="empty-row">${empty}</div>`}</div>`;
   return `
-    ${renderRingSealHtml(state, data, activeCurses)}
-    <section class="card">
-      <div class="card-head"><span>${icon('sword')} 장착 장비</span></div>
-      <div class="gear-badges">${gearHtml || '<span class="muted">장착한 장비가 없어.</span>'}</div>
-    </section>
-    <section class="card">
-      <div class="card-head"><span>${icon('library')} 전투 술식</span></div>
-      <div class="status-row">${skillHtml}</div>
-    </section>
-    <section class="card">
-      <div class="card-head"><span>${icon('engrave')} 장착 각인 (${engravings.length}개)</span></div>
-      ${engHtml ? `<div class="eng-grid">${engHtml}</div>` : '<div class="muted">장비에 전승된 각인이 없어. 공방에서 각인을 끼워 봐!</div>'}
-    </section>
-  `;
+    ${renderRingSealHtml(me, data, activeCurses)}
+    ${section('장착 장비', gear, '장착한 장비가 없어.')}
+    ${section('전투 술식', skills, '장착한 술식이 없어.')}
+    ${section(`장착 각인 ${engravings.length}개`, engRows, '장비에 전승된 각인이 없어. 공방에서 각인을 끼워 봐!')}`;
 }
 
 /* ---------- Screen ---------- */
 
 export function renderStatsView(container, state, data) {
-  const breakdown = getDetailedStatsBreakdown(state, data);
+  const hero = selectedHero(state);
+  const me = heroView(state, hero);
+  const breakdown = getDetailedStatsBreakdown(me, data);
   const { final: f, derived } = breakdown;
-  const expPct = Math.min(100, Math.round((state.exp / derived.nextLevelExp) * 100));
+  const expPct = Math.min(100, Math.round((me.exp / derived.nextLevelExp) * 100));
   const tab = state.statsTab === 'loadout' ? 'loadout' : 'numbers';
 
   let bodyHtml;
   if (tab === 'loadout') {
-    bodyHtml = renderLoadoutHtml(state, data, f.activeCurses);
+    bodyHtml = renderLoadoutHtml(me, data, f.activeCurses);
   } else {
-    const { byStat, byDerived } = getStatInspectionData(state, data);
+    const { byStat, byDerived } = getStatInspectionData(me, data);
     const openRow = STAT_ROWS.find((row) => row.key === state.selectedStatKey);
     const openGroup = Object.hasOwn(DERIVED_LABEL, state.selectedDerivedKey) ? state.selectedDerivedKey : null;
     bodyHtml = `
@@ -341,33 +331,29 @@ export function renderStatsView(container, state, data) {
       <section class="card stat-card">
         ${renderDerivedGridHtml(breakdown, openGroup, openGroup ? renderDerivedTraceHtml(openGroup, byDerived[openGroup], data) : '')}
       </section>
-      <p class="muted stat-hint">능력치를 누르면 쓰이는 곳이, 아래 카드를 누르면 계산 출처가 열려~</p>
-    `;
+      <p class="muted stat-hint">능력치를 누르면 쓰이는 곳이, 아래 카드를 누르면 계산 출처가 열려~</p>`;
   }
 
-  container.innerHTML = `
-    <div class="one-screen stats-screen" data-tab="${tab}">
+  renderKeepingScroll(container, `
+    <div class="page stats-screen" data-tab="${tab}">
+      ${renderHeroSwitchHtml(state, data)}
       <section class="card level-card">
-        <div class="card-head">
-          <span>${icon('mage')} 아카데미 수석 '젬쨩'</span>
-          <span class="row-gap">
-            ${state.endingCleared ? `<span class="badge b-overclock">${icon('victory')} 엔딩 클리어</span>` : ''}
-            <span class="badge b-overclock mono">Lv.${state.lv}</span>
+        <div class="section-head">
+          <b class="card-title">${heroName(hero)}</b>
+          <span class="row-wrap">
+            ${state.endingCleared ? `<span class="s-pill warn">${icon('victory')} 엔딩 클리어</span>` : ''}
+            ${f.spd === undefined ? '' : `<span class="s-pill info mono">속도 ${f.spd}</span>`}
+            <span class="s-pill mono">Lv.${me.lv}</span>
           </span>
         </div>
-        <div class="level-exp">
-          <span>EXP</span>
-          <div class="bar-track"><div class="bar-fill fill-exp" style="width: ${expPct}%"></div></div>
-          <span class="bar-val">${state.exp}/${derived.nextLevelExp} (${expPct}%)</span>
+        <div class="bar-group">
+          <div class="bar-meta"><span class="bar-label">EXP</span><span class="bar-num mono">${me.exp}/${derived.nextLevelExp} (${expPct}%)</span></div>
+          <div class="bar-track"><div class="bar-fill fill-exp" style="width:${expPct}%"></div></div>
         </div>
       </section>
-      <div class="sub-tabs" role="tablist">
-        <button type="button" class="sub-tab-btn ${tab === 'numbers' ? 'active' : ''}" id="stats-tab-numbers" data-action="stats-tab" data-stats-tab="numbers">${icon('stats')} 능력치</button>
-        <button type="button" class="sub-tab-btn ${tab === 'loadout' ? 'active' : ''}" id="stats-tab-loadout" data-action="stats-tab" data-stats-tab="loadout">${icon('armor')} 장착 세팅</button>
-      </div>
-      <div class="stats-body">${bodyHtml}</div>
-    </div>
-  `;
+      ${renderSegTabsHtml([['numbers', '능력치'], ['loadout', '장착 세팅']], tab, { action: 'stats-tab', key: 'stats-tab', label: '능력치 분류' })}
+      ${bodyHtml}
+    </div>`);
 
   container.querySelector?.('.trace-card')?.scrollIntoView?.({ block: 'nearest' });
 }

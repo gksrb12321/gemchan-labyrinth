@@ -1870,7 +1870,7 @@ function buildDungeonEvent({
             if (rng() < 0.35 && takeBook(state, target)) {
               return {
                 type: 'message',
-                gem: { mood: 'overclock', text: `[${target.name}] 스킬북 실물이야!! 도시로 돌아가서 가방에서 바로 읽자♡ 반납? 300년 뒤에 할게~` },
+                gem: { mood: 'overclock', text: `[${target.name}] 스킬북 실물이야!! 도시로 돌아가서 배낭에서 바로 읽자♡ 반납? 300년 뒤에 할게~` },
               };
             }
             const rule = SKILL_BOOK_DROP_RULES[target.id];

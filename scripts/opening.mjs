@@ -1,7 +1,7 @@
 // Compare two attack-first B1F routes. Each uses a fresh account, map knowledge and no free boosts.
 import assert from 'node:assert/strict';
-import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState, isFloorUnlocked } from '../src/engine/state.js';
+import { loadLegacyData as loadGameData } from '../src/engine/dataLoader.js';
+import { createLegacyState as createInitialState, isFloorUnlocked } from '../src/engine/state.js';
 import { createSeededRng } from '../src/engine/mapGenerator.js';
 import { getEffectiveStats } from '../src/engine/stats.js';
 import {

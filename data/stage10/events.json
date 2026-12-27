@@ -1,0 +1,1586 @@
+{
+  "events": [
+    {
+      "id": "relay_gate",
+      "version": 1,
+      "title": "맥박을 세는 문",
+      "scene": "문틈에서 푸른 전류가 세 번 튄다. 젬쨩이 바닥의 회로를 짚는다. “한 번만 더 흐르면 경비병이 깨어나.” 지피쨩은 손잡이를 잡고 대답한다. “내가 버틸게. 끊을 선을 골라 줘.”",
+      "choices": [
+        {
+          "id": "rewire",
+          "label": "회로의 박자를 늦춘다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 6
+            }
+          ],
+          "check": {
+            "stat": "calc",
+            "baseDC": 15,
+            "assist": "def"
+          },
+          "success": {
+            "text": "마지막 불빛이 꺼지고 금고가 열린다.",
+            "effects": [
+              {
+                "op": "evidence",
+                "key": "lever"
+              },
+              {
+                "op": "give",
+                "key": "shards",
+                "amount": {
+                  "base": 12,
+                  "perFloor": 2
+                }
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "문이 비명을 지른다. 바닥 아래에서 발소리가 난다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 1
+              },
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 8
+              }
+            ],
+            "fight": {
+              "pool": "normal",
+              "opener": "ambush",
+              "win": [
+                {
+                  "op": "give",
+                  "key": "stones",
+                  "amount": 1
+                }
+              ],
+              "winText": "경비병의 동력축에서 강화석을 빼냈다."
+            }
+          }
+        },
+        {
+          "id": "brace",
+          "label": "지피쨩이 문을 들어 올린다",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "hp",
+              "n": 8
+            }
+          ],
+          "check": {
+            "stat": "def",
+            "baseDC": 13,
+            "assist": "atk"
+          },
+          "success": {
+            "text": "문이 걸쇠에 맞물린다. 둘은 방패 조각을 챙긴다.",
+            "effects": [
+              {
+                "op": "evidence",
+                "key": "lever"
+              },
+              {
+                "op": "carryShield",
+                "who": "eachUp",
+                "n": 12
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "문이 떨어지며 경보종을 친다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 1
+              },
+              {
+                "op": "evidence",
+                "key": "hazard"
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "crawl",
+          "label": "배수로로 조용히 우회한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "등 뒤에서 문이 닫힌다. 발소리는 멀어진다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
+    },
+    {
+      "id": "fallen_archive",
+      "title": "잠긴 서고",
+      "scene": "물이 차오르는 서고에서 책 한 권이 떠내려간다.",
+      "choices": [
+        {
+          "id": "try",
+          "label": "책을 건진다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 4
+            }
+          ],
+          "check": {
+            "stat": "calc",
+            "baseDC": 14,
+            "assist": "agi"
+          },
+          "success": {
+            "text": "책갈피에 봉인된 기록을 읽었다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "bookmarks",
+                "amount": 1
+              },
+              {
+                "op": "evidence",
+                "key": "lore"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "책에서 수호령이 솟아난다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 1
+              }
+            ],
+            "fight": {
+              "pool": "normal",
+              "opener": "none",
+              "win": [
+                {
+                  "op": "give",
+                  "key": "shards",
+                  "amount": 6
+                }
+              ],
+              "winText": "남은 파편을 챙겼다."
+            }
+          }
+        },
+        {
+          "id": "skip",
+          "label": "표지만 읽고 떠난다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "표지만 읽고 떠난다.",
+            "effects": [
+              {
+                "op": "evidence",
+                "key": "lore"
+              }
+            ],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "shaking_bridge",
+      "title": "흔들다리",
+      "scene": "다리 너머에 약상자가 매달렸다.",
+      "choices": [
+        {
+          "id": "try",
+          "label": "줄을 타고 다녀온다",
+          "actor": "pick",
+          "costs": [],
+          "check": {
+            "stat": "agi",
+            "baseDC": 13,
+            "assist": "def"
+          },
+          "success": {
+            "text": "약병 하나가 온전하다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "potions",
+                "amount": 1
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "줄이 끊겨 난간에 부딪혔다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 10
+              },
+              {
+                "op": "evidence",
+                "key": "hazard"
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "skip",
+          "label": "난간을 따라 건넌다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "난간을 따라 건넌다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "heat_sink",
+      "title": "과열 배관",
+      "scene": "과열된 배관이 숨을 쉴 때마다 균열이 벌어진다.",
+      "choices": [
+        {
+          "id": "try",
+          "label": "파편으로 막는다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "shards",
+              "n": 8
+            }
+          ],
+          "check": {
+            "stat": "def",
+            "baseDC": 16,
+            "assist": "calc"
+          },
+          "success": {
+            "text": "식은 증기가 정신을 맑게 한다.",
+            "effects": [
+              {
+                "op": "restoreMpPct",
+                "who": "eachUp",
+                "pct": 30
+              },
+              {
+                "op": "evidence",
+                "key": "buff"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "열기가 일행을 덮쳤다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "eachUp",
+                "pct": 12
+              },
+              {
+                "op": "noise",
+                "n": 1
+              },
+              {
+                "op": "evidence",
+                "key": "hazard"
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "skip",
+          "label": "우회한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "우회한다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "bell_rope",
+      "title": "매달린 종",
+      "scene": "종 안쪽의 작은 주머니가 흔들린다. 줄을 끊으면 무게추가 떨어질 것이다.",
+      "choices": [
+        {
+          "id": "try",
+          "label": "줄을 단숨에 자른다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 2
+            }
+          ],
+          "check": {
+            "stat": "atk",
+            "baseDC": 15,
+            "assist": "agi"
+          },
+          "success": {
+            "text": "낙하하는 추를 받아 안았다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "gold",
+                "amount": {
+                  "base": 18,
+                  "perFloor": 4
+                }
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "소리를 들은 정예병이 온다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 1
+              }
+            ],
+            "fight": {
+              "pool": "elite",
+              "opener": "ambush",
+              "win": [
+                {
+                  "op": "give",
+                  "key": "stones",
+                  "amount": 2
+                }
+              ],
+              "winText": "추에서 강화석을 떼어냈다."
+            }
+          }
+        },
+        {
+          "id": "skip",
+          "label": "종을 천으로 감싸고 지나간다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "종을 천으로 감싸고 지나간다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "node_battle",
+      "title": "교전",
+      "scene": "{foe}의 발자국이 두 줄로 갈라진다. 앞질러 갈 틈이 짧다.",
+      "choices": [
+        {
+          "id": "fight",
+          "label": "정면 진입",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "무기를 뽑았다.",
+            "effects": [],
+            "fight": {
+              "pool": "node",
+              "opener": "none",
+              "win": [],
+              "winText": "전투에서 승리했다."
+            }
+          },
+          "failure": null
+        },
+        {
+          "id": "scout",
+          "label": "선점한다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 3
+            }
+          ],
+          "check": {
+            "stat": "agi",
+            "baseDC": 12,
+            "assist": "calc"
+          },
+          "success": {
+            "text": "높은 곳을 먼저 차지했다.",
+            "effects": [],
+            "fight": {
+              "pool": "node",
+              "opener": "scout",
+              "win": [],
+              "winText": "전투에서 승리했다."
+            }
+          },
+          "failure": {
+            "text": "먼저 발각됐다.",
+            "effects": [],
+            "fight": {
+              "pool": "node",
+              "opener": "ambush",
+              "win": [],
+              "winText": "전투에서 승리했다."
+            }
+          }
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "node_elite",
+      "title": "정예",
+      "scene": "{foe}가 길목에 방패를 박는다. 뒤쪽에서 쇳소리가 다가온다.",
+      "choices": [
+        {
+          "id": "fight",
+          "label": "정면 진입",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "무기를 뽑았다.",
+            "effects": [],
+            "fight": {
+              "pool": "node",
+              "opener": "none",
+              "win": [],
+              "winText": "전투에서 승리했다."
+            }
+          },
+          "failure": null
+        },
+        {
+          "id": "cover",
+          "label": "지피쨩의 엄호",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 6
+            }
+          ],
+          "check": null,
+          "success": {
+            "text": "방벽을 펼치고 진입했다.",
+            "effects": [
+              {
+                "op": "carryShield",
+                "who": "eachUp",
+                "n": 15
+              }
+            ],
+            "fight": {
+              "pool": "node",
+              "opener": "none",
+              "win": [],
+              "winText": "전투에서 승리했다."
+            }
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "node_spring",
+      "title": "회복샘",
+      "scene": "샘물은 두 모금뿐이다. 누구에게 건넬까?",
+      "choices": [
+        {
+          "id": "share",
+          "label": "나눠 마신다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "숨이 고르게 돌아왔다.",
+            "effects": [
+              {
+                "op": "healPct",
+                "who": "eachUp",
+                "pct": 20
+              },
+              {
+                "op": "restoreMpPct",
+                "who": "eachUp",
+                "pct": 25
+              }
+            ],
+            "fight": null
+          },
+          "failure": null
+        },
+        {
+          "id": "focus",
+          "label": "한 명에게 건넨다",
+          "actor": "pick",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "두 모금을 비웠다.",
+            "effects": [
+              {
+                "op": "healPct",
+                "who": "actor",
+                "pct": 40
+              },
+              {
+                "op": "restoreMpPct",
+                "who": "actor",
+                "pct": 40
+              }
+            ],
+            "fight": null
+          },
+          "failure": null
+        },
+        {
+          "id": "revive",
+          "label": "쓰러진 동료를 구조한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "동료가 눈을 떴다.",
+            "effects": [
+              {
+                "op": "revivePct",
+                "who": "down",
+                "pct": 35
+              },
+              {
+                "op": "restoreMpPct",
+                "who": "down",
+                "pct": 20
+              }
+            ],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "node_treasure",
+      "title": "보물상자",
+      "scene": "잠금쇠 안에서 무언가 숨을 쉰다. 뚜껑에는 {floor}의 인장이 찍혀 있다.",
+      "choices": [
+        {
+          "id": "open",
+          "label": "개봉한다",
+          "actor": "pick",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "잠금쇠가 풀렸다.",
+            "effects": [
+              {
+                "op": "openChest"
+              }
+            ],
+            "fight": null
+          },
+          "failure": null
+        },
+        {
+          "id": "ticket",
+          "label": "교환권으로 개봉한다",
+          "actor": "pick",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "인장을 교체했다.",
+            "effects": [
+              {
+                "op": "openChest"
+              }
+            ],
+            "fight": null
+          },
+          "failure": null
+        },
+        {
+          "id": "skip",
+          "label": "지나간다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "지나간다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "node_boss",
+      "title": "수문장",
+      "scene": "{foe}가 계단을 막는다. 이 문 너머로는 돌아올 수 없다.",
+      "choices": [
+        {
+          "id": "fight",
+          "label": "정면 진입",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "무기를 뽑았다.",
+            "effects": [],
+            "fight": {
+              "pool": "node",
+              "opener": "none",
+              "win": [],
+              "winText": "전투에서 승리했다."
+            }
+          },
+          "failure": null
+        },
+        {
+          "id": "variant",
+          "label": "변종에게 도전한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "다른 그림자가 나선다.",
+            "effects": [],
+            "fight": {
+              "pool": "guardian",
+              "opener": "none",
+              "win": [],
+              "winText": "전투에서 승리했다."
+            }
+          },
+          "failure": null
+        },
+        {
+          "id": "return",
+          "label": "도시로 귀환한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "다음 기회를 기약한다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "node_pursuer",
+      "title": "추격자",
+      "scene": "{foe}의 그림자가 발밑에 닿았다.",
+      "choices": [
+        {
+          "id": "fight",
+          "label": "맞선다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "추격자를 막아섰다.",
+            "effects": [],
+            "fight": {
+              "pool": "pursuer",
+              "opener": "none",
+              "win": [],
+              "winText": "전투에서 승리했다."
+            }
+          },
+          "failure": null
+        },
+        {
+          "id": "protect",
+          "label": "유물을 보호하고 진입한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "배낭을 단단히 묶었다.",
+            "effects": [],
+            "fight": {
+              "pool": "pursuer",
+              "opener": "none",
+              "win": [],
+              "winText": "전투에서 승리했다."
+            }
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "local_b1f",
+      "title": "황동 압착기",
+      "scene": "톱니 사이로 황동판이 보인다.",
+      "choices": [
+        {
+          "id": "try",
+          "label": "지렛대로 판을 꺼낸다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 3
+            }
+          ],
+          "check": {
+            "stat": "atk",
+            "baseDC": 14,
+            "assist": "def"
+          },
+          "success": {
+            "text": "금속 대신 판에 새긴 파편을 떼었다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "shards",
+                "amount": 18
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "톱니가 팔을 긁었다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 8
+              },
+              {
+                "op": "evidence",
+                "key": "hazard"
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "skip",
+          "label": "우회한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "우회한다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "local_b2f",
+      "title": "포자 온실",
+      "scene": "푸른 꽃 한 송이가 검은 포자를 빨아들인다.",
+      "choices": [
+        {
+          "id": "try",
+          "label": "꽃가루를 걸러낸다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 3
+            }
+          ],
+          "check": {
+            "stat": "calc",
+            "baseDC": 14,
+            "assist": "def"
+          },
+          "success": {
+            "text": "정화된 꽃가루를 약병에 담았다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "antidotes",
+                "amount": 2
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "포자가 목을 찌른다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 9
+              },
+              {
+                "op": "evidence",
+                "key": "hazard"
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "skip",
+          "label": "우회한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "우회한다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "local_b3f",
+      "title": "접지선",
+      "scene": "젖은 접지선이 불꽃을 튀긴다.",
+      "choices": [
+        {
+          "id": "try",
+          "label": "불꽃 사이로 뛰어든다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 3
+            }
+          ],
+          "check": {
+            "stat": "agi",
+            "baseDC": 14,
+            "assist": "def"
+          },
+          "success": {
+            "text": "잔류 전력을 흡수했다.",
+            "effects": [
+              {
+                "op": "restoreMpPct",
+                "who": "eachUp",
+                "pct": 35
+              },
+              {
+                "op": "evidence",
+                "key": "buff"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "손끝이 타들어 간다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 10
+              },
+              {
+                "op": "evidence",
+                "key": "hazard"
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "skip",
+          "label": "우회한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "우회한다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "local_b4f",
+      "title": "얼음 속 횃불",
+      "scene": "얼음벽 안쪽에서 불빛이 흔들린다.",
+      "choices": [
+        {
+          "id": "try",
+          "label": "얼음을 깬다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 3
+            }
+          ],
+          "check": {
+            "stat": "atk",
+            "baseDC": 14,
+            "assist": "def"
+          },
+          "success": {
+            "text": "횃불 아래에 금화가 쌓였다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "gold",
+                "amount": 50
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "얼음 조각이 쏟아졌다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 11
+              },
+              {
+                "op": "evidence",
+                "key": "hazard"
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "skip",
+          "label": "우회한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "우회한다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "local_b5f",
+      "title": "반전 통로",
+      "scene": "천장의 돌이 발밑으로 끌려온다.",
+      "choices": [
+        {
+          "id": "try",
+          "label": "낙석을 막는다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 3
+            }
+          ],
+          "check": {
+            "stat": "def",
+            "baseDC": 14,
+            "assist": "atk"
+          },
+          "success": {
+            "text": "돌을 쌓아 엄폐물을 만들었다.",
+            "effects": [
+              {
+                "op": "carryShield",
+                "who": "eachUp",
+                "n": 24
+              },
+              {
+                "op": "evidence",
+                "key": "buff"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "돌에 발이 깔렸다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 12
+              },
+              {
+                "op": "evidence",
+                "key": "hazard"
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "skip",
+          "label": "우회한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "우회한다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "local_b6f",
+      "title": "기억의 파편",
+      "scene": "거울에 어제의 전투가 거꾸로 비친다.",
+      "choices": [
+        {
+          "id": "try",
+          "label": "마지막 장면을 복원한다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 3
+            }
+          ],
+          "check": {
+            "stat": "calc",
+            "baseDC": 14,
+            "assist": "def"
+          },
+          "success": {
+            "text": "잊은 전술을 기록했다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "bookmarks",
+                "amount": 2
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "기억이 엉켜 머리가 아프다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 13
+              },
+              {
+                "op": "evidence",
+                "key": "hazard"
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "skip",
+          "label": "우회한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "우회한다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "local_b7f",
+      "title": "식지 않는 모루",
+      "scene": "모루 위에 무른 광석이 놓여 있다.",
+      "choices": [
+        {
+          "id": "try",
+          "label": "식기 전에 두드린다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 3
+            }
+          ],
+          "check": {
+            "stat": "atk",
+            "baseDC": 14,
+            "assist": "def"
+          },
+          "success": {
+            "text": "불순물을 걷어냈다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "stones",
+                "amount": 3
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "불똥이 튀었다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 14
+              },
+              {
+                "op": "evidence",
+                "key": "hazard"
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "skip",
+          "label": "우회한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "우회한다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "local_b8f",
+      "title": "소리 없는 악보",
+      "scene": "글자가 지워지는 악보가 바람에 날린다.",
+      "choices": [
+        {
+          "id": "try",
+          "label": "마지막 장을 낚아챈다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 3
+            }
+          ],
+          "check": {
+            "stat": "agi",
+            "baseDC": 14,
+            "assist": "def"
+          },
+          "success": {
+            "text": "악보 사이에 책갈피가 있었다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "bookmarks",
+                "amount": 3
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "날카로운 종이에 베였다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 15
+              },
+              {
+                "op": "evidence",
+                "key": "hazard"
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "skip",
+          "label": "우회한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "우회한다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "local_b9f",
+      "title": "저울의 대가",
+      "scene": "텅 빈 저울이 한쪽으로 기울었다.",
+      "choices": [
+        {
+          "id": "try",
+          "label": "반대편 추를 버틴다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 3
+            }
+          ],
+          "check": {
+            "stat": "def",
+            "baseDC": 14,
+            "assist": "atk"
+          },
+          "success": {
+            "text": "저울이 균형을 찾아 금화를 뱉었다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "gold",
+                "amount": 95
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "무게추가 어깨를 짓눌렀다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 16
+              },
+              {
+                "op": "evidence",
+                "key": "hazard"
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "skip",
+          "label": "우회한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "우회한다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "local_b10f",
+      "title": "오류 기록",
+      "scene": "닫히는 틈새에 복구 명령이 떠 있다.",
+      "choices": [
+        {
+          "id": "try",
+          "label": "명령을 재구성한다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 3
+            }
+          ],
+          "check": {
+            "stat": "calc",
+            "baseDC": 14,
+            "assist": "def"
+          },
+          "success": {
+            "text": "복구 절차가 끝났다.",
+            "effects": [
+              {
+                "op": "healPct",
+                "who": "eachUp",
+                "pct": 30
+              },
+              {
+                "op": "evidence",
+                "key": "buff"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "과부하가 몸을 관통했다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 17
+              },
+              {
+                "op": "evidence",
+                "key": "hazard"
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "skip",
+          "label": "우회한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "우회한다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    },
+    {
+      "id": "local_ex",
+      "title": "영원의 잔상",
+      "scene": "다음 회랑에 선 자신의 그림자가 손짓한다.",
+      "choices": [
+        {
+          "id": "try",
+          "label": "먼저 그림자를 밟는다",
+          "actor": "pick",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 3
+            }
+          ],
+          "check": {
+            "stat": "agi",
+            "baseDC": 14,
+            "assist": "def"
+          },
+          "success": {
+            "text": "잔상이 방패가 되어 따라붙었다.",
+            "effects": [
+              {
+                "op": "carryShield",
+                "who": "eachUp",
+                "n": 40
+              },
+              {
+                "op": "evidence",
+                "key": "buff"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "그림자가 먼저 움직였다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 18
+              },
+              {
+                "op": "evidence",
+                "key": "hazard"
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "skip",
+          "label": "우회한다",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "우회한다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ],
+      "version": 1
+    }
+  ],
+  "pools": {
+    "B1F": [
+      "relay_gate",
+      "fallen_archive",
+      "shaking_bridge",
+      "bell_rope",
+      "local_b1f"
+    ],
+    "B2F": [
+      "relay_gate",
+      "fallen_archive",
+      "shaking_bridge",
+      "bell_rope",
+      "local_b2f"
+    ],
+    "B3F": [
+      "relay_gate",
+      "fallen_archive",
+      "shaking_bridge",
+      "bell_rope",
+      "local_b3f"
+    ],
+    "B4F": [
+      "relay_gate",
+      "fallen_archive",
+      "shaking_bridge",
+      "bell_rope",
+      "local_b4f"
+    ],
+    "B5F": [
+      "relay_gate",
+      "fallen_archive",
+      "shaking_bridge",
+      "bell_rope",
+      "local_b5f"
+    ],
+    "B6F": [
+      "relay_gate",
+      "fallen_archive",
+      "heat_sink",
+      "bell_rope",
+      "local_b6f"
+    ],
+    "B7F": [
+      "relay_gate",
+      "fallen_archive",
+      "heat_sink",
+      "bell_rope",
+      "local_b7f"
+    ],
+    "B8F": [
+      "relay_gate",
+      "fallen_archive",
+      "heat_sink",
+      "bell_rope",
+      "local_b8f"
+    ],
+    "B9F": [
+      "relay_gate",
+      "fallen_archive",
+      "heat_sink",
+      "bell_rope",
+      "local_b9f"
+    ],
+    "B10F": [
+      "relay_gate",
+      "fallen_archive",
+      "heat_sink",
+      "bell_rope",
+      "local_b10f"
+    ],
+    "EX": [
+      "relay_gate",
+      "fallen_archive",
+      "heat_sink",
+      "bell_rope",
+      "local_ex"
+    ]
+  }
+}

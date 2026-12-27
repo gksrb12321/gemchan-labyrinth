@@ -8,7 +8,11 @@ import { installEventPacks } from './eventPack.js';
 import { integrateTactics } from './tactics.js';
 import { validateAppraiserPools } from './appraiser.js';
 
+import { validateEvents } from './nodeEvents.js';
+
 const DATA_FILES = {
+  party: 'stage10/party.json', signatures: 'stage10/skills.json',
+  enemyRules: 'stage10/enemies.json', nodeEvents: 'stage10/events.json',
   stage9Pack: 'stage9-expansion-pack.json',
   expansion: 'gemchan-new-140.json',
   dialoguePack: 'dialogues.addon.json',
@@ -168,7 +172,26 @@ export async function loadGameData(baseUrl) {
   installEngravings(data);
   validateBookCatalog(data);
   validateAppraiserPools(data);
-  return data;
+  // Keep the original catalogues intact for legacy imports and drop tables.
+  const legacy = { ...data };
+  const signatures = indexById(raw.signatures);
+  const { heroes } = raw.party;
+  for (const [owner, hero] of Object.entries(heroes)) {
+    if (hero.deck.length !== 4 || hero.deck.some(id => signatures[id]?.owner !== owner ||
+        signatures[id].effectId !== id || ![1,2].includes(signatures[id].ap))) throw Error('invalid_party');
+  }
+  const extendedSkills = data.skills.map(s => ({...s, owner:'gemchan', ...signatures[s.id]}))
+    .concat(raw.signatures.filter(s => s.owner === 'gptchan'));
+  const extendedGear = [...data.gears,...raw.party.gears.map(g => ({...g,slots:0,reqLv:1,partyOnly:true}))];
+  return { ...data, legacy, heroes, signatures, enemyRules:raw.enemyRules,
+    statsConfig:{...data.statsConfig,saveVersion:10},
+    skills:extendedSkills, skillsById:indexById(extendedSkills),
+    gears:extendedGear, gearsById:indexById(extendedGear),
+    nodeEvents:validateEvents(raw.nodeEvents, data.floorOrder) };
+}
+
+export async function loadLegacyData(baseUrl) {
+  return (await loadGameData(baseUrl)).legacy;
 }
 
 const rotations = new WeakMap();

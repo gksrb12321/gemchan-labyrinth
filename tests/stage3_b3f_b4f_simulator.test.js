@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
+import { createLegacyState } from '../src/engine/state.js';
 import { generateFloorLayout } from '../src/engine/mapGenerator.js';
 import { findPathAStar } from '../src/engine/dungeon.js';
 import {
@@ -36,7 +36,7 @@ test('B3F Reactor & B4F Frozen Vault procedural maps vary across seeds and guara
     b4Sigs.add(b4.map.join('|'));
 
     for (const layout of [b3, b4]) {
-      const st = createInitialState(data);
+      const st = createLegacyState(data);
       st.floorStates[layout.floorId].layout = layout;
       let bossPos = null;
       for (let y = 0; y < layout.height; y += 1) {
@@ -57,7 +57,7 @@ test('B3F Reactor & B4F Frozen Vault procedural maps vary across seeds and guara
 });
 
 test('B3F 3-turn MP evaporation deals dot without breaking concentration, and Prototype-03 calc gauge is disrupted by disrupt_ray & crits', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.unlockedSkills.push('spark_tap', 'disrupt_ray');
   state.equippedSkills = ['spark_tap', 'shield', 'disrupt_ray', 'burst'];
   state.mp = 40;
@@ -98,7 +98,7 @@ test('B3F 3-turn MP evaporation deals dot without breaking concentration, and Pr
 
 test('B4F AP=0 Chill freezes at 3 stacks, coat_cryo gives immunity, Ice Golem 2-hit shell stripped by triple_dart, and Glacia freezes 1 skill slot', () => {
   // 1. B4F 2 consecutive AP=0 turns -> 3rd chill stack -> Freeze -> next turn AP 1 (from base 2)!
-  const state1 = createInitialState(data);
+  const state1 = createLegacyState(data);
   const ctx1 = createCombatSession({
     state: state1,
     data,
@@ -119,7 +119,7 @@ test('B4F AP=0 Chill freezes at 3 stacks, coat_cryo gives immunity, Ice Golem 2-
   assert.equal(ctx1.combat.ap, 1, 'Freeze reduces next turn AP from 2 to 1');
 
   // 2. coat_cryo blocks chill completely
-  const state2 = createInitialState(data);
+  const state2 = createLegacyState(data);
   state2.inventoryGear.push({ uid: 'gcryo', id: 'coat_cryo', extraSlots: 0, engravings: [] });
   state2.equipped.armor = 'gcryo';
   const ctx2 = createCombatSession({
@@ -138,7 +138,7 @@ test('B4F AP=0 Chill freezes at 3 stacks, coat_cryo gives immunity, Ice Golem 2-
   assert.equal(ctx2.combat.playerChill, 0, 'coat_cryo grants complete chill immunity');
 
   // 3. Ice Golem 2-hit shell stripped in ONE cast of triple_dart (3 hits)
-  const state3 = createInitialState(data);
+  const state3 = createLegacyState(data);
   state3.unlockedSkills.push('triple_dart');
   state3.equippedSkills = ['triple_dart', 'shield', 'blade', 'burst'];
   const ctx3 = createCombatSession({
@@ -155,7 +155,7 @@ test('B4F AP=0 Chill freezes at 3 stacks, coat_cryo gives immunity, Ice Golem 2-
   assert.ok(ctx3.combat.enemy.hp < golemHpBefore - 2, 'first 2 hits deal 1 each, 3rd hit deals normal damage');
 
   // 4. Glacia freezes 1 equipped skill slot on freeze_slot intent
-  const state4 = createInitialState(data);
+  const state4 = createLegacyState(data);
   const ctx4 = createCombatSession({
     state: state4,
     data,
@@ -173,7 +173,7 @@ test('B4F AP=0 Chill freezes at 3 stacks, coat_cryo gives immunity, Ice Golem 2-
 });
 
 test('Stage 3 build explosion synergies: vestment_blood, mut_reflect_citadel, mut_infinite_core, mad_chain, and charm_phase', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.inventoryGear.push(
     { uid: 'gvb', id: 'vestment_blood', extraSlots: 3, engravings: [] },
     { uid: 'gcp', id: 'charm_phase', extraSlots: 1, engravings: [] }

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadGameData} from '../src/engine/dataLoader.js';
-import {createInitialState} from '../src/engine/state.js';
+import {createLegacyState} from '../src/engine/state.js';
 import {getEffectiveStats} from '../src/engine/stats.js';
-import {encodeSaveCode,decodeSaveCode,migrateSaveState} from '../src/engine/save.js';
+import {encodeSaveCode,decodeSaveCode,migrateSaveState} from '../src/engine/legacySave.js';
 import {switchFloor,returnToTown} from '../src/engine/dungeon.js';
 import {protectRelic,backpack,settleDefeat} from '../src/engine/expeditionRisk.js';
 import {investTown,investmentQuote,grantExtras,exchangeShards} from '../src/engine/town.js';
@@ -15,9 +15,10 @@ import {createCombatSession} from '../src/engine/combat.js';
 import {appraiseRelic,appraiseBatch,identifyRelic,getAppraisalCost,dismantleGear} from '../src/engine/appraiser.js';
 import {renderTownView} from '../src/ui/renderTown.js';
 import {openTownInvestment} from '../src/ui/townUpgrades.js';
+import {createTownParty} from './partyFixture.js';
 
 const d=await loadGameData();
-const base=createInitialState(d,{seedB1F:100});
+const base=createLegacyState(d,{seedB1F:100});
 const fresh=(levels={})=>{
   const s=structuredClone(base);
   Object.assign(s.townUpgrades,levels);
@@ -66,7 +67,7 @@ test('Final · all 20 investment gates, exact prices, stale requests and permane
   assert.ok(savePreset(s,4,'다섯째').ok);
   assert.ok(applyPreset(restore(s),d,4).ok);
   assert.ok(!savePreset(s,5,'여섯째').ok);
-  const box={}; renderTownView(box,s,d);
+  const box={}; renderTownView(box,Object.assign(createTownParty(d),{townUpgrades:s.townUpgrades}),d);
   assert.equal(box.innerHTML.match(/data-action="apply-preset"/g).length,5);
   assert.match(box.innerHTML,/town-invest/);
 });

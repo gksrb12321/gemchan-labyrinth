@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
+import { createLegacyState } from '../src/engine/state.js';
 import { beginExpedition } from '../src/engine/expeditionRisk.js';
 import { resolveDungeonEvent } from '../src/engine/events.js';
 import { resolvePackedEvent } from '../src/engine/eventPack.js';
@@ -9,7 +9,7 @@ import { grantUnidentifiedRelic } from '../src/engine/appraiser.js';
 import { createGear } from '../src/engine/gear.js';
 
 const data = await loadGameData();
-const base = createInitialState(data, { seedB1F: 14 });
+const base = createLegacyState(data, { seedB1F: 14 });
 const resourceKeys = ['hp','mp','gold','shards','potions','manaPotions','antidotes','catalysts','stones',
   'stabilizers','suppressants','carryCalcGauge','carryShield'];
 const key = '2,2';

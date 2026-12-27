@@ -1,7 +1,8 @@
+import { townState } from '../src/ui/partyBridge.js';
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
 import { encodeSaveCode, decodeSaveCode, migrateSaveState } from '../src/engine/save.js';
 import { getStatInspectionData } from '../src/engine/stats.js';
 import { takeBook } from '../src/engine/books.js';
@@ -16,7 +17,7 @@ const all = data.skills.filter((skill) => skill.combo);
 const fire = 'sk_cinder_wick';
 const spore = 'sk_moss_spore';
 const ice = 'sk_sleet_shard';
-const fresh = () => Object.assign(createInitialState(data), { lv: 16, shards: 5000 });
+const fresh = () => Object.assign(createTownParty(data), { lv: 16, shards: 5000 });
 const setup = (...ids) => {
   const state = fresh();
   ids.forEach((id, i) => {
@@ -133,7 +134,7 @@ test('Branch choice affects the next cast, MP availability, library and stats, a
   assert.ok(selectSkillBranch(state, data, fire, 'A').ok);
   assert.equal(resolveSkill(state, data.skillsById[fire]).atkRatio, 0.93);
   assert.ok(selectSkillBranch(state, data, fire, 'B').ok);
-  const saved = decodeSaveCode(encodeSaveCode(state), data);
+  const saved = townState(decodeSaveCode(encodeSaveCode(state), data),data);
   assert.deepEqual(saved.skillMastery, { [fire]: { xp: 54, branch: 'B' } });
   const skill = data.skillsById[fire];
   assert.equal(getSkillMastery(saved, skill).current.level, 10);
@@ -150,8 +151,8 @@ test('Branch choice affects the next cast, MP availability, library and stats, a
   assert.match(box.innerHTML, /data-action="skill-branch"/);
   assert.match(box.innerHTML, /✓ 회수선/);
   assert.match(box.innerHTML, /이끼 포자 → 도화선/);
-  const broken = { ...state, skillMastery: { [ice]: { xp: 99 }, fake: {}, [fire]: { xp: 888, branch: 'Z' } } };
-  assert.deepEqual(migrateSaveState(broken, data).skillMastery, { [fire]: { xp: 54, branch: null } });
+  const broken = { ...state, ...state.party[0], saveVersion:9, rulesRevision:'R1', skillMastery: { [ice]: { xp: 99 }, fake: {}, [fire]: { xp: 888, branch: 'Z' } } };
+  assert.deepEqual(migrateSaveState(broken, data).party[0].skillMastery, { [fire]: { xp: 54, branch: null } });
 });
 
 test('Shard training prorates remaining XP and matches all six grade budgets without double charging', () => {

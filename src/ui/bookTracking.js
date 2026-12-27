@@ -19,8 +19,8 @@ export function renderBookTracking(state, data) {
   const label = info ? `${sk.name} · ${source(sk, info)}<br>${progress(info)}` : '스킬북 추적 · 제본';
   const count = (state.skillBooks || []).filter(id => !state.unlockedSkills.includes(id)).length;
   const notice = count
-    ? `<button type="button" class="btn btn-sm library-note" data-action="read-books">${icon('skillbook')} 가방 → 소모·재료 · 스킬북 ${count}권 무료 습득 ›</button>`
-    : `<div class="library-note">${icon('skillbook')} 스킬북은 도시에서 가방 → 소모·재료를 열어 무료로 읽어 봐!</div>`;
+    ? `<button type="button" class="btn btn-sm library-note" data-action="read-books">${icon('skillbook')} 배낭 → 소모·재료 · 스킬북 ${count}권 무료 습득 ›</button>`
+    : `<div class="library-note">${icon('skillbook')} 스킬북은 도시에서 배낭 → 소모·재료를 열어 무료로 읽어 봐!</div>`;
   return `${notice}
     <div class="book-tools">
       <button type="button" class="btn btn-sm track-button" data-action="book-index">${label} ›</button>

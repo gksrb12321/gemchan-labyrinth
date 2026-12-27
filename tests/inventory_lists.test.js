@@ -1,22 +1,26 @@
+import { townState } from '../src/ui/partyBridge.js';
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
 import { createGear } from '../src/engine/gear.js';
 import { normalizeInventoryLists } from '../src/engine/inventory.js';
-import { decodeSaveCode, encodeSaveCode, migrateSaveState } from '../src/engine/save.js';
-import { createInitialState } from '../src/engine/state.js';
+import { decodeSaveCode, encodeSaveCode, migrateSaveState, normalizeThroughV9 } from '../src/engine/save.js';
+import { createLegacyState } from '../src/engine/state.js';
 import { applyListControls, setListControl } from '../src/ui/listControls.js';
 import { renderInventoryView } from '../src/ui/renderInventory.js';
 
 const data = await loadGameData();
-const fresh = () => createInitialState(data, { seedB1F: 17 });
+const fresh = () => createTownParty(data, { seedB1F: 17 });
 const gear = (uid, id, patch) => Object.assign(createGear(uid, id, patch), patch);
 const render = (s) => {
   const box = {};
   renderInventoryView(box, s, data);
   return box.innerHTML;
 };
-const keys = (html) => [...html.matchAll(/data-item-key="([^"]+)"/g)].map((match) => match[1]);
+// Gear, engravings and relics open a card (data-inspect-key). Supplies and books are plain rows with an id
+const keys = (html) => [...html.matchAll(/data-inspect-key="([^"]+)"|id="item-(item|book)-([^"]+)"/g)]
+  .map(([, key, kind, id]) => key ?? `${kind}:${id}`);
 
 test('Worn copies are excluded by UID before counting, filtering or comparing spares', () => {
   const s = fresh();
@@ -31,22 +35,25 @@ test('Worn copies are excluded by UID before counting, filtering or comparing sp
   const before = structuredClone(s);
   const html = render(s);
   assert.deepEqual(s, before);
-  assert.deepEqual(keys(html), ['gear:oak', 'gear:copy']);
-  assert.match(html, /착용품 <span>4\/4</);
-  assert.match(html, /보유품 <span>2</);
-  assert.match(html, /전체 \(2\)/);
-  assert.match(html, /장신구 \(1\)/);
-  assert.match(html, /장신구 2에 장착/);
+  // What the other member wears stays in the list, marked with the name, because it can be traded
+  const [theirWeapon, theirArmor] = [s.party[1].equipped.weapon, s.party[1].equipped.armor].map((uid) => `gear:${uid}`);
+  assert.deepEqual(keys(html), [theirWeapon, 'gear:oak', theirArmor, 'gear:copy']);
+  assert.equal((html.match(/지피쨩 착용/g) || []).length, 2);
+  assert.equal((html.match(/class="slot-tile r-/g) || []).length, 4);
+  assert.match(html, /보유품 <span>4</);
+  assert.match(html, /전체 <span class="mono">4</);
+  assert.match(html, /장신구 <span class="mono">1</);
+  assert.match(html, /class="slot-tile [^"]*is-target"[^>]*data-eq-slot="acc2"/);
   assert.match(html, /aria-label="[^"]*\+28 Lv\.3 · 요구 Lv\.1 · 품질 118 · 접두 날카로운 I/);
   s.gearSlotFilter = 'weapon';
-  assert.deepEqual(keys(render(s)), ['gear:oak']);
+  assert.deepEqual(keys(render(s)), [theirWeapon, 'gear:oak']);
   assert.doesNotMatch(render(s), /data-gear-uid="copy"/);
   s.inventoryLists.gear = { filter: 'locked' };
   const hidden = render(s);
   assert.deepEqual(keys(hidden), []);
   assert.match(hidden, /조건에 맞는 항목이 없어/);
-  assert.match(hidden, /전체 \(1\)/);
-  assert.match(hidden, /무기 \(0\)/);
+  assert.match(hidden, /전체 <span class="mono">1</);
+  assert.match(hidden, /무기 <span class="mono">0</);
 });
 
 test('Gear sorting is stable across slot types, handles +10 and beyond, and leaves the source intact', () => {
@@ -111,10 +118,10 @@ test('Each bag tab has independent settings, typed filters, and a reset to its o
 });
 
 test('A v8 equipped grid selection migrates to the worn slot and v9 accepts only known list settings', () => {
-  const legacy = fresh();
+  const legacy = createLegacyState(data.legacy,{});
   Object.assign(legacy, { saveVersion: 8, selectedInvItem: 'gear:g1', selectedEquippedSlot: 'acc1' });
   delete legacy.inventoryLists;
-  const s = migrateSaveState(legacy, data);
+  const s = normalizeThroughV9(legacy, data);
   assert.deepEqual(s.inventoryLists, {});
   assert.equal(s.selectedInvItem, null);
   assert.equal(s.selectedEquippedSlot, 'weapon');
@@ -126,7 +133,9 @@ test('A v8 equipped grid selection migrates to the worn slot and v9 accepts only
     unknown: { sort: 'recent' }, engravings: null };
   s.inventoryTab = 'constructor';
   s.selectedEquippedSlot = 'constructor';
-  const restored = decodeSaveCode(encodeSaveCode(s), data);
+  const migrated=migrateSaveState(s,data);
+  assert.equal(migrated.party[0].equipped.weapon,'g1');
+  const restored = townState(decodeSaveCode(encodeSaveCode(migrated), data),data);
   assert.deepEqual(restored.inventoryLists, { gear: { sort: 'quality' }, relics: { filter: '신화' } });
   assert.equal(restored.inventoryTab, 'gear');
   assert.equal(restored.selectedEquippedSlot, null);

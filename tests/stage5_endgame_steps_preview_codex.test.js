@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState, getFloorState } from '../src/engine/state.js';
+import { createLegacyState, getFloorState } from '../src/engine/state.js';
 import { generateFloorLayout } from '../src/engine/mapGenerator.js';
 import {
   advanceExDepth,
@@ -60,7 +60,7 @@ test('Stage 5 Endgame catalog: 11 zones (B1F~B10F + EX), B9F/B10F/EX procedural 
     assert.equal(a.height, 7);
     assert.notDeepEqual(a.map, b.map, `${floorId} procedural layouts must vary across seeds`);
 
-    const state = createInitialState(data);
+    const state = createLegacyState(data);
     const fState = getFloorState(state, floorId);
     let bossPos = null;
     for (let y = 0; y < fState.layout.height; y += 1) {
@@ -89,7 +89,7 @@ test('Farming-Only Policy: Shop sells ONLY expedition supplies (zero gear/engrav
     assert.notEqual(item.kind, 'engraving', `Shop must not sell engravings (${item.id})`);
   }
 
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.gold = 200;
   state.mp = 20;
 
@@ -109,7 +109,7 @@ test('Farming-Only Policy: Shop sells ONLY expedition supplies (zero gear/engrav
 });
 
 test('Step-by-step room movement triggers first-visit incidents on plain rooms and flavour-only on revisit', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   const fState = getFloorState(state, 'B1F');
   const start = { ...fState.playerPos };
 
@@ -188,7 +188,7 @@ test('Step-by-step room movement triggers first-visit incidents on plain rooms a
 });
 
 test('Codex kill milestones grant tiered rewards, prevent duplicate claims, and unlock +10%/+20% combat mastery damage', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   const mob = data.monstersById.goblin_raider;
   const milestones = getMobMilestones(mob);
   assert.equal(milestones.length, 3);
@@ -198,7 +198,7 @@ test('Codex kill milestones grant tiered rewards, prevent duplicate claims, and 
   );
 
   // Baseline damage against goblin_raider at 0 kills
-  const ctxBase = createCombatSession({ state: createInitialState(data), data, mobId: 'goblin_raider', rng: () => 0.99 });
+  const ctxBase = createCombatSession({ state: createLegacyState(data), data, mobId: 'goblin_raider', rng: () => 0.99 });
   const baseHit = dealEnemyDamage(ctxBase, 50, { kind: 'magic', label: '기준' }, 0);
 
   // Record 5 kills -> unlocks all 3 milestones + 20% mastery bonus!
@@ -238,7 +238,7 @@ test('Codex kill milestones grant tiered rewards, prevent duplicate claims, and 
 
 test('previewEnemyIncomingDamage matches actual endPlayerTurn HP loss & shield absorption exactly across states', () => {
   // Case 1: Normal unshielded hit vs shielded hit
-  const state1 = createInitialState(data);
+  const state1 = createLegacyState(data);
   const ctx1 = createCombatSession({ state: state1, data, mobId: 'goblin_raider', floorId: 'B1F', rng: () => 0.99 });
   const prevUnshielded = previewEnemyIncomingDamage(state1, data, ctx1.combat);
   assert.equal(prevUnshielded.hasAttack, true);
@@ -257,7 +257,7 @@ test('previewEnemyIncomingDamage matches actual endPlayerTurn HP loss & shield a
   assert.ok(ctx1.combat.lastPlayerHit && ctx1.combat.lastPlayerHit.hpLoss === prevShielded.hpDamage);
 
   // Case 2: B5F Gravion odd-turn shield pierce + temporary curse + robe_scales 35% cap
-  const state2 = createInitialState(data);
+  const state2 = createLegacyState(data);
   state2.lv = 15;
   state2.inventoryGear.push({ uid: 'g_rs', id: 'robe_scales', extraSlots: 0, engravings: [] });
   state2.equipped.armor = 'g_rs';
@@ -276,7 +276,7 @@ test('previewEnemyIncomingDamage matches actual endPlayerTurn HP loss & shield a
 
 test('Stage 5 B9F/B10F/EX gimmicks: Automaton switch, Scale Knight counter, Axiom 3P, Core Cycle, Omega 3P Ending, EX Depth', () => {
   // 1. B9F Scale Knight 2-consecutive AP-0 counter at turn end
-  const s9 = createInitialState(data);
+  const s9 = createLegacyState(data);
   s9.lv = 16;
   s9.hp = 220;
   const ctxSk = createCombatSession({ state: s9, data, mobId: 'scale_knight', floorId: 'B9F', rng: () => 0.99 });
@@ -298,7 +298,7 @@ test('Stage 5 B9F/B10F/EX gimmicks: Automaton switch, Scale Knight counter, Axio
   );
 
   // 2. B9F Gold Automaton odd magic -85% vs even phys -85%
-  const sAuto = createInitialState(data);
+  const sAuto = createLegacyState(data);
   sAuto.lv = 16;
   const ctxAuto = createCombatSession({ state: sAuto, data, mobId: 'gold_automaton', floorId: 'B9F', rng: () => 0.99 });
   ctxAuto.combat.turn = 1;
@@ -319,7 +319,7 @@ test('Stage 5 B9F/B10F/EX gimmicks: Automaton switch, Scale Knight counter, Axio
   assert.equal(getAxiomPhase(ctxAx.combat.enemy), 3);
 
   // 4. B10F Core Cycle & Bug Apostle tempCurse (never breaks concentration) & Omega Bug 3-Phase + Ending
-  const s10 = createInitialState(data);
+  const s10 = createLegacyState(data);
   s10.lv = 20;
   s10.hp = 260;
   s10.mp = 100;
@@ -374,7 +374,7 @@ test('Stage 5 B9F/B10F/EX gimmicks: Automaton switch, Scale Knight counter, Axio
   assert.equal(s10.pendingEndingModal, true);
 
   // 5. EX Eternal Warden defeat sets bossDead; advanceExDepth advances exDepth & scales higher-depth enemy HP
-  const sEx = createInitialState(data);
+  const sEx = createLegacyState(data);
   sEx.lv = 22;
   sEx.b10fCleared = true;
   assert.equal(switchFloor(sEx, 'EX').ok, true);

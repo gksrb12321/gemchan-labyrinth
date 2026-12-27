@@ -1,9 +1,9 @@
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
 import { describeSkillStatScaling, getDetailedStatsBreakdown } from '../src/engine/stats.js';
 import { resolveSkill } from '../src/engine/skillMastery.js';
 import { createCombatSession, previewPlayerSkillEffect } from '../src/engine/combat.js';
@@ -49,12 +49,12 @@ function createMockCockpit(panelIds, toggleIds) {
 }
 
 test('Cockpit shows current responses and posture on buttons, complete scaling on all 56 skill sheets', () => {
-  const allSkillIds = data.skills.map((s) => s.id);
+  const allSkillIds = data.skills.filter(sk=>sk.owner==="gemchan").map((s) => s.id);
   assert.equal(allSkillIds.length, 56);
 
   for (let i = 0; i < allSkillIds.length; i += 4) {
     const batch = allSkillIds.slice(i, i + 4);
-    const state = createInitialState(data);
+    const state = createTownParty(data);
     state.equippedSkills = batch;
     const stats = getDetailedStatsBreakdown(state, data).final;
     const ctx = createCombatSession({
@@ -121,7 +121,7 @@ test('Cockpit shows current responses and posture on buttons, complete scaling o
 });
 
 test('Stage 7-2 renderCombatView respects openPanel uiState and guards missing item drawer', () => {
-  const state = createInitialState(data);
+  const state = createTownParty(data);
   state.potions = 2;
   state.antidotes = 0;
   state.manaPotions = 0;
@@ -183,21 +183,17 @@ test('Stage 7-2 applyCombatPanelState toggles panels, aria-expanded, and backdro
   assert.equal(applyCombatPanelState({}, 'log'), null);
 });
 
-test('Stage 7-2 styles and entry wiring use #app.in-combat consistently', async () => {
-  const mainCss = await readFile(new URL('styles/main.css', rootDir), 'utf8');
-  const expansionCss = await readFile(new URL('styles/expansion.css', rootDir), 'utf8');
-  assert.match(mainCss, /#app\.in-combat \.gem-strip\s*\{[^}]*height:\s*34px;/);
-  assert.doesNotMatch(expansionCss, /\.gem-strip\s*\{[^}]*display:\s*none/);
-  const compCss = await readFile(new URL('styles/components.css', rootDir), 'utf8');
-  const mainJs = await readFile(new URL('src/main.js', rootDir), 'utf8');
-  const headerJs = await readFile(new URL('src/ui/renderHeader.js', rootDir), 'utf8');
-
-  assert.ok(mainCss.includes('html:has(#app.in-combat)'), 'main.css must lock html via #app.in-combat');
-  assert.ok(mainCss.includes('body:has(#app.in-combat)'), 'main.css must lock body via #app.in-combat');
-  assert.ok(mainCss.includes('#app.in-combat {'), 'main.css must define #app.in-combat layout');
-  assert.ok(!mainCss.includes('body.in-combat'), 'main.css must not use body.in-combat');
-  assert.ok(!compCss.includes('body.in-combat'), 'components.css must not reference body.in-combat');
-  assert.ok(compCss.includes('.cockpit {'), 'components.css must define .cockpit');
+test('The battle screen fills the app, hides the bottom tabs and keeps the one-line strip', async () => {
+  const [mainCss, combatCss, mainJs, headerJs] = await Promise.all(
+    ['styles/main.css', 'styles/combat.css', 'src/main.js', 'src/ui/renderHeader.js'].map((path) => readFile(new URL(path, rootDir), 'utf8'))
+  );
+  assert.match(mainCss, /\.dialogue-strip\s*\{[^}]*height:\s*34px;/);
+  assert.match(mainCss, /\.dialogue-text\s*\{[^}]*white-space:\s*nowrap;/);
+  assert.match(mainCss, /\.app\.in-combat \.bottom-nav\s*\{[^}]*display:\s*none/);
+  assert.doesNotMatch(`${mainCss}${combatCss}`, /in-combat [^{]*\.dialogue-strip\s*\{/); // The same strip in and out of combat
+  for (const name of ['enemy-zone', 'ally-grid', 'skill-grid', 'combat-actions']) assert.ok(combatCss.includes(`.${name} {`), name);
+  assert.match(combatCss, /\.ally-grid \{[^}]*(?:1fr 1fr|repeat\(2, minmax\(0, 1fr\)\))/);
+  assert.match(combatCss, /\.skill-grid \{[^}]*(?:1fr 1fr|repeat\(2, minmax\(0, 1fr\)\))/);
   assert.ok(mainJs.includes("appEl.classList.toggle('in-combat', inCombat)"), 'main.js must toggle #app.in-combat');
   assert.ok(!headerJs.includes('document.body.classList'), 'renderHeader.js must not mutate body.classList');
 });

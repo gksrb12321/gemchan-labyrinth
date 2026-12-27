@@ -1,7 +1,8 @@
+import { townState } from '../src/ui/partyBridge.js';
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
 import { getEffectiveStats } from '../src/engine/stats.js';
 import { skillCombo, skillElement, ELEMENT_COMBOS } from '../src/engine/elements.js';
 import {
@@ -11,7 +12,7 @@ import {
 import { renderCombatView } from '../src/ui/renderCombat.js';
 
 const data = await loadGameData();
-const initial = createInitialState(data);
+const initial = createTownParty(data);
 const ice = 'sk_sleet_shard', fire = 'sk_cinder_wick', poison = 'venom_needle';
 const bolt = 'bolt', blade = 'blade', shield = 'shield', aim = 'focus_pulse';
 const cases = [
@@ -22,7 +23,7 @@ const cases = [
 ];
 
 function fight(first, second, mobId = 'mirror_warden') {
-  const state = structuredClone(initial);
+  const state = townState(structuredClone(initial),data);
   state.equippedSkills = [first, second];
   const ctx = createCombatSession({ state, data, mobId, rng: () => 0.99 });
   assert.equal(ctx.combat.ap, 2);
@@ -30,7 +31,7 @@ function fight(first, second, mobId = 'mirror_warden') {
 }
 
 test('All 56 skills participate in the same five attack elements or two support roles', () => {
-  const skills = Object.values(data.skillsById);
+  const skills = Object.values(data.skillsById).filter(sk=>sk.owner==='gemchan');
   assert.equal(skills.length, 56);
   assert.equal(ELEMENT_COMBOS.length, 12);
   assert.deepEqual(new Set(skills.map(skillElement)),

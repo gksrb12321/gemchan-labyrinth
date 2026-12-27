@@ -463,7 +463,7 @@ export function grantUnidentifiedRelic(state, meta, rng = Math.random, data = nu
     label: meta.label,
     rolledRarity,
     catalog: 'expansion',
-    dropPlayerLv: state.lv,
+    dropPlayerLv: partyLevel(state),
   };
   if (Object.hasOwn(meta, 'targetSlot')) relic.targetSlot = meta.targetSlot;
   if (meta.mobId !== undefined && meta.mobId !== null) relic.mobId = meta.mobId;
@@ -705,7 +705,7 @@ export function identifyRelic(state,data,relic) {
 
 function appraisedGear(state,data,relic,itemId,roll) {
   const n=LOOT_FLOOR_ORDER.indexOf(relic.floorId)+1;
-  const traits=rollGearTraits(n,roll,Math.min(state.lv,relic.dropPlayerLv ?? state.lv),relic.dropDepth);
+  const traits=rollGearTraits(n,roll,Math.min(partyLevel(state),relic.dropPlayerLv ?? partyLevel(state)),relic.dropDepth);
   const e=townEffects(state,'appraiser');
   traits.quality=Math.max(85+(e.appraisalQualityFloorBonusPct || 0),traits.quality);
   const gear=createGear('',itemId,traits);
@@ -888,14 +888,17 @@ export function engravingCollisions(state) {
   return duplicateUids([...state.engravingsBag, ...sockets]);
 }
 
+import { ownerOf, inPreset, partyLevel } from './party.js';
 function gearBlock(state, data, gear, maxRank = null) {
+  if (data.gearsById[gear.id]?.partyOnly) return 'protected';
+  if (state.party && inPreset(state,gear.uid)) return 'preset';
   if (gear.locked === true) return 'locked';
-  if (Object.values(state.equipped).includes(gear.uid)) return 'equipped';
+  if (state.party ? ownerOf(state,gear.uid) : Object.values(state.equipped).includes(gear.uid)) return 'equipped';
   if (maxRank !== null && Number.isInteger(gear.enhance) && gear.enhance > 0) return 'enhanced';
   const db = data.gearsById[gear.id];
   if (!isValidRarity(db?.rarity)) return 'invalid_gear';
   if (maxRank !== null) {
-    if (state.presets?.some(p => p && Object.values(p.equipped).includes(gear.uid))) return 'preset';
+    if (inPreset(state,gear.uid)) return 'preset';
     if (gear.inscription || gear.affixes || gear.quality === 120) return 'precious';
     if (!Number.isInteger(gear.enhance) || gear.enhance < 0) return 'invalid_gear';
     if (RARITY_ORDER.indexOf(db.rarity) > maxRank) return 'above_max_rarity';

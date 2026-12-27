@@ -1,0 +1,16 @@
+{
+  "tiers":{
+    "normal":{"hp":17000,"atk":14500,"shield":12500,"poise":70,"agi":0,"period":4},
+    "elite":{"hp":18000,"atk":16500,"shield":13500,"poise":110,"agi":2,"period":3},
+    "pursuer":{"hp":17500,"atk":17000,"shield":13500,"poise":110,"agi":4,"period":3},
+    "boss":{"hp":20000,"atk":18500,"shield":15000,"poise":140,"agi":3,"period":3},
+    "final":{"hp":17500,"atk":19500,"shield":16000,"poise":160,"agi":4,"period":3}
+  },
+  "bands":[
+    {"hp":10000,"atk":10000,"poise":0,"statusBP":3500,"status":"poison","enrage":10},
+    {"hp":10000,"atk":10800,"poise":10,"statusBP":5000,"status":"chill","enrage":11},
+    {"hp":9500,"atk":11600,"poise":20,"statusBP":6500,"status":"burn","enrage":12},
+    {"hp":9500,"atk":12400,"poise":30,"statusBP":7500,"status":"silence","enrage":14}
+  ],
+  "agi":[10,14,17,21,24,27,31,35,39,43,46]
+}

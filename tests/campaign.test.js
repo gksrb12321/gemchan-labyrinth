@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState, isFloorUnlocked } from '../src/engine/state.js';
+import { createLegacyState, isFloorUnlocked } from '../src/engine/state.js';
 import { createSeededRng } from '../src/engine/mapGenerator.js';
 import { getEffectiveStats } from '../src/engine/stats.js';
 import {
@@ -9,7 +9,7 @@ import {
   advanceExDepth, returnToTown,
 } from '../src/engine/dungeon.js';
 import { createCombatSession, useCombatSkill, endPlayerTurn, previewPlayerSkillEffect } from '../src/engine/combat.js';
-import { decodeSaveCode, encodeSaveCode } from '../src/engine/save.js';
+import { decodeSaveCode, encodeSaveCode } from '../src/engine/legacySave.js';
 import { restInTown } from '../src/engine/workshop.js';
 
 const data = await loadGameData();
@@ -17,7 +17,7 @@ const data = await loadGameData();
 // Progression fixture, not a balance benchmark. A returning high-level character
 // starts with strengthened starter gear but no floor unlocks or clears.
 function veteran() {
-  const state = createInitialState(data, { seedB1F: 14 });
+  const state = createLegacyState(data, { seedB1F: 14 });
 
   state.lv = 60;
   state.inventoryGear.forEach(item => { item.enhance = 20; });

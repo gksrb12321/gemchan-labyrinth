@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadGameData} from '../src/engine/dataLoader.js';
-import {FLOOR_IDS,createInitialState} from '../src/engine/state.js';
+import {FLOOR_IDS,createLegacyState} from '../src/engine/state.js';
 import {switchFloor,returnToTown} from '../src/engine/dungeon.js';
 import {getCodexExplorationSummary,getFloorSurvey,recordSurvey,recordFloorExploration,getFloorExplorationStats} from '../src/engine/exploration.js';
 import {resolveDungeonEvent} from '../src/engine/events.js';
@@ -10,10 +10,10 @@ import {getEffectiveStats} from '../src/engine/stats.js';
 import {applyFusion,fusionQuotes,singleGearAction,promotionModifiers} from '../src/engine/fusion.js';
 import {equipGear,savePreset,applyPreset} from '../src/engine/workshop.js';
 import {grantUnidentifiedRelic,appraiseRelic,dismantleBatch} from '../src/engine/appraiser.js';
-import {migrateSaveState,decodeSaveCode,encodeSaveCode} from '../src/engine/save.js';
+import {migrateSaveState,decodeSaveCode,encodeSaveCode} from '../src/engine/legacySave.js';
 
 const data=await loadGameData();
-const fresh=()=>createInitialState(data,{});
+const fresh=()=>createLegacyState(data,{});
 const reload=s=>decodeSaveCode(encodeSaveCode(s),data);
 
 test('Survey import accepts room fractions and clear flags, never an invented 60% or a visited preview',()=>{

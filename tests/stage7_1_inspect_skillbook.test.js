@@ -1,7 +1,8 @@
+import { townState } from '../src/ui/partyBridge.js';
+import { createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState } from '../src/engine/state.js';
 import { createCombatSession, useCombatSkill } from '../src/engine/combat.js';
 import {
   describeSkillStatScaling, getDetailedStatsBreakdown, getStatInspectionData,
@@ -15,7 +16,7 @@ import { renderInventoryView } from '../src/ui/renderInventory.js';
 import { renderTownView } from '../src/ui/renderTown.js';
 
 const data = await loadGameData();
-const fresh = () => createInitialState(data, { seedB1F: 17 });
+const fresh = () => createTownParty(data, { seedB1F: 17 });
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
 const stats = { ...getDetailedStatsBreakdown(fresh(), data).final, atk: 26, def: 10 };
 const scale = (id, values = stats) => describeSkillStatScaling(data.skillsById[id], values, data);
@@ -52,7 +53,7 @@ test('All 56 skills expose per-hit, combined shield or utility values and condit
     disrupt_ray: ['출력 ×0.9', 23, '턴당 첫 유효 적중 시 적 게이지 −30'],
     flare_nova: ['출력 ×1.75', 46, '적 화상 +4'],
   };
-  for (const skill of data.skills) {
+  for (const skill of data.skills.filter(sk=>sk.owner==='gemchan')) {
     const result = scale(skill.id);
     const [label, base, ...expected] = cases[skill.id] || [];
     if (skill.combo) {
@@ -92,7 +93,7 @@ test('Dynamic terms use the unrounded attack and match live onHit values before 
     ['burst', 50, 68.25], ['burst', 100, 102.375], ['burst', 120, 102.375],
     ['blight_burst', 0, 68.9], ['phase_drain', 0, 31.1], ['triple_dart', 0, 10.92],
   ]) {
-    const state = structuredClone(s);
+    const state = townState(structuredClone(s),data);
     state.equippedSkills = [id];
     const ctx = createCombatSession({ state, data, mobId: 'goblin_raider', rng: () => 0.99 });
     Object.assign(ctx.combat, { calcGauge: gauge, shield: 20 });
@@ -160,7 +161,7 @@ test('HP boundary, separate engraving UIDs, purified multipliers and probability
   s.lv = 200;
   const high = getStatInspectionData(s, data).byDerived;
   assert.deepEqual(high.crit.critChance.sources.filter((r) => r.kind === 'engraving').map((r) => r.uid), [first, second]);
-  for (const [metric, cap] of [[high.crit.critChance, 0.95], [high.overclock_dodge.dodgeChance, 0.75]]) {
+  for (const [metric, cap] of [[high.crit.critChance, 0.95], [high.overclock_dodge.dodgeChance, 0.45]]) {
     assert.equal(metric.value, cap);
     assert.equal(metric.sources.at(-1).op, 'min');
     assert.equal(metric.sources.at(-1).value, cap);
@@ -170,7 +171,7 @@ test('HP boundary, separate engraving UIDs, purified multipliers and probability
 test('DEF floor, incoming multiplier, seal order and the agility floor are traced independently', () => {
   const s = fresh();
   const custom = structuredClone(data);
-  custom.statsConfig.baseStatsLv1.def = -45; // starter robe adds 4
+  custom.heroes.gemchan.baseStatsLv1.def = -45; // starter robe adds 4
   const weapon = s.inventoryGear[0];
   engrave(weapon, 'breaker_wedge');
   engrave(weapon, 'glass_cannon');
@@ -265,7 +266,8 @@ test('Each inventory book unlocks immediately at Lv.1 with no shards or automati
     assert.equal(result.skillId, id);
     assert.equal(result.consumedBook, true);
     assert.equal(result.gem.mood, 'happy');
-    assert.deepEqual(s, { ...before, skillBooks: [other, id], unlockedSkills: [...before.unlockedSkills, id] });
+    before.party[0].unlockedSkills.push(id);
+    assert.deepEqual(s, { ...before, revision:before.revision+1, skillBooks: [other, id] });
     assert.ok(getLibrarySnapshot(s, data).reserve.some((sk) => sk.id === id));
     assert.equal(useSkillBook(s, data, id).reason, 'already_unlocked');
     assert.deepEqual(s.skillBooks, [other, id]);
@@ -359,9 +361,9 @@ test('Decode tab hides books and future names, inventory enables reading only in
   });
   const box = {};
   renderTownView(box, s, data);
-  assert.ok(box.innerHTML.includes(`${icon('lock')} Lv.2 달성 시`));
+  assert.ok(box.innerHTML.includes(`${icon('lock')}<span>Lv.2 달성 시`));
   assert.match(box.innerHTML, /data-action="read-books"/);
-  assert.ok(box.innerHTML.includes(`${icon('skillbook')} 가방 → 소모·재료 · 스킬북 1권 무료 습득`));
+  assert.ok(box.innerHTML.includes(`${icon('skillbook')} 배낭 → 소모·재료 · 스킬북 1권 무료 습득`));
   assert.doesNotMatch(box.innerHTML, /learn-skill|스파크 탭|플레어 노바|해독 완료/);
   s.lv = 2;
   s.selectedLibrarySkillId = 'sk_cinder_wick';

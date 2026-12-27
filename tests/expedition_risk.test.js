@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState, FLOOR_IDS, FLOOR_MATERIAL_KEYS, getFloorState } from '../src/engine/state.js';
+import { createLegacyState, FLOOR_IDS, FLOOR_MATERIAL_KEYS, getFloorState } from '../src/engine/state.js';
 import { backpack, protectRelic, rollFloorMaterial, makeNoise, pursuer } from '../src/engine/expeditionRisk.js';
 import { createCombatSession, fleeCombat, checkCombatEnd } from '../src/engine/combat.js';
 import { advanceExDepth, pursuitEncounter, resolveFloorTileEvent, returnToTown, stepOneTile, switchFloor } from '../src/engine/dungeon.js';
 import { resolveDungeonEvent } from '../src/engine/events.js';
 import { grantUnidentifiedRelic, getRelicCandidates } from '../src/engine/appraiser.js';
-import { decodeSaveCode, encodeSaveCode } from '../src/engine/save.js';
+import { decodeSaveCode, encodeSaveCode } from '../src/engine/legacySave.js';
+import { startRun } from '../src/engine/nodeRun.js';
 import { renderDungeonView } from '../src/ui/renderDungeon.js';
 import { renderInventoryView } from '../src/ui/renderInventory.js';
+import { buttonOf } from './fakeDom.js';
+import { createTownParty } from './partyFixture.js';
 
 const data = await loadGameData();
-const base = createInitialState(data, { seedB1F: 14 });
+const base = createLegacyState(data, { seedB1F: 14 });
 const noRoll = () => assert.fail('guarantees should not consume RNG');
 const reload = state => decodeSaveCode(encodeSaveCode(state),data);
 function enter(id = 'B1F', first = false) {
@@ -142,17 +145,44 @@ test('Only 30% of remaining trip earnings and the newest unprotected risky relic
   assert.equal(bag.protectedRelic.uid,third.uid);
   assert.equal(bag.risky.length,2);
   assert.deepEqual([bag.gold,bag.shards,bag.lost.gold,bag.lost.shards,bag.lost.relic.uid],[56,29,16,8,second.uid]);
-  assert.match(view(renderDungeonView,state),/패배 시 −16G · 파편 −8/);
   state.inventoryTab='relics';
-  state.selectedInvItem='relic:'+third.uid;
-  assert.match(view(renderInventoryView,state),/보호 해제/);
-  state.selectedInvItem='relic:'+first.uid;
-  assert.match(view(renderInventoryView,state),/보호 대상 교체/);
+  const button=uid=>buttonOf(view(renderInventoryView,state),'data-action="protect-relic"',`data-relic-uid="${uid}"`);
+  assert.match(button(third.uid),/aria-pressed="true"[\s\S]*보호 중/);
+  assert.match(button(first.uid),/aria-pressed="false"[\s\S]*보호</);
   settle(battle(state),false);
   assert.deepEqual([state.gold,state.shards,state.catalysts,state.materials.outer_rivet],[100,46,4,5]);
   assert.deepEqual(state.skillBooks,['spark_tap']);
   assert.deepEqual(state.unidentifiedRelics.map(r=>r.uid), [first.uid,third.uid]);
   assert.equal(state.expedition,null);
+});
+
+test('The explore screen says what a defeat would cost right now, and nothing before the first guardian falls', () => {
+  const state = createTownParty(data);
+  assert.ok(startRun(state,data,'B1F',{seed:3}).ok);
+  assert.match(view(renderDungeonView,state),/쓰러져도 잃는 건 없어/);
+  state.b1fCleared=true;
+  state.gold+=56;
+  state.shards+=29;
+  const safe=view(renderDungeonView,state);
+  assert.match(safe,/쓰러지면 −16G · 파편 −8</);
+  relic(state,'첫째');
+  assert.match(view(renderDungeonView,state),/쓰러지면 −16G · 파편 −8 · 최근 위험 유물 −1/);
+  assert.match(view(renderDungeonView,state),/위험 유물 1</);
+});
+
+test('From noise 2 the explore screen names the hunter and its weak point', () => {
+  const state = createTownParty(data);
+  assert.ok(startRun(state,data,'B1F',{seed:3}).ok);
+  const hunter = pursuer(state);
+  state.expedition.noise = 1;
+  assert.doesNotMatch(view(renderDungeonView,state),new RegExp(hunter.name));
+  state.expedition.noise = 2;
+  const near = view(renderDungeonView,state);
+  assert.match(near,new RegExp(`${hunter.name}</b> 접근 중 [\\s\\S]*약점 ${hunter.weaknesses.join('·')}`));
+  state.expedition.noise = 3;
+  assert.match(view(renderDungeonView,state),/추격 중/);
+  state.expedition.pursuerDefeated = true;
+  assert.doesNotMatch(view(renderDungeonView,state),new RegExp(hunter.name));
 });
 
 test('Spending into existing savings does not hide subsequent trip gains. Old in-dungeon saves carry no debt', () => {

@@ -6,7 +6,7 @@
       "name": "회복 포션",
       "cost": 25,
       "currency": "gold",
-      "desc": "HP +35 회복 (가방 또는 전투 중 사용)"
+      "desc": "HP +35 회복 (배낭 또는 전투 중 사용)"
     },
     {
       "id": "shop_antidote",
@@ -14,7 +14,7 @@
       "name": "연금 해독제",
       "cost": 25,
       "currency": "gold",
-      "desc": "전투 중 본인 독 전체 해제 + HP +12"
+      "desc": "전투 중 한 명의 독·화상·냉기·기절·침묵 해제"
     },
     {
       "id": "shop_mana_capsule",
@@ -54,7 +54,7 @@
       "name": "불안정 마력 드링크",
       "cost": 35,
       "currency": "gold",
-      "desc": "즉시 MP +30, 연산 게이지 +20, 대신 HP -6 (self_curse) (AP 0)"
+      "desc": "즉시 MP +30, 연산 게이지 +20, 대신 HP -6 (AP 0)"
     },
     {
       "id": "shop_chant_elixir",

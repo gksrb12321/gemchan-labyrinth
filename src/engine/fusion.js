@@ -5,7 +5,9 @@ import { getGearInfo, normalizeGearTraits, canInscribe, canWear, DROP_LEVELS, mo
 import { townEffects, workshopPrice } from './town.js';
 import { clampVitals } from './stats.js';
 
+import { ownerOf, inPreset, partyLevel } from './party.js';
 export function protectedMaterial(state, gear) {
+  if (state.party) return !!(gear.locked || gear.fractured || ownerOf(state,gear.uid) || inPreset(state,gear.uid));
   return gear.locked || gear.fractured || Object.values(state.equipped).includes(gear.uid)
     || state.presets.some(p => p && Object.values(p.equipped).includes(gear.uid));
 }
@@ -21,6 +23,7 @@ export function fusionQuotes(state, data, kept, used) {
   const donor = unique(state, used);
   if (state.inDungeon || !main || !donor || main === donor || main.fractured || protectedMaterial(state, donor)) return [];
   const a = data.gearsById[main.id], b = data.gearsById[donor.id];
+  if (a?.partyOnly || b?.partyOnly || (state.party && protectedMaterial(state,main))) return [];
   if (!a || !b || a.slot !== b.slot || !Array.isArray(donor.engravings)) return [];
   if (!Array.isArray(main.engravings)) return [];
   if (donor.engravings.length || main.engravings.length) {
@@ -33,7 +36,7 @@ export function fusionQuotes(state, data, kept, used) {
     if (![gold, shards].every(Number.isSafeInteger)) return;
     ({gold,shards}=workshopPrice(state,gold,shards,op));
     const result = {...main,...patch};
-    if (Object.values(state.equipped).includes(kept) && !canWear(state,result)) return;
+    if (!state.party && Object.values(state.equipped).includes(kept) && !canWear(state,result)) return;
     quotes.push({ op, title, gold, shards, metal, kept, used, signature, patch,
       description: getGearInfo({ ...main, ...patch }, data) + ' · 강화 +' + (patch.enhance ?? main.enhance),
       affordable: (state.metal || 0) >= metal && state.gold >= gold && state.shards >= shards });
@@ -44,7 +47,7 @@ export function fusionQuotes(state, data, kept, used) {
     const quality = Math.min(120, target.quality + gain);
     add('quality', '본체 합성 · 품질 ' + target.quality + ' → ' + quality, 90, 75, {quality});
   }
-  const level = Math.min(target.level + 4 + (townEffects(state,'workshop').reforgeMaxLevelStepAdd || 0), from.level, state.lv);
+  const level = Math.min(target.level + 4 + (townEffects(state,'workshop').reforgeMaxLevelStepAdd || 0), from.level, partyLevel(state));
   if (level > target.level) {
     const n = level - target.level;
     add('level', '재단조 · 장비 Lv.' + target.level + ' → ' + level, n * 55, n * 40, {level,itemLv:level,reqLv:Math.max(1,level-2)});
@@ -114,11 +117,12 @@ export function promotionModifiers(state,data,quote) {
 export function singleGearAction(state,data,uid,op) {
   const gear = unique(state,uid);
   if (!gear || state.inDungeon || gear.fractured) return {ok:false};
+  if (data.gearsById[gear.id]?.partyOnly || (state.party && protectedMaterial(state,gear))) return {ok:false};
   const slots = affixSlots(gear,data);
   if (op === 'free' && gear.freeReforge) {
     const highest = FLOOR_IDS.findLastIndex(id=>isFloorUnlocked(state,id));
     const limit = highest === 10 ? 36+2*((state.exMaxDepth || 1)-1) : DROP_LEVELS[highest];
-    const itemLv = Math.min(state.lv,limit);
+    const itemLv = Math.min(partyLevel(state),limit);
     if (itemLv <= gear.itemLv) return {ok:false};
     Object.assign(gear,normalizeGearTraits({...gear,itemLv}),{freeReforge:false});
   } else if (op === 'swap' && slots.reserve) {
@@ -173,6 +177,7 @@ export { fuseForbidden, applyEngravingCraft, quoteEngravingCraft } from './engra
 export function benchQuotes(state,data,uid) {
   const gear=unique(state,uid);
   if(!gear || state.inDungeon || gear.fractured || !data.gearsById[gear.id]) return [];
+  if (data.gearsById[gear.id].partyOnly || (state.party && protectedMaterial(state,gear))) return [];
   const rows=[], slots=affixSlots(gear,data), bank=state.extractedAffixes || [];
   const signature=JSON.stringify([gear,bank,state.townUpgrades?.workshop]);
   const preserve=70+(townEffects(state,'workshop').affixExtractPreserveRankPct || 0);

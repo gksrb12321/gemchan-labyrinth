@@ -31,6 +31,7 @@ function isActive(state, floorId) {
 
 /** The HUD shows the current expedition only. Reading stats never reveals rooms. */
 export function getFloorExplorationStats(state, floorId = state.currentFloor || 'B1F') {
+  if (state.run?.graph.floorId===floorId) return stats(state.run.resolved.length-1,state.run.graph.rows-1);
   const floor = state.floorStates?.[floorId];
   return countRooms(floor, isActive(state, floorId) ? floor?.flags?.roomsEntered : null);
 }
@@ -89,7 +90,9 @@ export function restoreFloorExploration(state, saved, sourceVersion) {
 
 export function getCodexExplorationSummary(state) {
   const floors = FLOOR_IDS.map((fId) => {
-    const best = validRecord(state.codex?.floorExploration?.[fId]);
+    const old = validRecord(state.codex?.floorExploration?.[fId]);
+    const node = validRecord(state.codex?.nodeBest?.[fId]);
+    const best = node && (!old || node.visited*old.total >= old.visited*node.total) ? node : old;
     return { fId, ...getFloorSurvey(state,fId), ...(best || countRooms(state.floorStates?.[fId], null)) };
   });
   const main = floors.filter(f=>f.fId !== 'EX');
@@ -112,7 +115,7 @@ export function restoreFloorTotals(saved) {
 
 export function canClaimSurvey(state, id) {
   const best = validRecord(state.codex?.floorExploration?.[id]);
-  return !state.inDungeon && isFloorUnlocked(state,id) && !!best && getFloorSurvey(state,id).completed === 10 &&
+  return !state.inDungeon && isFloorUnlocked(state,id) && !!(best || state.codex.nodeBest?.[id]) && getFloorSurvey(state,id).completed === 10 &&
     !state.codex.claimedRewards?.['survey:' + id];
 }
 
@@ -121,6 +124,7 @@ export function claimSurvey(state, id) {
   state.codex.claimedRewards ??= {};
   state.codex.claimedRewards['survey:' + id] = true;
   state.catalysts++;
+  if (state.party) state.revision++;
   return true;
 }
 
@@ -160,6 +164,12 @@ export function recordSurvey(state,id,category,value) {
 
 export function getFloorSurvey(state,id) {
   const evidence = surveyEvidence(state,id,state.codex?.surveys?.[id]);
+  const node=state.codex.nodeTasks?.[id];
+  if (node) {
+    for (const [k,v] of Object.entries(node.flags)) if (v) evidence.tasks[k]=true;
+    for (const k of ['events','finds']) evidence[k]=[...new Set([...evidence[k],...node[k]])];
+    evidence.bestPct=Math.max(evidence.bestPct,validRecord(state.codex.nodeBest[id])?.pct || 0);
+  }
   const tasks = floorTasks(evidence);
   const completed = tasks.filter(t=>t.complete).length;
   return {bestPct:evidence.bestPct, tasks, completed, surveyPct:10*completed,

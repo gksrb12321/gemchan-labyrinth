@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { loadGameData } from '../src/engine/dataLoader.js';
-import { createInitialState, getFloorState } from '../src/engine/state.js';
+import { createLegacyState, getFloorState } from '../src/engine/state.js';
 import { getDetailedStatsBreakdown, getEffectiveStats } from '../src/engine/stats.js';
 import { generateFloorLayout } from '../src/engine/mapGenerator.js';
 import { findPathAStar, regenerateFloor } from '../src/engine/dungeon.js';
@@ -38,7 +38,7 @@ test('Procedural node maps differ structurally between B1F (6x6) and B2F (7x7) A
 
     // Verify boss B is reachable via links on both floors even with shortcut gate closed
     for (const layout of [b1, b2]) {
-      const dummyState = createInitialState(data);
+      const dummyState = createLegacyState(data);
       dummyState.floorStates[layout.floorId].layout = layout;
       let bossPos = null;
       for (let y = 0; y < layout.height; y += 1) {
@@ -64,7 +64,7 @@ test('Procedural node maps differ structurally between B1F (6x6) and B2F (7x7) A
   assert.ok(b2fSignatures.size >= 8, 'B2F seeds must generate varied map structures');
 
   // regenerateFloor produces a new distinct layout
-  const state = createInitialState(data, { seedB1F: 500, seedB2F: 700 });
+  const state = createLegacyState(data, { seedB1F: 500, seedB2F: 700 });
   const before = getFloorState(state, 'B2F').layout.map.join('|');
   regenerateFloor(state, 'B2F', 9999);
   const after = getFloorState(state, 'B2F').layout.map.join('|');
@@ -72,7 +72,7 @@ test('Procedural node maps differ structurally between B1F (6x6) and B2F (7x7) A
 });
 
 test('B2F Toxic Mist field gimmick applies dot poison without breaking concentration, mitigated by Alchemist Cape & Plague Alchemist', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.inventoryGear.push({ uid: 'g_cape', id: 'cape_alchemist', extraSlots: 0, engravings: [] });
   state.equipped.armor = 'g_cape';
 
@@ -96,7 +96,7 @@ test('B2F Toxic Mist field gimmick applies dot poison without breaking concentra
   assert.equal(ctx.combat.disruptedTurns, 0);
 
   // Test ★ Plague Alchemist: caps poison dot to 1 AND spreads poison to enemy!
-  const state2 = createInitialState(data);
+  const state2 = createLegacyState(data);
   state2.engravingsBag.push(
     { uid: 'sc', id: 'status_converter', state: 'active', progress: 0 },
     { uid: 'ti', id: 'toxin_inject', state: 'active', progress: 0 }
@@ -124,7 +124,7 @@ test('B2F Toxic Mist field gimmick applies dot poison without breaking concentra
 });
 
 test('B2F Boss Venoma mist escalates and ventilates to 0 when barrier shield is broken', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   const ctx = createCombatSession({
     state,
     data,
@@ -148,7 +148,7 @@ test('B2F Boss Venoma mist escalates and ventilates to 0 when barrier shield is 
 
 test('Special Ambush Mobs: Gremlin drops gold on hit & escapes turn 3; Curse Mass overcomes 1 curse; Mimic drops relics', () => {
   // 1. Gremlin Thief
-  const stateG = createInitialState(data);
+  const stateG = createLegacyState(data);
   const goldBefore = stateG.gold;
   const ctxG = createCombatSession({ state: stateG, data, mobId: 'gremlin_thief', rng: () => 0.99 });
   useCombatSkill(ctxG, 'bolt');
@@ -158,7 +158,7 @@ test('Special Ambush Mobs: Gremlin drops gold on hit & escapes turn 3; Curse Mas
   assert.equal(ctxG.combat.outcome, 'escaped');
 
   // 2. Curse Mass instantly overcomes an equipped active curse on kill
-  const stateC = createInitialState(data);
+  const stateC = createLegacyState(data);
   stateC.inventoryGear[0].engravings.push({ uid: 'ov1', id: 'overload', state: 'active', progress: 0 });
   const ctxC = createCombatSession({ state: stateC, data, mobId: 'curse_mass', rng: () => 0.99 });
   ctxC.combat.enemy.hp = 1;
@@ -172,7 +172,7 @@ test('Special Ambush Mobs: Gremlin drops gold on hit & escapes turn 3; Curse Mas
     [0.12, 'engraving'],
     [0.99, null],
   ]) {
-    const stateM = createInitialState(data);
+    const stateM = createLegacyState(data);
     const ctxM = createCombatSession({ state: stateM, data, mobId: 'mimic_greed', rng: () => rollVal });
     ctxM.combat.enemy.hp = 1;
     useCombatSkill(ctxM, 'bolt');
@@ -189,7 +189,7 @@ test('Special Ambush Mobs: Gremlin drops gold on hit & escapes turn 3; Curse Mas
 
 test('All Stage 2+ random events resolve cleanly and Whisper Statue quiz rewards correct answer', () => {
   assert.ok(data.events.length >= 15, 'Catalog has at least 15 random events (25 in Stage 4)');
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   const fState = getFloorState(state, 'B2F');
 
   for (const evt of data.events) {
@@ -220,7 +220,7 @@ test('All Stage 2+ random events resolve cleanly and Whisper Statue quiz rewards
 });
 
 test('Appraiser identifies relics and Dismantle safely returns socketed engravings', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.gold = 200;
   state.unidentifiedRelics.push(
     { uid: 'r1', kind: 'gear', source: 'normal', floorId: 'B2F', label: '테스트 장비 유물', rolledRarity: '일반' },
@@ -254,7 +254,7 @@ test('Appraiser identifies relics and Dismantle safely returns socketed engravin
 });
 
 test('Detailed stats breakdown matches effective stats identically', () => {
-  const state = createInitialState(data);
+  const state = createLegacyState(data);
   state.lv = 3;
   const bd = getDetailedStatsBreakdown(state, data);
   const eff = getEffectiveStats(state, data);
