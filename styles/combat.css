@@ -496,7 +496,11 @@
   color: var(--crimson);
 }
 
+/* On the smallest phones a crowded battle can be a little taller than the screen. These three stay in reach */
 .combat-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
   display: grid;
   gap: 7px;
   grid-template-columns: 1fr 1.5fr 0.85fr;

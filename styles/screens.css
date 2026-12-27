@@ -1165,6 +1165,14 @@
 
 /* ---------- Codex, system and the investment sheet ---------- */
 
+/* Kill rewards name every item, so the longest ones need a second line on a narrow phone */
+.ms-ready {
+  flex-shrink: 1;
+  padding-block: 5px;
+  text-align: left;
+  white-space: normal;
+}
+
 .task-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

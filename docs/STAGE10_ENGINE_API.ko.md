@@ -1,6 +1,6 @@
 # Stage 10 파티 엔진 · 3단계 UI 연결 안내
 
-구현 브랜치는 `codex/stage10-engine`이며 부모는 `eba7215`다. [설계서](../STAGE10_SPEC.md)의 P1 규칙과 저장 v10, 지도 v3을 적용했다. 설계서 첫머리의 `775a989`는 화면 개편본의 기준점이다. 이번 브랜치는 기존 도시 패널과 [간이 조작부](../src/ui/partyRun.js)를 사용한다.
+구현 브랜치는 `codex/stage10-engine`이며 부모는 `eba7215`다. [설계서](../STAGE10_SPEC.md)의 P1 규칙과 저장 v10, 지도 v3을 적용했다. 설계서 첫머리의 `775a989`는 화면 개편본의 기준점이다. 3단계에서 화면을 새로 연결했다. 전투와 지도 조작은 [runActions.js](../src/ui/runActions.js), 도시와 정비 조작은 [panelActions.js](../src/ui/panelActions.js)에 있다.
 
 ## 1. 첫 화면과 저장
 

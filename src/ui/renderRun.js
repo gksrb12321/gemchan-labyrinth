@@ -283,12 +283,18 @@ function renderRunStatus(session, contracts) {
   const noise = expedition.pursuerDefeated
     ? '<span class="s-pill good">추격자 격파</span>'
     : `<span class="s-pill ${expedition.noise >= 2 ? 'bad' : expedition.noise ? 'warn' : ''}">소음 ${expedition.noise}/3</span>`;
+  // From noise 2 on the next fight can be the hunter, so its weak point is worth a line before the choice
+  const hunter = pursuer(session);
+  const warning = expedition.noise >= 2 && !expedition.pursuerDefeated && hunter.weaknesses
+    ? `<div class="notice warn"><span>${icon('warn')} <b>${hunter.name}</b> ${hunter.ready ? '추격 중' : '접근 중'} · ${hunter.ready ? '다음' : '소음 3이 되면'} 전투 칸에서 만나 · 약점 ${hunter.weaknesses.join('·')} · 첫 공격 ${hunter.pattern[0].label}</span></div>`
+    : '';
   const enemyShield = session.carryEnemyShield ? `<span class="s-pill bad">다음 적 보호막 +${session.carryEnemyShield}</span>` : '';
   return `
     <div class="row-wrap run-status">
       <button type="button" class="pill-btn" data-action="expedition-pack">${icon('bag')} 획득 <span class="mono">${bag.gold}G ◆${bag.shards}</span>${bag.risky.length ? ` · <span class="num-crimson">위험 유물 ${bag.risky.length}</span>` : ''}</button>
       ${noise}${blessings.join('')}${active.join('')}${carried.join('')}${enemyShield}
-    </div>`;
+    </div>
+    ${warning}`;
 }
 
 /** What the trip would lose right now if both members fell. */

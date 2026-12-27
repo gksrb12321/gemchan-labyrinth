@@ -170,6 +170,21 @@ test('The explore screen says what a defeat would cost right now, and nothing be
   assert.match(view(renderDungeonView,state),/위험 유물 1</);
 });
 
+test('From noise 2 the explore screen names the hunter and its weak point', () => {
+  const state = createTownParty(data);
+  assert.ok(startRun(state,data,'B1F',{seed:3}).ok);
+  const hunter = pursuer(state);
+  state.expedition.noise = 1;
+  assert.doesNotMatch(view(renderDungeonView,state),new RegExp(hunter.name));
+  state.expedition.noise = 2;
+  const near = view(renderDungeonView,state);
+  assert.match(near,new RegExp(`${hunter.name}</b> 접근 중 [\\s\\S]*약점 ${hunter.weaknesses.join('·')}`));
+  state.expedition.noise = 3;
+  assert.match(view(renderDungeonView,state),/추격 중/);
+  state.expedition.pursuerDefeated = true;
+  assert.doesNotMatch(view(renderDungeonView,state),new RegExp(hunter.name));
+});
+
 test('Spending into existing savings does not hide subsequent trip gains. Old in-dungeon saves carry no debt', () => {
   const state = enter();
   const buy = resolveDungeonEvent({state,data,floorState:getFloorState(state),tileKey:'market',eventId:'evt_goblin_merchant'});
