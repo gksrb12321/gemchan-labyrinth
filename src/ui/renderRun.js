@@ -291,6 +291,13 @@ function renderRunStatus(session, contracts) {
     </div>`;
 }
 
+/** What the trip would lose right now if both members fell. */
+function describeDefeat(session) {
+  const { exempt, lost } = backpack(session);
+  if (exempt) return '첫 수문장을 격파하기 전이라 쓰러져도 잃는 건 없어.';
+  return `쓰러지면 −${lost.gold}G · 파편 −${lost.shards}${lost.relic ? ' · 최근 위험 유물 −1' : ''}`;
+}
+
 export function renderRunView(container, session, data, ui, { contracts, gimmick }) {
   const { run } = session;
   const at = run.graph.nodes[run.current].row;
@@ -308,7 +315,7 @@ export function renderRunView(container, session, data, ui, { contracts, gimmick
       ${renderMap(session, ui)}
       ${run.pending ? renderEventPanel(session, data) : renderIdlePanel(session, data, ui)}
       ${renderRunStatus(session, contracts)}
-      <p class="muted">${icon('mist')} ${gimmick}</p>
+      <p class="muted">${icon('mist')} ${gimmick}<br>${describeDefeat(session)}</p>
     </div>`;
 }
 

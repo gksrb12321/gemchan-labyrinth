@@ -361,9 +361,9 @@ test('Decode tab hides books and future names, inventory enables reading only in
   });
   const box = {};
   renderTownView(box, s, data);
-  assert.ok(box.innerHTML.includes(`${icon('lock')} Lv.2 달성 시`));
+  assert.ok(box.innerHTML.includes(`${icon('lock')}<span>Lv.2 달성 시`));
   assert.match(box.innerHTML, /data-action="read-books"/);
-  assert.ok(box.innerHTML.includes(`${icon('skillbook')} 가방 → 소모·재료 · 스킬북 1권 무료 습득`));
+  assert.ok(box.innerHTML.includes(`${icon('skillbook')} 배낭 → 소모·재료 · 스킬북 1권 무료 습득`));
   assert.doesNotMatch(box.innerHTML, /learn-skill|스파크 탭|플레어 노바|해독 완료/);
   s.lv = 2;
   s.selectedLibrarySkillId = 'sk_cinder_wick';

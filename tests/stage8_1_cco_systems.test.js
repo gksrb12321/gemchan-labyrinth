@@ -714,7 +714,7 @@ test('Inventory and appraiser show the payable quote, locked spares cannot be se
   renderInventoryView(view, s, data);
   assert.match(view.innerHTML, /감정료 17G/);
   renderAppraiserView(view, s, data);
-  assert.ok(view.innerHTML.includes('감정 (17G)'));
+  assert.match(view.innerHTML, /data-relic-uid="r"\s*>감정 <span class="mono">17G</);
   s.inventoryGear.push(gear('spare', undefined, { locked: true }));
   s.appraiserSubView = 'dismantle';
   renderAppraiserView(view, s, data);

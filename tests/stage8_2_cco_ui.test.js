@@ -1,7 +1,7 @@
-import { createTownParty } from './partyFixture.js';
+import { bootApp, buttonOf, rowOf } from './fakeDom.js';
+import { clearFloor, createTownParty } from './partyFixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { loadGameData } from '../src/engine/dataLoader.js';
 import { appraiseBatch, dismantleBatch } from '../src/engine/appraiser.js';
 import { FLOOR_IDS, FLOOR_MATERIAL_KEYS, validateContracts } from '../src/engine/state.js';
@@ -21,23 +21,21 @@ const render = (view, s) => {
 };
 const gear = (uid, id, extra = {}) => ({ uid, id, extraSlots: 0, enhance: 0, fractured: false, locked: false, engravings: [], ...extra });
 const relic = (uid, rolledRarity = '일반') => ({ uid, kind: 'gear', source: 'normal', floorId: 'B1F', label: '유물', rolledRarity });
-const buttonOf = (html, ...attrs) =>
-  (html.match(/<button\b[\s\S]*?<\/button>/g) || []).find((b) => attrs.every((a) => b.includes(a)));
 
-test('A locked piece carries the grid mark and the card offers the opposite action', () => {
+test('A locked piece carries the lock on its row and the card offers the opposite action', () => {
   const s = fresh();
   s.inventoryGear.push(gear('a', 'staff_oak', { locked: true }), gear('b', 'staff_oak'));
-  const grid = render(renderInventoryView, s);
-  assert.match(buttonOf(grid, 'gear:a'), /cell-lock/);
-  assert.doesNotMatch(buttonOf(grid, 'gear:b'), /cell-lock/);
-  assert.equal(buttonOf(grid, 'gear:g1'), undefined);
+  const list = render(renderInventoryView, s);
+  assert.match(rowOf(list, 'gear:a'), /aria-label="잠김"/);
+  assert.doesNotMatch(rowOf(list, 'gear:b'), /잠김/);
+  assert.equal(rowOf(list, 'gear:g1'), undefined);
   s.selectedInvItem = 'gear:a';
   assert.match(buttonOf(render(renderInventoryView, s), 'toggle-gear-lock'), /data-gear-uid="a"[\s\S]*ico-unlock[\s\S]* 해제/);
   s.selectedInvItem = null;
   s.selectedEquippedSlot = 'weapon';
   assert.match(buttonOf(render(renderInventoryView, s), 'toggle-gear-lock'), /ico-lock[\s\S]* 잠금/);
   s.inventoryGear[0].locked = true;
-  assert.match(buttonOf(render(renderInventoryView, s), 'inspect-equipped', 'data-eq-slot="weapon"'), /cell-lock/);
+  assert.match(buttonOf(render(renderInventoryView, s), 'inspect-equipped', 'data-eq-slot="weapon"'), /aria-label="[^"]* 잠김/);
 });
 
 test('Batch buttons promise exactly what the engine then does, and rendering changes nothing', () => {
@@ -49,7 +47,7 @@ test('Batch buttons promise exactly what the engine then does, and rendering cha
     const button = buttonOf(render(renderTownView, s), 'appraise-batch');
     assert.deepEqual(s, before);
     const res = appraiseBatch(s, data);
-    assert.ok(button.includes(`가능 ${res.count}개 · 총 ${res.totalGoldSpent}G`), `${gold} ${button}`);
+    assert.ok(button.includes(`${res.count}개 · ${res.totalGoldSpent}G`), `${gold} ${button}`);
     assert.equal(/ disabled/.test(button), res.count === 0);
   }
   for (const maxRarity of ['일반', '고급']) {
@@ -80,14 +78,15 @@ test('Town shows three presets, marks the worn one and escapes imported names', 
   s.unidentifiedRelics = [relic('a'), relic('b')];
   s.inventoryGear.push(gear('j', 'staff_oak'));
   const card = buttonOf(render(renderTownView, s), 'id="fac-appraiser"');
-  assert.match(card, /유물 2/);
-  assert.match(card, /잡템 1/);
+  assert.match(card, /미감정 2</);
+  s.unidentifiedRelics = []; // With nothing to appraise the card points at the junk instead
+  assert.match(buttonOf(render(renderTownView, s), 'id="fac-appraiser"'), /분해 1</);
 });
 
-test('Workshop lobby shows the proficiency levels, and crafting quotes the real price', () => {
+test('Workshop shows the proficiency levels, and crafting quotes the real price', () => {
   const s = fresh({ townFacility: 'workshop' });
   s.proficiencies = { alchemy: 60, appraisal: 0, explore: 300 };
-  assert.match(render(renderTownView, s), /연금 <b>Lv\.2[\s\S]*조율[\s\S]*감정 <b>Lv\.0[\s\S]*탐사 <b>Lv\.5[\s\S]*\+15%p/);
+  assert.match(render(renderTownView, s), /연금 Lv\.2<[\s\S]*감정 Lv\.0 · 할인 없음<[\s\S]*탐사 Lv\.5 · 판정 \+2</);
 
   s.workshopSubView = 'craft';
   assert.match(buttonOf(render(renderTownView,s),'craft-targeted-relic'),/ disabled/);
@@ -105,11 +104,11 @@ test('Workshop lobby shows the proficiency levels, and crafting quotes the real 
   assert.deepEqual(Object.fromEntries(FLOOR_MATERIALS.map((m) => [m.floorId, m.key])), { ...FLOOR_MATERIAL_KEYS });
 });
 
-test('Picking a floor opens a briefing; contracts need a cleared floor and stop at two', () => {
+test('The briefing follows the picked floor; contracts need a cleared floor and stop at two', () => {
   const s = fresh({ view: 'dungeon', b1fCleared: true });
-  const closed = render(renderDungeonView, s);
-  assert.doesNotMatch(closed, /confirm-sortie|sortie-brief/);
-  assert.match(buttonOf(closed, 'data-floor="B3F"'), / disabled/);
+  const first = render(renderDungeonView, s); // No pick yet: the deepest open floor
+  assert.match(buttonOf(first, 'confirm-sortie'), /data-floor="B2F"/);
+  assert.match(buttonOf(first, 'select-sortie-floor', 'data-floor="B3F"'), / disabled/);
 
   s.sortieFloorId = 'B2F';
   const open = render(renderDungeonView, s);
@@ -127,19 +126,31 @@ test('Picking a floor opens a briefing; contracts need a cleared floor and stop 
   assert.match(buttonOf(risky, 'data-contract="fatigue"'), /식지 않는 손/);
   s.sortieContracts = ['fatigue', 'fury'];
   assert.match(render(renderDungeonView, s), /골드·파편 \+33% · 유물 드롭률 \+15%/);
-  s.sortieFloorId = 'B9F'; // Locked: a stale pick opens nothing
-  assert.doesNotMatch(render(renderDungeonView, s), /sortie-brief/);
+  s.sortieFloorId = 'B9F'; // Locked: a stale pick falls back to an open floor
+  assert.match(buttonOf(render(renderDungeonView, s), 'confirm-sortie'), /data-floor="B2F"/);
   for (const c of CONTRACTS) assert.equal(validateContracts(s, 'EX', [c.id]), null);
 });
 
-test('The codex button opens the briefing; going down after a boss still enters at once', async () => {
-  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
-  const handlerOf = (action) => main.split(`if (action === '${action}') {`)[1].split('if (action === ')[0];
-  const jump = handlerOf('codex-jump-floor');
-  assert.doesNotMatch(jump, /switchFloor/);
-  assert.match(jump, /state\.sortieFloorId = target\.dataset\.floor;[\s\S]*openView\('dungeon'\)/);
-  assert.match(handlerOf('descend-next-floor'), /switchFloor\(state, nextFloor, \{ data \}\)/);
-  assert.match(handlerOf('next-ex-depth'), /advanceExDepth\(state, data\)/);
+test('The codex button opens the briefing; going down after a boss still enters at once', async (t) => {
+  const s = fresh({ townFacility: 'codex', b1fCleared: true, sortieContracts: ['fury'] });
+  const app = await bootApp(t, data, s);
+  app.click('data-action="codex-jump-floor"', 'data-floor="B1F"');
+  const { sortieFloorId, sortieContracts, run } = app.load();
+  assert.deepEqual([sortieFloorId, sortieContracts, run], ['B1F', [], null]);
+  assert.match(app.html, /id="sortie-brief"/);
+
+  app.click('data-action="confirm-sortie"');
+  assert.equal(app.load().currentFloor, 'B1F');
+  assert.match(app.html, /id="node-map"/);
+});
+
+test('After the guardian falls the map offers the next floor, and one tap starts it', async (t) => {
+  const s = fresh({ b1fCleared: true });
+  clearFloor(s, data);
+  const app = await bootApp(t, data, s);
+  app.click('data-action="run-descend"', 'data-floor="B2F"');
+  assert.equal(app.load().currentFloor, 'B2F');
+  assert.match(app.html, /id="node-map"/);
 });
 
 test('Top rarity follows the drop tables floor by floor', () => {

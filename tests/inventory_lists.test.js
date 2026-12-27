@@ -18,7 +18,9 @@ const render = (s) => {
   renderInventoryView(box, s, data);
   return box.innerHTML;
 };
-const keys = (html) => [...html.matchAll(/data-item-key="([^"]+)"/g)].map((match) => match[1]);
+// Gear, engravings and relics open a card (data-inspect-key). Supplies and books are plain rows with an id
+const keys = (html) => [...html.matchAll(/data-inspect-key="([^"]+)"|id="item-(item|book)-([^"]+)"/g)]
+  .map(([, key, kind, id]) => key ?? `${kind}:${id}`);
 
 test('Worn copies are excluded by UID before counting, filtering or comparing spares', () => {
   const s = fresh();
@@ -33,22 +35,25 @@ test('Worn copies are excluded by UID before counting, filtering or comparing sp
   const before = structuredClone(s);
   const html = render(s);
   assert.deepEqual(s, before);
-  assert.deepEqual(keys(html), ['gear:oak', 'gear:copy']);
-  assert.match(html, /착용품 <span>4\/4</);
-  assert.match(html, /보유품 <span>2</);
-  assert.match(html, /전체 \(2\)/);
-  assert.match(html, /장신구 \(1\)/);
-  assert.match(html, /장신구 2에 장착/);
+  // What the other member wears stays in the list, marked with the name, because it can be traded
+  const [theirWeapon, theirArmor] = [s.party[1].equipped.weapon, s.party[1].equipped.armor].map((uid) => `gear:${uid}`);
+  assert.deepEqual(keys(html), [theirWeapon, 'gear:oak', theirArmor, 'gear:copy']);
+  assert.equal((html.match(/지피쨩 착용/g) || []).length, 2);
+  assert.equal((html.match(/class="slot-tile r-/g) || []).length, 4);
+  assert.match(html, /보유품 <span>4</);
+  assert.match(html, /전체 <span class="mono">4</);
+  assert.match(html, /장신구 <span class="mono">1</);
+  assert.match(html, /class="slot-tile [^"]*is-target"[^>]*data-eq-slot="acc2"/);
   assert.match(html, /aria-label="[^"]*\+28 Lv\.3 · 요구 Lv\.1 · 품질 118 · 접두 날카로운 I/);
   s.gearSlotFilter = 'weapon';
-  assert.deepEqual(keys(render(s)), ['gear:oak']);
+  assert.deepEqual(keys(render(s)), [theirWeapon, 'gear:oak']);
   assert.doesNotMatch(render(s), /data-gear-uid="copy"/);
   s.inventoryLists.gear = { filter: 'locked' };
   const hidden = render(s);
   assert.deepEqual(keys(hidden), []);
   assert.match(hidden, /조건에 맞는 항목이 없어/);
-  assert.match(hidden, /전체 \(1\)/);
-  assert.match(hidden, /무기 \(0\)/);
+  assert.match(hidden, /전체 <span class="mono">1</);
+  assert.match(hidden, /무기 <span class="mono">0</);
 });
 
 test('Gear sorting is stable across slot types, handles +10 and beyond, and leaves the source intact', () => {

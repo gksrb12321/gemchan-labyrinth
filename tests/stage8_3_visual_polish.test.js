@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
+import { loadGameData } from '../src/engine/dataLoader.js';
 import { getHitSides, playHitFx, readVitals } from '../src/ui/hitFx.js';
+import { bootApp } from './fakeDom.js';
+import { createTownParty, takeStep } from './partyFixture.js';
+import { startRun } from '../src/engine/nodeRun.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
-const vitals = (hp, enemyHp, enemyShield = 0) => ({ hp, enemyHp, enemyShield });
+const vitals = (gemchan, enemyHp, enemyShield = 0, gptchan = 90) => ({ enemyHp, enemyShield, party: { gemchan, gptchan } });
 
 /** Just enough of an element to follow its class list. */
 function fakeElement() {
@@ -16,13 +20,14 @@ function fakeElement() {
   };
 }
 
-test('expansion styles follow base components and polish', async () => {
+test('Tokens come first, then the shell, the shared parts and the screens; every sheet is linked once', async () => {
   const sheets = [...(await read('index.html')).matchAll(/<link rel="stylesheet" href="\.\/styles\/([\w.]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(sheets, ['tokens.css', 'main.css', 'components.css', 'polish.css', 'events.css', 'tactics.css', 'skills.css', 'expansion.css']);
+  assert.deepEqual(sheets, ['tokens.css', 'main.css', 'components.css', 'combat.css', 'screens.css']);
+  assert.deepEqual((await readdir(new URL('../styles/', import.meta.url))).sort(), [...sheets].sort());
 });
 
-test('polish.css holds both hit effects and calms them for reduced motion', async () => {
-  const [full, reduced] = (await read('styles/polish.css')).split('@media (prefers-reduced-motion: reduce)');
+test('components.css holds both hit effects and calms them for reduced motion', async () => {
+  const [full, reduced] = (await read('styles/components.css')).split('@media (prefers-reduced-motion: reduce)');
   for (const css of [full, reduced]) {
     assert.match(css, /\.fx-hit-shake/);
     assert.match(css, /\.fx-hurt-flash/);
@@ -30,11 +35,14 @@ test('polish.css holds both hit effects and calms them for reduced motion', asyn
 });
 
 test('Only the side that was hit is marked, and a blow on the enemy shield counts', () => {
-  assert.deepEqual(getHitSides(vitals(80, 60), vitals(80, 41)), { enemy: true, player: false });
-  assert.deepEqual(getHitSides(vitals(80, 60, 20), vitals(80, 60, 5)), { enemy: true, player: false });
-  assert.deepEqual(getHitSides(vitals(80, 60), vitals(66, 60, 15)), { enemy: false, player: true });
-  assert.deepEqual(getHitSides(vitals(50, 60), vitals(72, 70)), { enemy: false, player: false });
-  assert.deepEqual(readVitals({ state: { hp: 80 }, combat: { enemy: { hp: 60 } } }), vitals(80, 60));
+  assert.deepEqual(getHitSides(vitals(80, 60), vitals(80, 41)), { enemy: true, party: [] });
+  assert.deepEqual(getHitSides(vitals(80, 60, 20), vitals(80, 60, 5)), { enemy: true, party: [] });
+  assert.deepEqual(getHitSides(vitals(80, 60), vitals(66, 60, 15)), { enemy: false, party: ['gemchan'] });
+  assert.deepEqual(getHitSides(vitals(80, 60), vitals(80, 60, 0, 71)), { enemy: false, party: ['gptchan'] });
+  assert.deepEqual(getHitSides(vitals(80, 60), vitals(66, 60, 0, 71)), { enemy: false, party: ['gemchan', 'gptchan'] });
+  assert.deepEqual(getHitSides(vitals(50, 60), vitals(72, 70)), { enemy: false, party: [] });
+  const state = { party: [{ id: 'gemchan', hp: 80 }, { id: 'gptchan', hp: 90 }], run: { battle: { enemy: { hp: 60 } } } };
+  assert.deepEqual(readVitals(state), vitals(80, 60));
 });
 
 test('The effect does nothing without a document', () => {
@@ -45,30 +53,38 @@ test('The effect does nothing without a document', () => {
 test('The effect classes go on after a hit, survive a second hit and then come off', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const enemy = fakeElement();
-  const app = fakeElement();
-  globalThis.document = {
-    querySelector: (selector) => (selector === '.ck-enemy' ? enemy : null),
-    getElementById: (id) => (id === 'app' ? app : null),
-  };
+  const card = fakeElement();
+  const elements = { '.enemy-card.targeted': enemy, '.ally-card[data-hero="gemchan"]': card };
+  globalThis.document = { querySelector: (selector) => elements[selector] ?? null };
   t.after(() => delete globalThis.document);
 
   playHitFx(vitals(80, 60), vitals(80, 41));
   assert.deepEqual([...enemy.names], ['fx-hit-shake']);
-  assert.equal(app.names.size, 0);
+  assert.equal(card.names.size, 0);
 
   playHitFx(vitals(80, 41), vitals(66, 41));
   t.mock.timers.tick(300);
   playHitFx(vitals(66, 41), vitals(50, 41));
   t.mock.timers.tick(300);
-  assert.deepEqual([...app.names], ['fx-hurt-flash'], 'the first timer must not cut the second flash short');
+  assert.deepEqual([...card.names], ['fx-hurt-flash'], 'the first timer must not cut the second flash short');
   t.mock.timers.tick(300);
-  assert.equal(app.names.size + enemy.names.size, 0);
+  assert.equal(card.names.size + enemy.names.size, 0);
 });
 
-test('Using a skill and ending the turn both play the effect after the redraw', async () => {
-  const main = await read('src/main.js');
-  for (const action of ['use-skill', 'end-turn']) {
-    const handler = main.split(`if (action === '${action}' && combatCtx) {`)[1].split('if (action === ')[0];
-    assert.match(handler, /readVitals\(combatCtx\);[\s\S]*render\(\);\s+if \(combatCtx\) playHitFx\(/);
-  }
+test('Using a skill marks the enemy card, and the effect starts after the redraw', async (t) => {
+  const data = await loadGameData();
+  const s = createTownParty(data);
+  assert.ok(startRun(s, data, 'B1F', { seed: 3 }).ok);
+  takeStep(s, data, { fight: true });
+  s.run.battle.enemy.reflect = false;
+  const app = await bootApp(t, data, s);
+  const marked = [];
+  document.querySelector = (selector) => {
+    // The hit has to be on the screen already, otherwise the redraw would drop the effect
+    marked.push([selector, app.html.includes(`>${app.load().run.battle.enemy.hp} / `)]);
+    return null;
+  };
+  const skill = s.run.battle.actor === 'gemchan' ? 'bolt' : 'gp_bash';
+  app.click('data-action="battle-skill"', `data-skill-id="${skill}"`);
+  assert.deepEqual(marked[0], ['.enemy-card.targeted', true]);
 });

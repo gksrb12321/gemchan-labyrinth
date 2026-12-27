@@ -116,7 +116,7 @@ function renderDismantleSection(spareGear, state, data) {
       ${renderBatchDismantleBtn(state, data, '일반', '일반 일괄 분해')}
       ${renderBatchDismantleBtn(state, data, '고급', '일반+고급 일괄 분해')}
     </div>
-    <div class="notice">${icon('shield')}<span>장착·잠금·강화·프리셋·품질 120·이식 장비 자동 보호</span></div>
+    <div class="notice"><span>${icon('shield')} 장착·잠금·강화·프리셋·품질 120·이식 장비 자동 보호</span></div>
     ${groups || '<div class="empty-row">분해할 여분 장비가 없어. (장착 중인 장비는 보호돼!)</div>'}`;
 }
 

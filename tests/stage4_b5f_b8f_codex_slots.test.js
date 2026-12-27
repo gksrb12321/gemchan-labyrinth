@@ -268,10 +268,10 @@ test('All 40 events resolve cleanly and gearSlots helper separates weapon/armor/
 
   // Slot grouping helper separates gears strictly by body slot
   const groupedAll = groupItemsBySlot(data.gears, (g) => g.slot, 'all');
-  assert.equal(groupedAll.length, 3);
+  assert.equal(groupedAll.length, 4);
   assert.deepEqual(
     groupedAll.map((g) => g.meta.key),
-    ['weapon', 'armor', 'acc']
+    ['weapon', 'armor', 'acc', 'core']
   );
   assert.equal(groupedAll[0].items.length, 35);
   assert.equal(groupedAll[1].items.length, 31);

@@ -13,11 +13,13 @@ import { getExpProgress } from '../src/ui/renderHeader.js';
 import { showLevelUpBanner, showRewardPopup } from '../src/ui/rewardPopup.js';
 import { renderInventoryView } from '../src/ui/renderInventory.js';
 import { renderCombatView } from '../src/ui/renderCombat.js';
+import { renderStatsView } from '../src/ui/renderStats.js';
+import { createTownParty } from './partyFixture.js';
 
 const data = await loadGameData();
 const rootDir = new URL('../', import.meta.url);
 
-test('Step 4 UI patch: EXP progress formula, toast-stack offset, index.html EXP row, and rewardPopup exports', async () => {
+test('Step 4 UI patch: EXP progress formula, toast-stack offset, EXP row of both members, and rewardPopup exports', async () => {
   assert.deepEqual(getExpProgress({ lv: 1, exp: 25 }), { exp: 25, next: 50, pct: 50 });
   assert.deepEqual(getExpProgress({ lv: 3, exp: 75 }), { exp: 75, next: 150, pct: 50 });
   assert.deepEqual(getExpProgress({ lv: 2, exp: 999 }), { exp: 999, next: 100, pct: 100 });
@@ -30,11 +32,20 @@ test('Step 4 UI patch: EXP progress formula, toast-stack offset, index.html EXP 
   const css = await readFile(new URL('styles/main.css', rootDir), 'utf8');
   const toastBlock = css.match(/\.toast-stack\s*\{[^}]*\}/);
   assert.ok(toastBlock, '.toast-stack rule must exist in styles/main.css');
-  assert.match(toastBlock[0], /top:\s*124px\s*;/, '.toast-stack must have top: 124px;');
+  // Right below the top bar and the 34px dialogue strip, so a toast covers neither
+  assert.match(toastBlock[0], /top:\s*86px\s*;/, '.toast-stack must have top: 86px;');
+  assert.match(css, /\.topbar\s*\{[^}]*height:\s*44px;/);
+  assert.match(css, /\.dialogue-strip\s*\{[^}]*height:\s*34px;/);
 
-  const html = await readFile(new URL('index.html', rootDir), 'utf8');
-  for (const id of ['ui-exp-row', 'ui-lv', 'ui-exp-track', 'bar-exp', 'ui-exp']) {
-    assert.ok(html.includes(`id="${id}"`), `index.html must contain #${id}`);
+  const party = createTownParty(data);
+  Object.assign(party.party[0], { lv: 3, exp: 75 });
+  Object.assign(party.party[1], { lv: 2, exp: 25 });
+  for (const [hero, lv, text] of [['gemchan', 3, '75/150 (50%)'], ['gptchan', 2, '25/100 (25%)']]) {
+    party.selectedHero = hero;
+    const box = {};
+    renderStatsView(box, party, data);
+    assert.ok(box.innerHTML.includes(`>Lv.${lv}<`) && box.innerHTML.includes(text), hero);
+    assert.match(box.innerHTML, /fill-exp/);
   }
 });
 

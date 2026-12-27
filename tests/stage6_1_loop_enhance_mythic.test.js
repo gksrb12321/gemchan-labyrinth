@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { loadLegacyData as loadGameData } from '../src/engine/dataLoader.js';
+import { loadGameData as loadPartyData, loadLegacyData as loadGameData } from '../src/engine/dataLoader.js';
 import {
   LEGACY_SAVE_VERSION as CURRENT_SAVE_VERSION,
   FLOOR_IDS,
@@ -72,6 +72,8 @@ import { renderWorkshopView } from '../src/ui/renderWorkshop.js';
 import { renderAppraiserView } from '../src/ui/renderAppraiser.js';
 import { renderCodexView } from '../src/ui/renderCodex.js';
 import { renderInventoryView } from '../src/ui/renderInventory.js';
+import { returnFromRun } from '../src/engine/nodeRun.js';
+import { clearFloor, createTownParty } from './partyFixture.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -299,7 +301,7 @@ test('Stage 6-1 §1: 3 Mythic passives, duplicate acc non-stacking passive, rari
 
   // Rarity labels and reward popup still use the six established tiers.
   assert.deepEqual(Object.keys(RARITY_META), ['일반', '고급', '희귀', '영웅', '전설', '신화']);
-  assert.equal(getRarityBadgeClass('신화'), 'rarity-mythic');
+  assert.equal(getRarityBadgeClass('신화'), 'r-mythic');
   const rp = await fs.readFile(path.join(ROOT, 'src/ui/rewardPopup.js'), 'utf8');
   assert.ok(rp.includes("mythic: '신화'"));
 
@@ -680,7 +682,7 @@ test('Stage 6-1 §4: Floor unlocks, inDungeon guards, boss rematch, EX depth, se
   assert.deepEqual(s.runBlessing, { id: 'meal', remaining: 3 });
 });
 
-test('Stage 6-1 §5: Save v6→v9 migration, deterministic FNV-1a relic roll, uncapped gear, auto-save & UI smoke checks', () => {
+test('Stage 6-1 §5: Save v6→v9 migration, deterministic FNV-1a relic roll, uncapped gear, auto-save & UI smoke checks', async () => {
   const baseV6 = createLegacyState(data, { seedB1F: 101, seedB2F: 202 });
   const rawV6 = {
     ...baseV6,
@@ -730,45 +732,45 @@ test('Stage 6-1 §5: Save v6→v9 migration, deterministic FNV-1a relic roll, un
 
   // UI smoke checks
   const container = { innerHTML: '' };
-  const uiState = createLegacyState(data, { seedB1F: 100 });
-  renderDungeonView(container, uiState, data);
+  const partyData = await loadPartyData();
+  const uiState = createTownParty(partyData, { seedB1F: 100 });
+  renderDungeonView(container, uiState, partyData);
   assert.ok(container.innerHTML.includes('id="floor-select-screen"'));
   assert.ok(container.innerHTML.includes('B2F'));
   assert.ok(container.innerHTML.includes('disabled'));
 
-  assert.equal(switchFloor(uiState, 'B1F').ok, true);
-  uiState.floorStates.B1F.flags.bossDead = true;
-  renderDungeonView(container, uiState, data);
-  assert.ok(!container.innerHTML.includes('floor-switcher'));
-  assert.ok(!container.innerHTML.includes('regen-floor'));
-  assert.ok(container.innerHTML.includes('descend-next-floor'));
+  clearFloor(uiState, partyData);
+  renderDungeonView(container, uiState, partyData);
+  assert.ok(!container.innerHTML.includes('floor-select-screen'));
+  assert.match(container.innerHTML, /data-action="run-descend" data-floor="B2F"/);
   assert.ok(container.innerHTML.includes('도시로 귀환'));
 
-  returnToTown(uiState, 'hub');
+  assert.equal(returnFromRun(uiState, partyData).ok, true);
+  Object.assign(uiState, { townFacility: 'hub', stabilizers: 0, suppressants: 0, catalysts: 0 });
   uiState.unidentifiedRelics.push({ uid: 'rc', kind: 'gear', source: 'normal', floorId: 'B1F', label: '손상유물', rolledRarity: '손상' });
   uiState.inventoryGear[0].enhance = 3;
   uiState.inventoryGear[0].fractured = true;
-  renderTownView(container, uiState, data);
+  renderTownView(container, uiState, partyData);
   assert.ok(container.innerHTML.includes('buy-blessing'));
   assert.match(container.innerHTML, /id="fac-workshop"/);
   assert.doesNotMatch(container.innerHTML, /id="ws-menu-/);
   uiState.townFacility = 'workshop';
-  renderTownView(container, uiState, data);
-  assert.match(container.innerHTML, /id="ws-menu-expand"/);
+  renderTownView(container, uiState, partyData);
+  assert.match(container.innerHTML, /data-action="facility-sub" data-sub="engrave"/);
   assert.match(container.innerHTML, /data-action="clear-fracture"/);
   assert.doesNotMatch(container.innerHTML, /data-action="expand-slot"/);
   uiState.workshopSubView = 'expand';
-  renderWorkshopView(container, uiState, data);
+  renderWorkshopView(container, uiState, partyData);
   assert.match(container.innerHTML, /data-action="expand-slot"/);
-  assert.match(container.innerHTML, /❖ 각인 슬롯 \+1/);
-  renderAppraiserView(container, uiState, data);
-  assert.ok(container.innerHTML.includes('손상/감정불가'));
-  renderCodexView(container, uiState, data);
-  assert.ok(container.innerHTML.includes('B1F 수문장 격파 필요'));
+  assert.match(container.innerHTML, />각인 슬롯 \+1</);
+  renderAppraiserView(container, uiState, partyData);
+  assert.ok(container.innerHTML.includes('감정 불가'));
+  renderCodexView(container, uiState, partyData);
+  assert.ok(container.innerHTML.includes('B2F 수문장 격파 필요'));
   uiState.inventoryTab = 'consumables';
   uiState.stabilizers = 1;
   uiState.suppressants = 1;
-  renderInventoryView(container, uiState, data);
+  renderInventoryView(container, uiState, partyData);
   assert.ok(container.innerHTML.includes('강화 안정제'));
   assert.ok(container.innerHTML.includes('과부하 억제제'));
 });

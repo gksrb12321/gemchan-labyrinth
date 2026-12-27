@@ -427,8 +427,8 @@ test('C3: codex mastery decoupled from claims, exact reward totals, codex gear r
 
 test('Step C extras: uncommon badge/dismantle, purple chest P, all event sources, and all 12 common engravings exclusion + effects', () => {
   // 1. Uncommon badge & dismantle reward
-  assert.equal(RARITY_BADGE_CLASS['고급'], 'rarity-uncommon');
-  assert.equal(getRarityBadgeClass('고급'), 'rarity-uncommon');
+  assert.equal(RARITY_BADGE_CLASS['고급'], 'r-uncommon');
+  assert.equal(getRarityBadgeClass('고급'), 'r-uncommon');
   assert.deepEqual(DISMANTLE_REWARDS['고급'], { gold: 9, shards: 5 });
   const disState = createLegacyState(data);
   disState.gold = 0;
