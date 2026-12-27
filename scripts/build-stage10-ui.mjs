@@ -1,5 +1,5 @@
-/** Rebuild the supplied Stage 10 UI as a self-contained file, separately from dist/index.html. */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+/** One self-contained Stage 10 build for downloads, local hosting and GitHub Pages. */
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { transform } from 'esbuild';
 import { patchPartyEnemy } from '../ui-stage10/patch-party-enemy.mjs';
 import { patchUI } from '../ui-stage10/patch-ui.mjs';
@@ -25,7 +25,18 @@ const html = await patchUI(original.replace(moduleTag, () => inline));
 const finalModule = html.match(moduleTag);
 if (!finalModule) throw Error('Stage 10 module was removed by a UI patch');
 await transform(finalModule[2], { format: 'esm', target: 'es2022' });
-const output = 'dist/Gemchan-Stage10-UI.html';
+const outputs = ['dist/Gemchan-Stage10-UI.html', 'dist/index.html', 'index.html'];
 await mkdir(file('dist/'), { recursive: true });
-await writeFile(file(output), html);
-console.log(output, Buffer.byteLength(html), 'bytes');
+// Stage every copy before replacing existing files. Publish the Pages entry last.
+const pending = new Map();
+try {
+  for (const output of outputs) {
+    const temp = file(`${output}.${process.pid}.tmp`);
+    pending.set(file(output), temp);
+    await writeFile(temp, html);
+  }
+  for (const [destination, temp] of pending) await rename(temp, destination);
+} finally {
+  for (const temp of pending.values()) await rm(temp, { force: true });
+}
+console.log(outputs.join(', '), Buffer.byteLength(html), 'bytes each');

@@ -4,7 +4,8 @@ import { writeFileSync } from 'node:fs';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
 import { parseArgs } from 'node:util';
 const {values}=parseArgs({options:{
-  count:{type:'string',default:'50'},seed:{type:'string',default:'10001'}, workers:{type:'string',default:'3'},
+  // Match the documented Stage 10 QA sample per enemy and policy.
+  count:{type:'string',default:'120'},seed:{type:'string',default:'10001'}, workers:{type:'string',default:'3'},
   out:{type:'string'},filter:{type:'string'}, trace:{type:'boolean'}, baseline:{type:'boolean'},strict:{type:'boolean'}
 }});
 const count=Number(values.count),seed=Number(values.seed),workers=Number(values.workers);
@@ -25,8 +26,8 @@ if(!isMainThread) {
     const records=[];
     for(let i=0;i<count;i++) records.push(fight(f,id,seed+i,policy,values.trace));
     const wins=records.filter(r=>r.outcome==='win');
-    runs.push({floor,id,tier,policy,party:f.party,wins:wins.length,count,records});
-
+    const mean=wins.length?wins.reduce((sum,r)=>sum+r.round,0)/wins.length:null;
+    runs.push({floor,id,tier,policy,party:f.party,wins:wins.length,count,pct:wins.length*100/count,mean,records});
   }
   parentPort.postMessage(runs);
 } else {
@@ -49,7 +50,8 @@ if(!isMainThread) {
     if(row.records.length!==count || row.records.some((r,i)=>r.seed!==seed+i||!['win','loss'].includes(r.outcome))) {
       throw Error('Incomplete or mismatched seeds for '+row.id);
     }
-    console.error(row.floor,row.tier,row.id,row.policy,row.wins+'/'+count);
+    console.error(row.floor,row.tier,row.id,row.policy,row.wins+'/'+count,
+      row.pct.toFixed(2)+'%',row.mean===null?'-':row.mean.toFixed(2)+'R');
   }
   const groups=[];
   for(const floor of floors)for(const tier of Object.values(tiers))for(const policy of ['greedy','tactical']){

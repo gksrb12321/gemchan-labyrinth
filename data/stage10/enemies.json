@@ -8,17 +8,35 @@
   },
   "encounters":{
     "B1F":{
-      "normal":{"atkBP":21500,"spd":9,"poise":70,"hpBP":43500,"minPower":35,"variants":{"mirror_slime":{"poise":80},"shard_mole":{"poise":65},"mirror_moth":{"hpBP":49500}}},
-      "elite":{"atkBP":20000,"spd":7,"poise":35,"hpBP":19000,"minPower":38,"variants":{"chain_winch":{"hpBP":20000,"poise":40}}},
+      "normal":{"atkBP":21500,"spd":9,"poise":70,"hpBP":36000,"minPower":35,"variants":{
+        "goblin_raider":{"minPower":40},
+        "mirror_slime":{"poise":80,"hpBP":36500,"minPower":41},
+        "shard_mole":{"poise":65},
+        "mirror_moth":{"hpBP":39000,"minPower":44}
+      }},
+      "elite":{"atkBP":20000,"spd":7,"poise":35,"hpBP":19000,"minPower":38,"variants":{
+        "chain_winch":{"hpBP":20000,"poise":40},
+        "rust_sentinel":{"atkBP":19500,"hpBP":18500}
+      }},
       "boss":{"atkBP":19500,"spd":7,"poise":30,"hpBP":13500,"minPower":25,"variants":{"mirror_warden":{"poise":45},"boss_mirror_glazier":{"minPower":30,"hpBP":13700}}}
     },
     "B2F":{
-      "normal":{"atkBP":19500,"spd":8,"poise":65,"hpBP":35000,"minPower":43,"variants":{"corroded_homunculus":{"hpBP":31000},"alembic_snail":{"hpBP":31000},"rot_dandelion":{"hpBP":39000}}},
+      "normal":{"atkBP":19500,"spd":8,"poise":65,"hpBP":30000,"minPower":43,"variants":{
+        "spore_vine":{"minPower":45},
+        "corroded_homunculus":{"hpBP":27000,"minPower":47},
+        "alembic_snail":{"hpBP":25000},
+        "rot_dandelion":{"hpBP":33500,"minPower":45}
+      }},
       "elite":{"atkBP":15000,"spd":6,"poise":15,"hpBP":12500,"minPower":23,"variants":{"vial_chimera":{"poise":5,"spd":4,"minPower":17},"graft_mantis":{"minPower":20}}},
       "boss":{"atkBP":17000,"spd":6,"poise":10,"hpBP":10000,"minPower":0}
     },
     "B3F":{
-      "normal":{"atkBP":21000,"spd":11,"poise":125,"hpBP":33500,"minPower":66,"variants":{"mana_leech":{"minPower":69,"hpBP":37000},"overvolt_drone":{"hpBP":31400},"coil_lamprey":{"spd":12,"minPower":61}}},
+      "normal":{"atkBP":21000,"spd":11,"poise":125,"hpBP":25000,"minPower":66,"variants":{
+        "mana_leech":{"minPower":69,"poise":165},
+        "overvolt_drone":{"hpBP":24500},
+        "coil_lamprey":{"spd":12,"hpBP":26000,"minPower":67},
+        "fuse_lantern":{"hpBP":34000,"minPower":75,"spd":13,"poise":145}
+      }},
       "elite":{"atkBP":18500,"spd":7,"poise":30,"hpBP":13000,"minPower":39,"variants":{"reactor_overseer":{"atkBP":17000,"minPower":37},"relay_heron":{"hpBP":11800}}},
       "boss":{"atkBP":18000,"spd":5,"poise":20,"hpBP":10000,"minPower":29,"variants":{"boss_dynamo":{"hpBP":9600}}}
     }

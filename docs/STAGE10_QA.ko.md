@@ -1,5 +1,7 @@
 # 젬쨩의 미궁도시 Stage 10 전투 밸런스 및 모바일 QA
 
+> 이 문서는 첫 밸런스 조정 당시의 기록이다. 현재 빌드와 전투 결과는 [머지 전 검증 기록](STAGE10_PREMERGE_QA.ko.md)에서 확인한다.
+
 작업 브랜치는 `codex/stage10-engine`이며 조정 전 코드 기준은 `4341a9b`다. 화면 검증에는 첨부한 `Gemchan-Stage10-UI.html`을 재빌드한 단일 파일을 사용했다. `main`은 `eba7215`에 유지했다.
 
 ## 1. 전투 결과
@@ -107,4 +109,4 @@ npm run sim:party -- --count 120 --seed 13001 --filter '^(mirror_warden|boss_mir
 npm run qa:ui -- --out /tmp/qa-stage10-ui
 ```
 
-`--strict`는 하나라도 목표 승률을 벗어나면 종료 코드 1을 반환한다. `npm run build:stage10`이 생성하는 `dist/Gemchan-Stage10-UI.html`이 검증 대상이다. 첨부 원본은 `ui-stage10/`에 보존했고, `dist/index.html`은 이전 간이 화면이다.
+`--strict`는 하나라도 목표 승률을 벗어나면 종료 코드 1을 반환한다. `npm run build:stage10`이 생성하는 `dist/Gemchan-Stage10-UI.html`이 검증 대상이다. 첨부 원본은 `ui-stage10/`에 보존했고, `dist/index.html`은 당시 이전 간이 화면이었다.

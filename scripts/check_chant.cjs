@@ -38,7 +38,7 @@ async function run() {
     });
     await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)),
       { key:SAVE_KEY, value:state });
-    await page.goto(origin + (process.argv.includes('--portable') ? '/dist/index.html' : '/index.html'));
+    await page.goto(origin + (process.argv.includes('--portable') ? '/dist/index.legacy.html' : '/index.legacy.html'));
     await page.waitForSelector('.library-screen');
     await page.evaluate(() => { Math.random = () => 0.99; });
     const tap = selector => page.locator(selector).first().tap();

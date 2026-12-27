@@ -29,7 +29,7 @@ test('Every icon is a decorative line drawing that inherits the text colour', ()
   assert.equal(icon('no_such_icon'), '');
 });
 
-test('Every icon name used by the screens and index.html exists', async () => {
+test('Every icon name used by the screens and index.legacy.html exists', async () => {
   // An unknown name renders nothing, so a typo would only show as a missing picture
   const files = (await readdir(new URL('../src/ui/', import.meta.url))).filter((f) => f !== 'icons.js');
   const used = new Set();
@@ -41,12 +41,12 @@ test('Every icon name used by the screens and index.html exists', async () => {
   }
   // Combat status chips: add(class, icon, short text, full text)
   for (const [, name] of (await read('src/ui/renderCombat.js')).matchAll(/\badd\([^;]*?,\s*'(\w+)',\s*['`]/g)) used.add(name);
-  for (const [, name] of (await read('index.html')).matchAll(/data-icon="(\w+)"/g)) used.add(name);
+  for (const [, name] of (await read('index.legacy.html')).matchAll(/data-icon="(\w+)"/g)) used.add(name);
   assert.ok(used.size > 65, `${used.size} names found`);
   assert.deepEqual([...used].filter((name) => !ICON_NAMES.includes(name)), []);
 });
 
-test('mountIcons fills the placeholders of index.html', () => {
+test('mountIcons fills the placeholders of index.legacy.html', () => {
   const el = { dataset: { icon: 'bag' }, innerHTML: '' };
   mountIcons({ querySelectorAll: (selector) => (selector === '[data-icon]:empty' ? [el] : []) });
   assert.equal(el.innerHTML, icon('bag'));

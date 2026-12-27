@@ -17,7 +17,7 @@ import { renderCombatView } from '../src/ui/renderCombat.js';
 const data = await loadGameData();
 const rootDir = new URL('../', import.meta.url);
 
-test('Step 4 UI patch: EXP progress formula, toast-stack offset, index.html EXP row, and rewardPopup exports', async () => {
+test('Step 4 UI patch: EXP progress formula, toast-stack offset, legacy EXP row, and rewardPopup exports', async () => {
   assert.deepEqual(getExpProgress({ lv: 1, exp: 25 }), { exp: 25, next: 50, pct: 50 });
   assert.deepEqual(getExpProgress({ lv: 3, exp: 75 }), { exp: 75, next: 150, pct: 50 });
   assert.deepEqual(getExpProgress({ lv: 2, exp: 999 }), { exp: 999, next: 100, pct: 100 });
@@ -32,9 +32,9 @@ test('Step 4 UI patch: EXP progress formula, toast-stack offset, index.html EXP 
   assert.ok(toastBlock, '.toast-stack rule must exist in styles/main.css');
   assert.match(toastBlock[0], /top:\s*124px\s*;/, '.toast-stack must have top: 124px;');
 
-  const html = await readFile(new URL('index.html', rootDir), 'utf8');
+  const html = await readFile(new URL('index.legacy.html', rootDir), 'utf8');
   for (const id of ['ui-exp-row', 'ui-lv', 'ui-exp-track', 'bar-exp', 'ui-exp']) {
-    assert.ok(html.includes(`id="${id}"`), `index.html must contain #${id}`);
+    assert.ok(html.includes(`id="${id}"`), `index.legacy.html must contain #${id}`);
   }
 });
 

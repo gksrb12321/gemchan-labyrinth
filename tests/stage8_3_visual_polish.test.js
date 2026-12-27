@@ -17,7 +17,7 @@ function fakeElement() {
 }
 
 test('expansion styles follow base components and polish', async () => {
-  const sheets = [...(await read('index.html')).matchAll(/<link rel="stylesheet" href="\.\/styles\/([\w.]+)"/g)].map((m) => m[1]);
+  const sheets = [...(await read('index.legacy.html')).matchAll(/<link rel="stylesheet" href="\.\/styles\/([\w.]+)"/g)].map((m) => m[1]);
   assert.deepEqual(sheets, ['tokens.css', 'main.css', 'components.css', 'polish.css', 'events.css', 'tactics.css', 'skills.css', 'expansion.css']);
 });
 

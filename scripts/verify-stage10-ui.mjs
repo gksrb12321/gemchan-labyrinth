@@ -9,7 +9,12 @@ import { mobPool } from '../src/engine/nodeGraph.js';
 import { gameSnapshot } from '../src/engine/save.js';
 
 const file = new URL('../dist/Gemchan-Stage10-UI.html', import.meta.url);
-const html = await readFile(file, 'utf8');
+const bundle = await readFile(file);
+for (const path of ['index.html', 'dist/index.html']) {
+  const entry = await readFile(new URL('../' + path, import.meta.url));
+  assert.ok(entry.equals(bundle), `${path} differs from dist/Gemchan-Stage10-UI.html. Run npm run build:stage10.`);
+}
+const html = bundle.toString('utf8');
 const js = html.match(/<script type="module">([\s\S]+?)<\/script>/)?.[1];
 assert.match(js, /yb\(\);\s*$/, 'Cannot locate Stage 10 UI startup');
 // Keep the compiled catalogue loader and combat code. Replace only the DOM startup call.

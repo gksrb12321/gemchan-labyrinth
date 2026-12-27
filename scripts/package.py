@@ -9,17 +9,24 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--out', type=Path, default=root/'dist')
 args = parser.parse_args()
 args.out.mkdir(exist_ok=True, parents=True)
-name = 'Gemchan-Stage9-Final'
-entry = args.out / (name+'.html')
+name = 'Gemchan-Stage10'
 archive = args.out / (name+'.zip')
-copyfile(root/'dist/index.html', entry)
-report = args.out/'VERIFICATION_FINAL.ko.md'
+built = root/'dist/Gemchan-Stage10-UI.html'
+if not (built.read_bytes() == (root/'index.html').read_bytes() == (root/'dist/index.html').read_bytes()):
+    raise SystemExit('Run npm run build:stage10 before packaging.')
+entry = args.out / built.name
+if built.resolve() != entry.resolve():
+    copyfile(built, entry)
+report = args.out/'STAGE10_PREMERGE_QA.ko.md'
 copyfile(root/'docs'/report.name,report)
 top = name + '/'
 with ZipFile(archive, 'w', ZIP_DEFLATED, compresslevel=8) as z:
     z.write(report, top+report.name)
     z.write(entry, top+entry.name)
-    z.writestr(top+'시작하기.txt', '젬쨩의 미궁도시 · Stage 9 Final\n\n압축을 풀고 Gemchan-Stage9-Final.html을 브라우저로 여세요.\n첫 출정은 특식 정찬을 예약하고 B1F 도전을 추천합니다.\n\n저장 이전과 실행 방법은 source/README.md에 있습니다.\n이번 변경과 테스트 결과는 VERIFICATION_FINAL.ko.md에서 확인하세요.\n'.encode('utf-8-sig'))
+    z.writestr(top+'시작하기.txt', (
+        f'젬쨩의 미궁도시 · Stage 10\n\n압축을 풀고 {entry.name}을 브라우저로 여세요.\n'
+        f'실행 방법은 source/README.md에, 전투와 화면 검증 결과는 {report.name}에 있습니다.\n'
+    ).encode('utf-8-sig'))
     for item in sorted(root.rglob('*')):
         path = item.relative_to(root)
         if path.parts[0].startswith('.') and path.parts[0] != '.gitignore': continue
