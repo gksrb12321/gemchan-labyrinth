@@ -12,6 +12,7 @@ import {
   hasGear,
   healingMultiplier,
   isActiveCurse,
+  isCursePenaltyActive,
   nextUid,
 } from './state.js';
 import { damageTarget } from './waves.js';
@@ -37,12 +38,26 @@ export const TELEGRAPH_INTENTS = new Set([
   'omega_mirror',
 ]);
 
-export function progressEngraving(ctx, engId, amount = 1) {
+export function partyEngravingHooks(state, data, hook) {
+  const entries = [];
+  for (const piece of getAllEquippedEngravings(state)) {
+    const db = data.engravingsById[piece.id];
+    if (!db?.partyOnly || !db.hooks.includes(hook)) continue;
+    const info = rankInfo(data,piece);
+    const bonus = {};
+    for (const key of Object.keys(info.benefit)) bonus[key] = Math.round(benefit(data,piece,key));
+    const cost = isCursePenaltyActive(state,data,piece) ? info.penalty : {};
+    entries.push({piece,db,bonus,cost});
+  }
+  return entries;
+}
+
+export function progressEngraving(ctx, engId, amount = 1, uid = null) {
   const { state, data, combat, addLog, emitGem } = ctx;
   for (const eng of getAllEquippedEngravings(state)) {
     const db = data.engravingsById[eng.id];
     if (!db || db.forbidden || db.mutated || db.tier === 'common' || !db.target || db.target <= 0) continue;
-    if (eng.id === engId && eng.state === 'active') {
+    if (eng.id === engId && (uid === null || uid === eng.uid) && eng.state === 'active') {
       eng.progress = (eng.progress || 0) + amount;
       if (eng.progress >= rankInfo(data,eng).target) {
         eng.state = 'overcome';

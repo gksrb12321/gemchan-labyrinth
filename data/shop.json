@@ -80,5 +80,107 @@
       "currency": "gold",
       "desc": "과부하 균열이 발생한 장비에 사용해 균열을 즉시 해제 (DEF -3 제거)"
     }
+  ],
+  "partyShopItems": [
+    {
+      "id": "shop_gp_brace",
+      "kind": "gear",
+      "name": "버팀 충각",
+      "cost": 140,
+      "currency": "gold",
+      "targetId": "gp_brace",
+      "unlockFloor": "B1F",
+      "desc": "출력 +6 · 내구 +3"
+    },
+    {
+      "id": "shop_gp_rivets",
+      "kind": "gear",
+      "name": "리벳 흉갑",
+      "cost": 155,
+      "currency": "gold",
+      "targetId": "gp_rivets",
+      "unlockFloor": "B1F",
+      "desc": "내구 +8 · HP +14"
+    },
+    {
+      "id": "shop_gp_anchor",
+      "kind": "gear",
+      "name": "닻사슬 팔찌",
+      "cost": 160,
+      "currency": "gold",
+      "targetId": "gp_anchor",
+      "unlockFloor": "B2F",
+      "desc": "내구 +4 · HP +7"
+    },
+    {
+      "id": "shop_gp_quaker",
+      "kind": "gear",
+      "name": "단층 망치",
+      "cost": 310,
+      "currency": "gold",
+      "targetId": "gp_quaker",
+      "unlockFloor": "B3F",
+      "desc": "출력 +10 · 내구 +5 · HP +4"
+    },
+    {
+      "id": "shop_gp_bulwark",
+      "kind": "gear",
+      "name": "빙벽 판금",
+      "cost": 340,
+      "currency": "gold",
+      "targetId": "gp_bulwark",
+      "unlockFloor": "B4F",
+      "desc": "내구 +11 · HP +20 · MP +4"
+    },
+    {
+      "id": "shop_gp_gyro",
+      "kind": "gear",
+      "name": "궤도 추",
+      "cost": 320,
+      "currency": "gold",
+      "targetId": "gp_gyro",
+      "unlockFloor": "B5F",
+      "desc": "민첩 +3 · 내구 +5 · HP +8"
+    },
+    {
+      "id": "shop_gp_tide",
+      "kind": "gear",
+      "name": "조수 방패창",
+      "cost": 600,
+      "currency": "gold",
+      "targetId": "gp_tide",
+      "unlockFloor": "B6F",
+      "desc": "출력 +13 · 민첩 +3 · 내구 +6"
+    },
+    {
+      "id": "shop_gp_kiln",
+      "kind": "gear",
+      "name": "용광로 중갑",
+      "cost": 650,
+      "currency": "gold",
+      "targetId": "gp_kiln",
+      "unlockFloor": "B7F",
+      "desc": "출력 +4 · 내구 +14 · HP +26"
+    },
+    {
+      "id": "shop_gp_vow",
+      "kind": "gear",
+      "name": "불침의 맹세",
+      "cost": 1120,
+      "currency": "gold",
+      "targetId": "gp_vow",
+      "unlockFloor": "B8F",
+      "desc": "민첩 +4 · 내구 +8 · HP +16 · MP +6"
+    },
+    {
+      "id": "shop_gp_atlas",
+      "kind": "gear",
+      "name": "천공을 떠받친 자",
+      "cost": 1250,
+      "currency": "gold",
+      "targetId": "gp_atlas",
+      "unlockFloor": "B9F",
+      "desc": "출력 +16 · 내구 +10 · HP +12 · MP +5"
+    }
   ]
 }

@@ -384,7 +384,7 @@ export function hasSkillBook(state, skillId) {
 
 export function grantSkillBook(state, skillId) {
   if (!Array.isArray(state.skillBooks)) state.skillBooks = [];
-  if (Array.isArray(state.unlockedSkills) && state.unlockedSkills.includes(skillId)) {
+  if (state.party?.some(m=>m.unlockedSkills.includes(skillId)) || state.unlockedSkills?.includes(skillId)) {
     return { added: false, reason: 'already_unlocked' };
   }
   if (state.skillBooks.includes(skillId)) {

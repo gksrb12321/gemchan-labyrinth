@@ -16,6 +16,16 @@
     {"id":"gp_training_plate","name":"훈련용 판금","slot":"armor","rarity":"일반","stats":{"maxHp":8,"def":4}},
     {"id":"core_quick","name":"가속 코어","slot":"core","rarity":"고급","stats":{"agi":3}},
     {"id":"core_guard","name":"수호 코어","slot":"core","rarity":"고급","stats":{"def":4}},
-    {"id":"core_flux","name":"순환 코어","slot":"core","rarity":"고급","stats":{"maxMp":8}}
+    {"id":"core_flux","name":"순환 코어","slot":"core","rarity":"고급","stats":{"maxMp":8}},
+    {"id":"core_scout","name":"초계 코어","slot":"core","rarity":"고급","stats":{"agi":2},"coreEffect":{"entryShield":5},"passive":"전투 시작 시 자신에게 방벽 +5","craftCost":{"metal":2,"shards":30}},
+    {"id":"core_barb","name":"가시 코어","slot":"core","rarity":"고급","stats":{"def":2},"coreEffect":{"reflect":3},"passive":"방벽으로 피해 흡수 시 3 반사 · 적 행동당 1회","craftCost":{"metal":2,"shards":30}},
+    {"id":"core_relay","name":"중계 코어","slot":"core","rarity":"희귀","stats":{"agi":3,"maxMp":4},"coreEffect":{"allyMp":3},"passive":"자신의 턴 시작 시 동료 MP +3","craftCost":{"metal":5,"shards":80}},
+    {"id":"core_induction","name":"유도 코어","slot":"core","rarity":"희귀","stats":{"def":3,"maxMp":4},"coreEffect":{"blockMp":3},"passive":"방벽으로 피해 흡수 시 MP +3 · 적 행동당 1회","craftCost":{"metal":5,"shards":80}},
+    {"id":"core_rampart","name":"성루 코어","slot":"core","rarity":"희귀","stats":{"def":3,"maxHp":5},"coreEffect":{"reflect":4,"tauntReflect":5},"passive":"방벽으로 피해 흡수 시 4 반사 · 자신이 도발 중이면 9 · 적 행동당 1회","craftCost":{"metal":5,"shards":80}},
+    {"id":"core_rhythm","name":"박동 코어","slot":"core","rarity":"영웅","stats":{"agi":5},"coreEffect":{"turnMp":2},"passive":"자신의 턴 시작 시 MP +2","craftCost":{"metal":9,"shards":160}},
+    {"id":"core_twin","name":"쌍성 코어","slot":"core","rarity":"영웅","stats":{"def":4},"coreEffect":{"entryPair":10},"passive":"전투 시작 시 두 명 모두 생존하면 각자 방벽 +10","craftCost":{"metal":9,"shards":160}},
+    {"id":"core_dynamo","name":"축전 코어","slot":"core","rarity":"영웅","stats":{"maxMp":10,"def":2},"coreEffect":{"turnMp":4},"passive":"자신의 턴 시작 시 MP +4","craftCost":{"metal":9,"shards":160}},
+    {"id":"core_bastion","name":"철옹성 코어","slot":"core","rarity":"전설","stats":{"def":6,"maxHp":10},"coreEffect":{"reflect":7,"tauntReflect":7},"passive":"방벽으로 피해 흡수 시 7 반사 · 자신이 도발 중이면 14 · 적 행동당 1회","craftCost":{"metal":14,"shards":300}},
+    {"id":"core_resonance","name":"공명 코어","slot":"core","rarity":"전설","stats":{"agi":5,"def":3},"coreEffect":{"pairMp":3},"passive":"자신의 턴 시작 시 두 명 모두 생존하면 각자 MP +3","craftCost":{"metal":14,"shards":300}}
   ]
 }

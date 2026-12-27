@@ -17,7 +17,7 @@ function storage() {
   return {getItem:k=>entries.get(k)??null,setItem:(k,v)=>entries.set(k,v),removeItem:k=>entries.delete(k)};
 }
 test('P1 catalogues retain 56 Gemchan skills and 103 original gear records',()=>{
-  assert.deepEqual([d.skills.length,d.gears.length,d.legacy.skills.length,d.legacy.gears.length],[60,108,56,103]);
+  assert.deepEqual([d.skills.length,d.gears.length,d.legacy.skills.length,d.legacy.gears.length],[72,128,56,103]);
   const s=fresh();
   assert.ok(!('hp' in s) && !('equipped' in s) && !('floorStates' in s));
   assert.equal(s.saveVersion,10);

@@ -53,13 +53,16 @@ test('Step 4 dialogues: dialogues.json loads all 59 keys and pickDialogue suppor
   assert.equal(pickDialogue(data, 'nonexistent_key', { fallback: 'FALLBACK' }), 'FALLBACK');
 });
 
-test('Step 4 shop, state & save migration: 10 supplies including 4 mana potions + stabilizer/suppressant, zero gear/engravings', () => {
-  assert.equal(data.shopItems.length, 10);
-  const kinds = new Set(data.shopItems.map((it) => it.kind));
+test('Step 4 shop, state & save migration: all 10 supplies preserved alongside 10 party gear items', () => {
+  const supplies = data.legacy.shopItems;
+  assert.equal(supplies.length, 10);
+  assert.deepEqual(data.shopItems.filter(item=>item.kind!=='gear'), supplies);
+  assert.equal(data.shopItems.filter(item=>item.kind==='gear').length, 10);
+  const kinds = new Set(supplies.map((it) => it.kind));
   for (const k of ['mana_potion', 'ether_ampoule', 'unstable_mana_drink', 'chant_elixir', 'stabilizer', 'suppressant']) {
     assert.ok(kinds.has(k), `shop.json must include ${k}`);
   }
-  for (const item of data.shopItems) {
+  for (const item of supplies) {
     assert.notEqual(item.kind, 'gear');
     assert.notEqual(item.kind, 'engraving');
   }

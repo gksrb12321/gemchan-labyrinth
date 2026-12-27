@@ -1,4 +1,4 @@
-import { benefit, rankOf } from './engravingEffects.js';
+import { benefit, rankOf, grantPartyEngraving } from './engravingEffects.js';
 /**
  * Appraisal, targeted gear relics, locks and dismantling.
  * - Primary 10,000-slot drop tables by explicit source (combat / chest / purple / event).
@@ -478,10 +478,18 @@ export function getAppraisalPoolForBucket(bucket, floorId, data) {
   const pool = basePool(bucket, floorId, data);
   const rarity = BUCKET_GEAR_RARITY[bucket];
   const floor = LOOT_FLOOR_ORDER.indexOf(floorId);
+  if (bucket === 'cursedEng' && floor >= 0) {
+    return pool.concat((data.engravings || []).filter(e =>
+      e.partyOnly && !e.mutated && LOOT_FLOOR_ORDER.includes(e.unlockFloor) && LOOT_FLOOR_ORDER.indexOf(e.unlockFloor) <= floor
+    ).map(e => e.id));
+  }
   if (!rarity || floor < 0) return pool;
-  const additions = (data.expansionGears || []).filter(g =>
-    g.rarity === rarity && data.gearsById[g.id]?.rarity === rarity &&
-    LOOT_FLOOR_ORDER.indexOf(g.unlockFloor) <= floor);
+  // Rolled relics and graded chests use the same floor-gated catalogue.
+  // The legacy data object omits party gear and keeps its original pools.
+  const additions = (data.gears ?? data.expansionGears ?? []).filter(g => {
+    const unlock = LOOT_FLOOR_ORDER.indexOf(g.unlockFloor);
+    return unlock >= 0 && unlock <= floor && g.rarity === rarity && data.gearsById[g.id]?.rarity === rarity;
+  });
   return pool.concat(additions.map(g => g.id));
 }
 
@@ -800,7 +808,7 @@ export function appraiseRelic(state, data, relicUid, rng = Math.random, choice =
     gear.uid=nextUid(state,'g');
     state.inventoryGear.push(gear);
     receipt.gearInfo = getGearInfo(gear,data);
-  } else {
+  } else if (!grantPartyEngraving(state, data, itemId)) {
     state.engravingsBag.push({ uid: nextUid(state, 'e'), id: itemId, state: 'active', progress: 0 });
   }
 

@@ -34,6 +34,7 @@ export function validateBookCatalog(data) {
         (!canBuyLesson(sk) && (!sk.requiresSkillBook || sk.learnCostShards !== 0)))) {
       throw new Error('스킬북 또는 수강료 오류 · ' + sk.id);
     }
+    if (sk.owner==='gptchan' && sk.unlockedByDefault && !sk.mastery) continue;
     const { levels, branchLevel, branches } = sk.mastery;
     if (levels.length !== 10 || branchLevel !== 5 || branches.map(b => b.id).join('') !== 'AB' ||
         !levels.every((step, i) => step.level === i + 1 && (i ? step.xp > levels[i - 1].xp : step.xp === 0)
@@ -62,7 +63,11 @@ export function getBindingProgress(state, skill) {
 }
 
 export function missingBook(state, skill) {
-  return !!bookInfo(skill) && !(state.party?.[0] ?? state).unlockedSkills.includes(skill.id) && !hasSkillBook(state, skill.id);
+  if (!bookInfo(skill) || hasSkillBook(state, skill.id)) return false;
+  const owner=skill.owner ?? 'gemchan';
+  const reader=state.party ? state.party.find(m=>m.id===owner) : state;
+  if (reader?.memberId && reader.memberId!==owner) return false;
+  return !!reader && !reader.unlockedSkills.includes(skill.id);
 }
 
 export function normalizeBooks(state, data) {
@@ -83,7 +88,7 @@ export function clearBookTracking(state, id) {
 }
 
 export function takeBook(state, skill) {
-  if (!bookInfo(skill) || !grantSkillBook(state, skill.id).added) return null;
+  if (!missingBook(state, skill) || !grantSkillBook(state, skill.id).added) return null;
   clearBookTracking(state, skill.id);
   return skill;
 }

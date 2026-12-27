@@ -20,7 +20,7 @@ const js = html.match(/<script type="module">([\s\S]+?)<\/script>/)?.[1];
 assert.match(js, /yb\(\);\s*$/, 'Cannot locate Stage 10 UI startup');
 // Keep the compiled catalogue loader and combat code. Replace only the DOM startup call.
 const game = runInNewContext(js.replaceAll('import.meta.url', JSON.stringify(file.href))
-  .replace(/yb\(\);\s*$/, `({ loadGameData:Td, createInitialState:sa, startRun:So,
+  .replace(/yb\(\);\s*$/, `({ ...S11, loadGameData:Td, createInitialState:sa, startRun:So,
     createPartyBattle:ss, scaleEnemy:Va, incoming:yt, preview:wr, applyAction:wu,
     renderCombat:Sg, readIntent:Ep, details:Fp, snapshot:Cl, actionLog:Ap })`),
   { URL, structuredClone, TextEncoder, TextDecoder }, { filename: file.pathname, timeout: 5000 });
@@ -30,6 +30,13 @@ const bundled = await game.loadGameData();
 const check = (actual, expected, label) => assert.deepEqual(structuredClone(actual), expected, label);
 check(bundled.enemyRules, data.enemyRules, 'enemy rules');
 check(bundled.skillsById, data.skillsById, 'skill catalogue');
+for (const key of ['gearsById','engravingsById','mutationRecipes','nodeEvents','heroes']) {
+  check(bundled[key], data[key], 'catalogue '+key);
+}
+check(bundled.shopItems.filter(item=>item.kind==='gear'),data.shopItems.filter(item=>item.kind==='gear'),'party shop');
+const newMap=game.createInitialState(bundled,{});
+assert.ok(game.startRun(newMap,bundled,'B1F',{seed:85}).ok);
+assert.equal(newMap.run.graph.nodes['B1F/1/2/1'].eventId,'rubble_watch');
 
 // Replay the reported retarget and check the actual HTML, not just the engine.
 function verifyCombatText() {
@@ -161,3 +168,36 @@ for (const floor of data.floorOrder) {
   }
 }
 console.log(`Stage 10 UI verified: ${scaled} scaled enemies, ${battles} B1–B3 battles, ${incoming} damage forecasts, ${previews} skill previews`);
+
+// Read and equip each non-starter on its actual owner using the portable API.
+// Compare the same command before and after advancing the initiative queue.
+const titles=Object.values(data.signatures).filter(sk=>sk.requiresSkillBook);
+assert.equal(titles.length,12);
+for (const {id,owner,target,name} of titles) {
+  const makeState=(engine,db)=>{
+    const s=engine.createInitialState(db,{});
+    s.skillBooks.push(id);
+    assert.ok(engine.useSkillBook(s,db,id).ok);
+    assert.ok(engine.equipSkill(s,db,owner,0,id).ok);
+    assert.ok(engine.startRun(s,db,'B1F',{seed:322}).ok);
+    assert.ok(engine.move(s,db,engine.nextNodes(s)[0].id,s.revision).ok);
+    assert.ok(engine.chooseOption(s,db,s.run.pending.receiptId,'fight',null,s.revision).ok);
+    if (owner==='gptchan') assert.ok(engine.applyAction(s,db,engine.commandFor(s,'end')).ok);
+    return s;
+  };
+  const s=makeState(source,data),ui=makeState(game,bundled);
+  assert.equal(s.run.battle.actor,owner);
+  const markup=game.renderCombat(ui,bundled,{skill:target==='ally'?id:null});
+  assert.ok(markup.includes(name),id+' missing from combat');
+  assert.doesNotMatch(markup,/NaN|undefined/);
+  const cmd=source.commandFor(s,'cast',id,target==='ally'?'gptchan':undefined);
+  const forecast=game.preview(ui,bundled,cmd);
+  assert.ok(forecast.valid,id+' '+forecast.reason);
+  check(forecast,expectedPreview(s,cmd),id+' preview');
+  const result=game.applyAction(ui,bundled,cmd);
+  assert.ok(result.ok);
+  check(result,source.applyAction(s,data,cmd),id+' cast');
+  check(ui.run,s.run,id+' turn');
+  check(ui.party,s.party,id+' party');
+}
+console.log('Stage 11 catalogues, map and 12 skill book loadouts, previews and casts verified.');

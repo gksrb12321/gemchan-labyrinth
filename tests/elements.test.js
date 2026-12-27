@@ -30,9 +30,9 @@ function fight(first, second, mobId = 'mirror_warden') {
   return ctx;
 }
 
-test('All 56 skills participate in the same five attack elements or two support roles', () => {
+test('All 60 Gemchan skills participate in the same five attack elements or two support roles', () => {
   const skills = Object.values(data.skillsById).filter(sk=>sk.owner==='gemchan');
-  assert.equal(skills.length, 56);
+  assert.equal(skills.length, 60);
   assert.equal(ELEMENT_COMBOS.length, 12);
   assert.deepEqual(new Set(skills.map(skillElement)),
     new Set(['fire','ice','poison','arcane','physical','utility','defense']));

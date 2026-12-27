@@ -10,6 +10,7 @@ import { RARITY_ORDER } from './appraiser.js';
 // The original spells keep their Lv.1 values. The same additive table format
 // as the extension covers attacks, wards, both buffs, and the zero-MP spell.
 export function baseSkillMastery(skill) {
+  const vanguard = skill.owner === 'gptchan';
   const thresholds = skill.ap === 2 ? [0,2,4,7,11,15,20,26,33,41] : [0,2,5,9,14,20,27,35,44,54];
   const [field, label, coefficient] = skill.kind === 'defense'
     ? ['shieldDefRatio', '보호막 내구 계수', 0.18]
@@ -20,12 +21,13 @@ export function baseSkillMastery(skill) {
   const levels = thresholds.map((xp, index) => {
     const level = index + 1;
     const bonus = level === 1 ? {} : { [field]: factor(index / 18), calcGain: Math.floor(index / 2) };
+    if (vanguard) delete bonus.calcGain;
     const row = { level, xp, bonus };
     if (level >= 5) {
       const rank = level >= 10 ? 3 : level >= 7 ? 2 : 1;
       const economy = skill.mp === 0 ? { mpRestore: rank }
         : rank >= 2 ? { mp: -Math.min(skill.ap, rank - 1) } : {};
-      row.branches = { A: { [field]: factor(rank / 3) }, B: { calcGain: rank, ...economy } };
+      row.branches = { A: { [field]: factor(rank / 3) }, B: vanguard ? { mp: -rank } : { calcGain: rank, ...economy } };
     }
     return row;
   });
@@ -34,7 +36,7 @@ export function baseSkillMastery(skill) {
     maxLevel: 10, branchLevel: 5, xpPerCast: 1, modifierMode: 'add_to_base', levels,
     branches: [
       { id: 'A', name: '정밀 조율', desc: `${label} +${amount}` },
-      { id: 'B', name: '마력 순환', desc: `연산 +3 · ${skill.mp ? 'MP 소모 −' + skill.ap : 'MP 회수 +3'}` },
+      { id: 'B', name: '마력 순환', desc: vanguard ? 'MP 소모 −3' : `연산 +3 · ${skill.mp ? 'MP 소모 −' + skill.ap : 'MP 회수 +3'}` },
     ],
   };
 }
@@ -42,7 +44,8 @@ export function baseSkillMastery(skill) {
 export function getSkillMastery(state, skill) {
   const spec = skill?.mastery;
   if (!spec) return null;
-  const saved = (state.party?.[0] ?? state).skillMastery?.[skill.id];
+  const owner = state.party?.find(m => m.id === (skill.owner ?? 'gemchan')) ?? state;
+  const saved = owner.skillMastery?.[skill.id];
   const maxXp = spec.levels.at(-1).xp;
   const xp = Number.isSafeInteger(saved?.xp) ? Math.max(0, Math.min(maxXp, saved.xp)) : 0;
   const index = spec.levels.findLastIndex((entry) => entry.xp <= xp);
@@ -70,7 +73,7 @@ export function normalizeSkillMastery(state, data) {
 
 export function selectSkillBranch(state, data, skillId, branchId) {
   if (state.party) {
-    const result=selectSkillBranch(memberView(state,'gemchan'),data,skillId,branchId);
+    const result=selectSkillBranch(memberView(state,data.skillsById[skillId]?.owner ?? 'gemchan'),data,skillId,branchId);
     return result.ok ? changed(state,result) : result;
   }
   if (state.inDungeon) return { ok: false, reason: 'in_dungeon' };
@@ -87,7 +90,7 @@ export function selectSkillBranch(state, data, skillId, branchId) {
 // The cumulative price matches the six grade tables at Lv.2, 5 and 10.
 // Credit XP already earned in this level before charging for the remainder.
 export function getSkillTrainingQuote(state, skill) {
-  if (state.party) state=memberView(state,'gemchan');
+  if (state.party) state=memberView(state,skill?.owner ?? 'gemchan');
   if (state.inDungeon || !skill?.mastery || !state.unlockedSkills?.includes(skill.id)) return null;
   const { xp, credit, current, next, branch } = getSkillMastery(state, skill);
   const grade = RARITY_ORDER.indexOf(skill.rarity);
@@ -105,7 +108,7 @@ export function getSkillTrainingQuote(state, skill) {
 
 export function trainSkill(state, data, skillId, expectedXp) {
   if (state.party) {
-    const result=trainSkill(memberView(state,'gemchan'),data,skillId,expectedXp);
+    const result=trainSkill(memberView(state,data.skillsById[skillId]?.owner ?? 'gemchan'),data,skillId,expectedXp);
     return result.ok ? changed(state,result) : result;
   }
   const skill = data.skillsById[skillId];

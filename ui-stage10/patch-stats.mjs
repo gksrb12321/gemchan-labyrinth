@@ -83,7 +83,5 @@ export function patchStats(html) {
   replace('Ul=e=>`${Number((e*100).toFixed(1))}%`', 'Ul=e=>`${Number((e*100).toFixed(2))}%`');
   replace('${Math.round(e.critChance*100)}%', '${Ul(e.critChance)}');
   replace('${Math.round(e.dodgeChance*100)}%', '${Ul(e.dodgeChance)}');
-  replace('agi:l("agi","회피율")', 'agi:l("agi","속도·회피율")');
-  replace('c.agi.impacts.push(', 'c.agi.impacts.push(d(`민첩 ${i.agi} → 기본 속도 ${i.spd}`),');
   return html;
 }

@@ -1,7 +1,10 @@
 /** One self-contained Stage 10 build for downloads, local hosting and GitHub Pages. */
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { transform } from 'esbuild';
-import { patchPartyEnemy } from '../ui-stage10/patch-party-enemy.mjs';
+import { bindEngine } from '../ui-stage10/bind-engine.mjs';
+import { patchBooks } from '../ui-stage10/patch-books.mjs';
+import { patchGear } from '../ui-stage10/patch-gear.mjs';
+import { patchEvents } from '../ui-stage10/patch-events.mjs';
 import { patchCombat } from '../ui-stage10/patch-combat.mjs';
 import { patchFusion } from '../ui-stage10/patch-fusion.mjs';
 import { patchStats } from '../ui-stage10/patch-stats.mjs';
@@ -13,17 +16,21 @@ const moduleTag = /<script type="module">globalThis\.GEMCHAN_DATA = (.*);\r?\n([
 const match = original.match(moduleTag);
 if (!match) throw Error('Missing Stage 10 data or module');
 
-// Preserve the UI edition's own shop descriptions and unrelated catalogues.
+// The UI edition explains the existing consumables in two-hero terminology.
 const data = JSON.parse(match[1]);
-for (const path of ['stage10/enemies.json', 'stage10/skills.json', 'skills.json']) {
-  if (!Object.hasOwn(data, path)) throw Error('Missing embedded catalogue: ' + path);
+const supplies = new Map(data['shop.json'].shopItems.map(item=>[item.id,item.desc]));
+for (const path of Object.keys(data)) {
   data[path] = JSON.parse(await readFile(file('data/' + path), 'utf8'));
 }
+for (const item of data['shop.json'].shopItems) if (supplies.has(item.id)) item.desc=supplies.get(item.id);
 const json = JSON.stringify(data).replaceAll('<', '\\u003c');
-const engine = await patchPartyEnemy(match[2]);
-const inline = `<script type="module">globalThis.GEMCHAN_DATA = ${json};\n${engine}</script>`;
+const {view, module:engine} = await bindEngine(match[2]);
+const inline = `<script type="module">globalThis.GEMCHAN_DATA = ${json};\n${view}</script>`;
 const base = patchUI(original.replace(moduleTag, () => inline));
-const html = patchFusion(patchStats(patchCombat(base)));
+const clarity = patchFusion(patchStats(patchCombat(base)));
+const patched = patchEvents(patchGear(patchBooks(clarity)));
+const html = patched.replace(moduleTag, (_,catalog,ui) =>
+  `<script type="module">globalThis.GEMCHAN_DATA = ${catalog};\n${engine}${ui}</script>`);
 
 // Parse the final module after the UI edits before replacing the last good build.
 const finalModule = html.match(moduleTag);

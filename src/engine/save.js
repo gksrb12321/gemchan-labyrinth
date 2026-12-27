@@ -51,7 +51,7 @@ function validateRun(s,d) {
   assert(p.receiptId===r.id+'/'+n.id && p.nodeId===n.id && !r.receipts[p.receiptId] &&
     p.stage===(b?'committed':'offered') && (p.event.id===n.eventId ||
       (n.kind==='battle' && p.event.id==='node_pursuer' && s.expedition.noise===3)));
-  validateEvent(p.event);
+  validateEvent(p.event,d);
   assert(JSON.stringify(p.event)===JSON.stringify(d.nodeEvents.byId[p.event.id]));
   if (!b) {
     assert([p.actor,p.roll,p.total,p.passed,p.choiceId].every(value=>value===null));

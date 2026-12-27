@@ -327,11 +327,11 @@ export function clampVitals(state, data) {
 // Combat uses the unrounded result. Only inspection needs the individual terms.
 export function getSkillBasePower(skill, stats, terms = null) {
   const shield = skill.kind === 'defense';
-  const atkRatio = shield ? skill.shieldAtkRatio || 0.9 : skill.atkRatio || 1;
+  const atkRatio = shield ? skill.shieldAtkRatio ?? 0.9 : skill.atkRatio ?? 1;
   const atk = stats.atk * atkRatio;
   terms?.push({ stat: 'atk', coefficient: atkRatio, amount: atk });
-  if (!shield) return atk;
-  const defRatio = skill.shieldDefRatio || 1.5;
+  if (!shield && !skill.defRatio) return atk;
+  const defRatio = shield ? skill.shieldDefRatio ?? 1.5 : skill.defRatio;
   const def = stats.def * defRatio;
   terms?.push({ stat: 'def', coefficient: defRatio, amount: def });
   return atk + def;
@@ -377,10 +377,10 @@ export function describeSkillStatScaling(skill, stats, data) {
   const hits = shield ? 0 : skill.hits || 1;
   const atk = coefficientText(terms[0].coefficient);
   let shortLabel = `출력 ×${atk}`;
-  if (shield) {
+  if (terms[1]) {
     const def = coefficientText(terms[1].coefficient);
     shortLabel += ` + 내구 ×${def}`;
-    detailLines.push(`출력 ${stats.atk} × ${atk} + 내구 ${stats.def} × ${def} = 보호막 ${base}`);
+    detailLines.push(`출력 ${stats.atk} × ${atk} + 내구 ${stats.def} × ${def} = ${shield?'보호막':'기본 피해'} ${base}`);
   } else {
     detailLines.push(`마력 출력 ${stats.atk} × ${atk} = 기본 ${base}`);
   }
@@ -407,7 +407,9 @@ export function describeSkillStatScaling(skill, stats, data) {
   }
   if (skill.critRefundAp) detailLines.push(`치명 시 AP +${skill.critRefundAp}`);
   if (skill.mpRestore) detailLines.push(`MP +${skill.mpRestore}`);
-  if (skill.barrierMult) detailLines.push(`적 보호막 또는 반사 결계 존재 시 ×${coefficientText(skill.barrierMult)}`);
+  if (skill.barrierMult) detailLines.push(skill.owner==='gptchan'
+    ? `적 보호막 피해 ×${coefficientText(skill.barrierMult)}`
+    : `적 보호막 또는 반사 결계 존재 시 ×${coefficientText(skill.barrierMult)}`);
   if (skill.applyEnemyPoison) detailLines.push(`적 독 +${skill.applyEnemyPoison}`);
   if (skill.applyEnemyBurn) {
     const bonus = skill.canOverclock ? ` · 오버클럭 시 +${skill.applyEnemyBurn * 2}` : '';
@@ -418,7 +420,8 @@ export function describeSkillStatScaling(skill, stats, data) {
   if (skill.cleanseChill) detailLines.push(`냉기 최대 ${skill.cleanseChill} 해제`);
   if (skill.nextTurnBonusAp) detailLines.push(`다음 턴 AP +${skill.nextTurnBonusAp} 예약, 중복 불가`);
   if (skill.guardFocus) detailLines.push('집중 보호 (이번 턴 1회)');
-  detailLines.push(`기본 연산 ${gauge}`);
+  if (skill.owner!=='gptchan') detailLines.push(`기본 연산 ${gauge}`);
+  if (skill.cd) detailLines.push(`재사용 대기 ${skill.cd}라운드`);
   if (skill.canOverclock) {
     const threshold = data.statsConfig?.combatConstants?.calcOverclockAt;
     if (!Number.isFinite(threshold) || !Number.isFinite(stats.overclockMultiplier)) return null;
@@ -501,7 +504,7 @@ function addSkillImpacts(byStat, skill, slotIndex, scaling, ap) {
   }
   const [output, defense] = scaling.terms;
   if (defense) {
-    const total = `${numberText(output.amount)} + ${numberText(defense.amount)} → 보호막 ${scaling.base}`;
+    const total = `${numberText(output.amount)} + ${numberText(defense.amount)} → ${scaling.effect==='shield'?'보호막':'기본 피해'} ${scaling.base}`;
     add('atk', `출력 ×${output.coefficient} · ${total}`);
     add('def', `내구 ×${defense.coefficient} · ${total}`);
   } else {
@@ -523,7 +526,7 @@ export function getStatInspectionData(state, data, hero) {
     ap: stat('ap', '턴 기본 행동력'),
     atk: stat('atk', '기본 피해·보호막'),
     calc: stat('calc', '치명타율'),
-    agi: stat('agi', '회피율'),
+    agi: stat('agi', f.spd==null?'회피율':'속도·회피율'),
     def: stat('def', '피격 배율·보호막'),
   };
   const resource = (text) => ({ kind: 'resource', text });
@@ -540,6 +543,7 @@ export function getStatInspectionData(state, data, hero) {
     return `${row.note} = +${percent(row.value)}p`;
   }
   byStat.calc.impacts.push(derived('crit', 'critChance', contribution(trace.critChance)));
+  if (f.spd!=null) byStat.agi.impacts.push(resource(`민첩 ${f.agi} → 기본 속도 ${f.spd}`));
   byStat.agi.impacts.push(derived('overclock_dodge', 'dodgeChance', contribution(trace.dodgeChance)));
   byStat.def.impacts.push(
     derived('incoming_ratio', 'defIncomingRatio', `유효 DEF ${trace.effectiveDef} · 방어 적용 피격률 ${percent(d.defIncomingRatio)}`),

@@ -785,6 +785,518 @@
       "rankText": {
         "optDesc": "전투 골드 획득 +{combatGoldPct}%"
       }
+    },
+    {
+      "id": "pair_banner",
+      "name": "전열의 깃발",
+      "mutated": false,
+      "optDesc": "파티가 도발에 성공하면 착용자 방벽 +8",
+      "curseDesc": "발동 시 MP −2",
+      "overcomeDesc": "도발 성공 8회",
+      "target": 8,
+      "hooks": [
+        "onPartyTaunt"
+      ],
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "파티가 도발에 성공하면 착용자 방벽 +{shield}",
+        "curseDesc": "발동 시 MP −{mpDrain}",
+        "overcomeDesc": "도발 성공 {target}회"
+      },
+      "partyOnly": true,
+      "unlockFloor": "B1F",
+      "scaling": {
+        "tier": "rare",
+        "benefitByRank": {
+          "shield": [
+            8,
+            10,
+            12
+          ]
+        },
+        "curseByRank": {
+          "mpDrain": [
+            2,
+            2,
+            3
+          ]
+        },
+        "targetByRank": [
+          8,
+          10,
+          13
+        ]
+      }
+    },
+    {
+      "id": "pair_riposte",
+      "name": "응수의 쇠못",
+      "mutated": false,
+      "optDesc": "도발 성공 시 고정 추가타 10",
+      "curseDesc": "발동 시 방벽 −4",
+      "overcomeDesc": "도발 성공 9회",
+      "target": 9,
+      "hooks": [
+        "onPartyTaunt"
+      ],
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "도발 성공 시 고정 추가타 {damage}",
+        "curseDesc": "발동 시 방벽 −{shieldDrain}",
+        "overcomeDesc": "도발 성공 {target}회"
+      },
+      "partyOnly": true,
+      "unlockFloor": "B3F",
+      "scaling": {
+        "tier": "rare",
+        "benefitByRank": {
+          "damage": [
+            10,
+            12,
+            15
+          ]
+        },
+        "curseByRank": {
+          "shieldDrain": [
+            4,
+            5,
+            5
+          ]
+        },
+        "targetByRank": [
+          9,
+          11,
+          14
+        ]
+      }
+    },
+    {
+      "id": "pair_wall",
+      "name": "겹방패",
+      "mutated": false,
+      "optDesc": "동료에게 방벽을 주거나 받으면 착용자 방벽 +6",
+      "curseDesc": "발동 시 MP −1",
+      "overcomeDesc": "동료 간 방벽 부여 8회",
+      "target": 8,
+      "hooks": [
+        "onPartyBarrier"
+      ],
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "동료에게 방벽을 주거나 받으면 착용자 방벽 +{shield}",
+        "curseDesc": "발동 시 MP −{mpDrain}",
+        "overcomeDesc": "동료 간 방벽 부여 {target}회"
+      },
+      "partyOnly": true,
+      "unlockFloor": "B1F",
+      "scaling": {
+        "tier": "rare",
+        "benefitByRank": {
+          "shield": [
+            6,
+            7,
+            9
+          ]
+        },
+        "curseByRank": {
+          "mpDrain": [
+            1,
+            2,
+            2
+          ]
+        },
+        "targetByRank": [
+          8,
+          10,
+          13
+        ]
+      }
+    },
+    {
+      "id": "pair_shelter",
+      "name": "마력 피난처",
+      "mutated": false,
+      "optDesc": "동료에게 방벽을 주거나 받으면 착용자 MP +3",
+      "curseDesc": "발동 시 위협도 +12",
+      "overcomeDesc": "동료 간 방벽 부여 8회",
+      "target": 8,
+      "hooks": [
+        "onPartyBarrier"
+      ],
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "동료에게 방벽을 주거나 받으면 착용자 MP +{mp}",
+        "curseDesc": "발동 시 위협도 +{threat}",
+        "overcomeDesc": "동료 간 방벽 부여 {target}회"
+      },
+      "partyOnly": true,
+      "unlockFloor": "B2F",
+      "scaling": {
+        "tier": "rare",
+        "benefitByRank": {
+          "mp": [
+            3,
+            4,
+            5
+          ]
+        },
+        "curseByRank": {
+          "threat": [
+            12,
+            13,
+            14
+          ]
+        },
+        "targetByRank": [
+          8,
+          10,
+          13
+        ]
+      }
+    },
+    {
+      "id": "pair_fracture",
+      "name": "단층 쐐기",
+      "mutated": false,
+      "optDesc": "표식을 균열로 바꾸면 적 자세 +7",
+      "curseDesc": "발동 시 MP −2",
+      "overcomeDesc": "표식 → 균열 전환 6회",
+      "target": 6,
+      "hooks": [
+        "onPartyBreach"
+      ],
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "표식을 균열로 바꾸면 적 자세 +{posture}",
+        "curseDesc": "발동 시 MP −{mpDrain}",
+        "overcomeDesc": "표식 → 균열 전환 {target}회"
+      },
+      "partyOnly": true,
+      "unlockFloor": "B2F",
+      "scaling": {
+        "tier": "rare",
+        "benefitByRank": {
+          "posture": [
+            7,
+            8,
+            10
+          ]
+        },
+        "curseByRank": {
+          "mpDrain": [
+            2,
+            2,
+            3
+          ]
+        },
+        "targetByRank": [
+          6,
+          8,
+          11
+        ]
+      }
+    },
+    {
+      "id": "pair_pulse",
+      "name": "균열 맥동",
+      "mutated": false,
+      "optDesc": "표식을 균열로 바꾸면 착용자 MP +5",
+      "curseDesc": "발동 시 위협도 +12",
+      "overcomeDesc": "표식 → 균열 전환 7회",
+      "target": 7,
+      "hooks": [
+        "onPartyBreach"
+      ],
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "표식을 균열로 바꾸면 착용자 MP +{mp}",
+        "curseDesc": "발동 시 위협도 +{threat}",
+        "overcomeDesc": "표식 → 균열 전환 {target}회"
+      },
+      "partyOnly": true,
+      "unlockFloor": "B4F",
+      "scaling": {
+        "tier": "rare",
+        "benefitByRank": {
+          "mp": [
+            5,
+            6,
+            7
+          ]
+        },
+        "curseByRank": {
+          "threat": [
+            12,
+            13,
+            14
+          ]
+        },
+        "targetByRank": [
+          7,
+          9,
+          12
+        ]
+      }
+    },
+    {
+      "id": "pair_vanguard",
+      "name": "선봉의 외투",
+      "mutated": false,
+      "optDesc": "적보다 SPD가 높으면 내 턴 시작 시 방벽 +5",
+      "curseDesc": "발동 시 MP −1",
+      "overcomeDesc": "적보다 높은 SPD로 행동 시작 12회",
+      "target": 12,
+      "hooks": [
+        "onPartySpeedLead"
+      ],
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "적보다 SPD가 높으면 내 턴 시작 시 방벽 +{shield}",
+        "curseDesc": "발동 시 MP −{mpDrain}",
+        "overcomeDesc": "적보다 높은 SPD로 행동 시작 {target}회"
+      },
+      "partyOnly": true,
+      "unlockFloor": "B3F",
+      "scaling": {
+        "tier": "rare",
+        "benefitByRank": {
+          "shield": [
+            5,
+            6,
+            7
+          ]
+        },
+        "curseByRank": {
+          "mpDrain": [
+            1,
+            1,
+            2
+          ]
+        },
+        "targetByRank": [
+          12,
+          14,
+          17
+        ]
+      }
+    },
+    {
+      "id": "pair_stride",
+      "name": "돌풍 걸음",
+      "mutated": false,
+      "optDesc": "적보다 SPD가 높으면 내 턴 시작 시 MP +2",
+      "curseDesc": "발동 시 위협도 +8",
+      "overcomeDesc": "적보다 높은 SPD로 행동 시작 12회",
+      "target": 12,
+      "hooks": [
+        "onPartySpeedLead"
+      ],
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "적보다 SPD가 높으면 내 턴 시작 시 MP +{mp}",
+        "curseDesc": "발동 시 위협도 +{threat}",
+        "overcomeDesc": "적보다 높은 SPD로 행동 시작 {target}회"
+      },
+      "partyOnly": true,
+      "unlockFloor": "B5F",
+      "scaling": {
+        "tier": "rare",
+        "benefitByRank": {
+          "mp": [
+            2,
+            3,
+            4
+          ]
+        },
+        "curseByRank": {
+          "threat": [
+            8,
+            9,
+            10
+          ]
+        },
+        "targetByRank": [
+          12,
+          14,
+          17
+        ]
+      }
+    },
+    {
+      "id": "pair_echo",
+      "name": "추격의 메아리",
+      "mutated": false,
+      "optDesc": "둘 다 명중하면 라운드당 한 번 고정 추가타 8",
+      "curseDesc": "발동 시 MP −2",
+      "overcomeDesc": "두 사람이 모두 명중한 라운드 10회",
+      "target": 10,
+      "hooks": [
+        "onPartyLink"
+      ],
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "둘 다 명중하면 라운드당 한 번 고정 추가타 {damage}",
+        "curseDesc": "발동 시 MP −{mpDrain}",
+        "overcomeDesc": "두 사람이 모두 명중한 라운드 {target}회"
+      },
+      "partyOnly": true,
+      "unlockFloor": "B4F",
+      "scaling": {
+        "tier": "rare",
+        "benefitByRank": {
+          "damage": [
+            8,
+            10,
+            12
+          ]
+        },
+        "curseByRank": {
+          "mpDrain": [
+            2,
+            2,
+            3
+          ]
+        },
+        "targetByRank": [
+          10,
+          12,
+          15
+        ]
+      }
+    },
+    {
+      "id": "pair_cross",
+      "name": "교차 파쇄",
+      "mutated": false,
+      "optDesc": "둘 다 명중하면 라운드당 한 번 적 자세 +5",
+      "curseDesc": "발동 시 위협도 +10",
+      "overcomeDesc": "두 사람이 모두 명중한 라운드 10회",
+      "target": 10,
+      "hooks": [
+        "onPartyLink"
+      ],
+      "tier": "rare",
+      "rankText": {
+        "optDesc": "둘 다 명중하면 라운드당 한 번 적 자세 +{posture}",
+        "curseDesc": "발동 시 위협도 +{threat}",
+        "overcomeDesc": "두 사람이 모두 명중한 라운드 {target}회"
+      },
+      "partyOnly": true,
+      "unlockFloor": "B5F",
+      "scaling": {
+        "tier": "rare",
+        "benefitByRank": {
+          "posture": [
+            5,
+            6,
+            7
+          ]
+        },
+        "curseByRank": {
+          "threat": [
+            10,
+            11,
+            12
+          ]
+        },
+        "targetByRank": [
+          10,
+          12,
+          15
+        ]
+      }
+    },
+    {
+      "id": "mut_bastion",
+      "name": "★ 불침 전선",
+      "mutated": true,
+      "optDesc": "파티가 도발에 성공하면 착용자 방벽 +10 · MP +3",
+      "curseDesc": "저주 승화 (페널티 없음)",
+      "overcomeDesc": "변이 완성",
+      "target": 1,
+      "hooks": [
+        "onPartyTaunt"
+      ],
+      "tier": "mutated",
+      "rankText": {
+        "optDesc": "파티가 도발에 성공하면 착용자 방벽 +{shield} · MP +{mp}",
+        "curseDesc": "저주 승화 (페널티 없음)",
+        "overcomeDesc": "변이 완성"
+      },
+      "partyOnly": true,
+      "promotionBenefits": {
+        "shield": 10,
+        "mp": 3
+      }
+    },
+    {
+      "id": "mut_relay",
+      "name": "★ 계전 방패",
+      "mutated": true,
+      "optDesc": "동료에게 방벽을 주거나 받으면 착용자 방벽 +8 · MP +3",
+      "curseDesc": "저주 승화 (페널티 없음)",
+      "overcomeDesc": "변이 완성",
+      "target": 1,
+      "hooks": [
+        "onPartyBarrier"
+      ],
+      "tier": "mutated",
+      "rankText": {
+        "optDesc": "동료에게 방벽을 주거나 받으면 착용자 방벽 +{shield} · MP +{mp}",
+        "curseDesc": "저주 승화 (페널티 없음)",
+        "overcomeDesc": "변이 완성"
+      },
+      "partyOnly": true,
+      "promotionBenefits": {
+        "shield": 8,
+        "mp": 3
+      }
+    },
+    {
+      "id": "mut_fault",
+      "name": "★ 단층 폭발",
+      "mutated": true,
+      "optDesc": "표식을 균열로 바꾸면 고정 추가타 12 · 적 자세 +8",
+      "curseDesc": "저주 승화 (페널티 없음)",
+      "overcomeDesc": "변이 완성",
+      "target": 1,
+      "hooks": [
+        "onPartyBreach"
+      ],
+      "tier": "mutated",
+      "rankText": {
+        "optDesc": "표식을 균열로 바꾸면 고정 추가타 {damage} · 적 자세 +{posture}",
+        "curseDesc": "저주 승화 (페널티 없음)",
+        "overcomeDesc": "변이 완성"
+      },
+      "partyOnly": true,
+      "promotionBenefits": {
+        "damage": 12,
+        "posture": 8
+      }
+    },
+    {
+      "id": "mut_duet",
+      "name": "★ 쌍성 추격",
+      "mutated": true,
+      "optDesc": "둘 다 명중하면 라운드당 한 번 고정 추가타 10 · MP +4",
+      "curseDesc": "저주 승화 (페널티 없음)",
+      "overcomeDesc": "변이 완성",
+      "target": 1,
+      "hooks": [
+        "onPartyLink"
+      ],
+      "tier": "mutated",
+      "rankText": {
+        "optDesc": "둘 다 명중하면 라운드당 한 번 고정 추가타 {damage} · MP +{mp}",
+        "curseDesc": "저주 승화 (페널티 없음)",
+        "overcomeDesc": "변이 완성"
+      },
+      "partyOnly": true,
+      "promotionBenefits": {
+        "damage": 10,
+        "mp": 4
+      }
     }
   ],
   "mutationRecipes": [
@@ -835,6 +1347,34 @@
       "a": "deaths_edge",
       "b": "glass_cannon",
       "result": "mut_zero_point"
+    },
+    {
+      "id": "rec_bastion",
+      "a": "pair_banner",
+      "b": "pair_shelter",
+      "result": "mut_bastion",
+      "partyOnly": true
+    },
+    {
+      "id": "rec_relay",
+      "a": "pair_wall",
+      "b": "pair_stride",
+      "result": "mut_relay",
+      "partyOnly": true
+    },
+    {
+      "id": "rec_fault",
+      "a": "pair_fracture",
+      "b": "pair_riposte",
+      "result": "mut_fault",
+      "partyOnly": true
+    },
+    {
+      "id": "rec_duet",
+      "a": "pair_echo",
+      "b": "pair_pulse",
+      "result": "mut_duet",
+      "partyOnly": true
     }
   ]
 }

@@ -34,7 +34,7 @@ function engrave(item, id, state = 'active') {
   return uid;
 }
 
-test('All 56 skills expose per-hit, combined shield or utility values and conditions', () => {
+test('All 60 Gemchan skills expose per-hit, combined shield or utility values and conditions', () => {
   const cases = {
     bolt: ['출력 ×1.0', 26, '오버클럭 ×1.6'],
     shield: ['출력 ×0.9 + 내구 ×1.5', 38, '집중 보호'],
@@ -52,6 +52,10 @@ test('All 56 skills expose per-hit, combined shield or utility values and condit
     phase_drain: ['출력 ×0.85 + 보호막 ×0.45', 22, '22.1 + 현재 보호막 × 0.45', 'MP +7'],
     disrupt_ray: ['출력 ×0.9', 23, '턴당 첫 유효 적중 시 적 게이지 −30'],
     flare_nova: ['출력 ×1.75', 46, '적 화상 +4'],
+    chain_mark: ['출력 ×0.62 ×2', 16, '16.12 → 16씩 2타', '표시 합 32'],
+    haste_formula: ['출력 ×0.7 + 내구 ×1.0', 28, '재사용 대기 1라운드'],
+    charged_veil: ['출력 ×0.95 + 내구 ×1.35', 38, '재사용 대기 2라운드'],
+    singularity: ['출력 ×2.15 + 연산 게이지 비례', 56, '55.9 × (1 + G/100 × 0.3)'],
   };
   for (const skill of data.skills.filter(sk=>sk.owner==='gemchan')) {
     const result = scale(skill.id);

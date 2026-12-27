@@ -122,8 +122,6 @@ export function patchCombat(html) {
   const css=readFileSync(new URL('./combat.css',import.meta.url),'utf8');
   replace('</head>',`<style>${css}</style>\n</head>`);
   replace('function Ep(e,n){',`const combatUI=(${combatFeedback.toString()})({name:D,stats:C,icon:w,pill:N});\nfunction Ep(e,n){`);
-  // Extend the portable preview with the actual threat from the same draft.
-  replace('shield:i.unit[d.id].shield,gauge:i.unit[d.id].gauge','shield:i.unit[d.id].shield,gauge:i.unit[d.id].gauge,threat:i.unit[d.id].threat');
   replace('a.map(p=>`−${p}`).join("/")','"HP "+i.map(id=>combatUI.loss(s[id])).join("/")');
   replace('${mg(r,t)}','${combatUI.reading(o)}${mg(r,t)}');
   replace('Z.map(d=>vg(e,n,d,c(d)))','Z.map(d=>{const cast=c(d);return cast?combatUI.guardOption(e,n,d,cast):vg(e,n,d,null)})');

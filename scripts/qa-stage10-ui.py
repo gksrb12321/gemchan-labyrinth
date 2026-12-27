@@ -14,6 +14,8 @@ from pathlib import Path
 import shutil
 
 from playwright.sync_api import sync_playwright
+from qa_stage11_books import check_books
+from qa_stage11_gear import check_gear
 
 
 VIEWPORTS = [(360, 800), (390, 844), (412, 915)]
@@ -40,6 +42,12 @@ LAYOUT = """() => {
     if (css.textOverflow === 'ellipsis' && css.overflowX === 'hidden') ellipses.push(name(e))
     else errors.push('horizontal overflow ' + name(e) + ' +' + diff)
   }
+  const strip = document.querySelector('.dialogue-strip')
+  const dialogue = strip?.getBoundingClientRect().height
+  if (dialogue !== 34 || getComputedStyle(strip.querySelector('.dialogue-text')).whiteSpace !== 'nowrap')
+    errors.push('expected a 34px single-line dialogue strip')
+  if (document.querySelector('img,canvas,video,image') || [...document.querySelectorAll('style')].some(s=>s.textContent.includes('url(data:image')))
+    errors.push('unexpected image asset')
   const combat = !!document.querySelector('.combat-wrap')
   const scroll = main.scrollHeight - main.clientHeight
   if (combat && (scroll > epsilon || main.scrollTop)) errors.push('combat scroll ' + scroll)
@@ -62,7 +70,7 @@ LAYOUT = """() => {
         !e.contains(document.elementFromPoint(r.left + r.width/2, (top + bottom)/2)))
       errors.push('covered ' + name(e))
   }
-  return {viewport:[innerWidth,innerHeight], overflowX, hits:hits.length, scroll, ellipses, errors}
+  return {viewport:[innerWidth,innerHeight], overflowX, dialogue, hits:hits.length, scroll, ellipses, errors}
 }"""
 
 
@@ -273,7 +281,8 @@ def run(browser, html, out, size, from_fixture, swarm_only=False):
         weapon = next(item for item in state["inventoryGear"] if item["uid"] == "g1")
         state["inventoryGear"].extend([dict(weapon, uid="g91", id="ux_storm_pike"),
                                        dict(weapon, uid="g40"), dict(weapon, uid="g41", enhance=3)])
-        for i, key in enumerate(["c_atk_1", "c_atk_1", "overload", "pain_circuit", "runaway_chant"]):
+        for i, key in enumerate(["c_atk_1", "c_atk_1", "overload", "pain_circuit", "runaway_chant",
+                                 "pair_banner", "pair_shelter"]):
             state["engravingsBag"].append(dict(id=key, uid=f"e{40+i}", rank=1, state="active", progress=0))
         page.evaluate("([key, s])=>localStorage.setItem(key, JSON.stringify(s))", [SAVE, state])
         page.reload()
@@ -332,6 +341,13 @@ def run(browser, html, out, size, from_fixture, swarm_only=False):
         tap(".fxn-confirm")
         require(any(item["id"] == "mut_perpetual" for item in save()["engravingsBag"]), "missing mutation")
 
+        tap(".fxn-card[data-action=synthesize-mut]")
+        pick("불침 전선")
+        require("전열의 깃발" in page.locator(".fxn-sheet").inner_text(), "wrong party ingredients")
+        check("party-mutation")
+        tap(".fxn-confirm")
+        require(any(item["id"] == "mut_bastion" for item in save()["engravingsBag"]), "missing party mutation")
+
     def retarget():
         restore("b1f-85")
         tap('.map-node.available[data-node-id="B1F/1/1/1"]')
@@ -369,6 +385,8 @@ def run(browser, html, out, size, from_fixture, swarm_only=False):
         equipment("inventory")
         tap("#nav-town")
         if from_fixture:
+            check_gear(page, SAVE, save, tap, check, require)
+            check_books(page, SAVE, save, tap, check, require)
             crafting()
             retarget()
             restore("b1f-85")
@@ -392,14 +410,32 @@ def run(browser, html, out, size, from_fixture, swarm_only=False):
         outcome = fight("B1F/1/1/1", "single")
         if from_fixture or outcome != "win":
             restore("b1f-85-won")
+            tap('.map-node.available[data-node-id="B1F/1/2/1"]')
+            require(save()["run"]["pending"]["event"]["id"] == "relay_gate", "wrong legacy event")
+            require(page.locator(".event-scene").inner_text() and page.locator(".hero-choice").count() == 2,
+                    "missing event text or hero choices")
+            check("event")
+            tap('[data-choice="crawl"]')
+            require(save()["run"]["phase"] == "chooseNode", "event did not resolve")
+            check("event-result")
+            # Use the new event for this same seed and lane while keeping the
+            # archived post-battle party, vitals and RNG state unchanged.
+            restore("b1f-85-won")
+            state = save()
+            state["run"]["graph"]["nodes"]["B1F/1/2/1"]["eventId"] = "rubble_watch"
+            page.evaluate("([k,s])=>localStorage.setItem(k,JSON.stringify(s))", [SAVE,state])
+            page.reload()
         tap('.map-node.available[data-node-id="B1F/1/2/1"]')
-        require(save()["run"]["pending"]["event"]["id"] == "relay_gate", "wrong event")
-        require(page.locator(".event-scene").inner_text() and page.locator(".hero-choice").count() == 2,
-                "missing event text or hero choices")
-        check("event")
-        tap('[data-choice="crawl"]')
-        require(save()["run"]["phase"] == "chooseNode", "event did not resolve")
-        check("event-result")
+        require(save()["run"]["pending"]["event"]["id"] == "rubble_watch", "missing new event")
+        choice = page.locator('[data-choice="decode"]').inner_text()
+        require(all(text in choice for text in ["젬쨩", "지피쨩", "보조", "MP", "초계 코어"]), choice)
+        check("party-event")
+        before = save()["party"][0]["mp"]
+        tap('[data-choice="decode"]')
+        result_state = save()
+        require(result_state["party"][0]["mp"] == before-8, "wrong actor cost")
+        require(result_state["inventoryGear"][-1]["id"] == "core_scout", "missing core reward")
+        check("party-event-result")
 
     page.route("**/*", intercept)
     page.on("pageerror", lambda err: errors.append(f"pageerror {err}"))

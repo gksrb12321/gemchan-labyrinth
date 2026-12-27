@@ -39,17 +39,18 @@ export function tryDropSkillBook(
   return huntBook(state, data, { floorId, tier, rng, guaranteed });
 }
 
-function gemLesson(state, data, skillId, apply) {
-  if (data.skillsById[skillId]?.owner==='gptchan') return fail('invalid_skill');
-  const result=apply(memberView(state,'gemchan'),data,skillId);
+function ownerLesson(state, data, skillId, apply) {
+  const owner=data.skillsById[skillId]?.owner ?? 'gemchan';
+  const result=apply(memberView(state,owner),data,skillId);
   return result.ok ? changed(state,result) : result;
 }
 
 export function useSkillBook(state, data, skillId) {
-  if (state?.party) return gemLesson(state,data,skillId,useSkillBook);
+  if (state?.party) return ownerLesson(state,data,skillId,useSkillBook);
   if (state?.inDungeon) return { ok: false, reason: 'in_dungeon' };
   const skill = data?.skillsById?.[skillId];
   if (!skill || skill.id !== skillId) return { ok: false, reason: 'unknown_skill' };
+  if (state?.memberId && skill.owner!==state.memberId) return fail('invalid_skill');
   if (!Array.isArray(state?.unlockedSkills)) return { ok: false, reason: 'invalid_state' };
   if (state.unlockedSkills.includes(skillId)) return { ok: false, reason: 'already_unlocked' };
   if (!skill.requiresSkillBook && !hasSkillBook(state, skillId)) return { ok: false, reason: 'not_skill_book' };
@@ -83,8 +84,8 @@ export function getVisibleDecodeSkills(state, data) {
 }
 
 export function getSkillLearnEligibility(state, data, skillId) {
-  if (state.party) state=memberView(state,'gemchan');
   const skill = data?.skillsById?.[skillId] || null;
+  if (state.party) state=memberView(state,skill?.owner ?? 'gemchan');
   if (!skill || skill.id !== skillId) {
     return {
       skill: null,
@@ -129,7 +130,8 @@ export function getSkillLearnEligibility(state, data, skillId) {
 }
 
 export function learnSkill(state, data, skillId) {
-  if (state?.party) return gemLesson(state,data,skillId,learnSkill);
+  if (data.skillsById[skillId]?.owner==='gptchan') return fail('invalid_skill');
+  if (state?.party) return ownerLesson(state,data,skillId,learnSkill);
   if (state?.inDungeon) {
     return {
       ok: false,
@@ -181,7 +183,7 @@ export function learnSkill(state, data, skillId) {
 }
 
 export function equipSkillToSlot(state, data, slotIndex, skillId) {
-  if (state?.party) return gemLesson(state,data,skillId,view=>equipSkillToSlot(view,data,slotIndex,skillId));
+  if (state?.party) return ownerLesson(state,data,skillId,view=>equipSkillToSlot(view,data,slotIndex,skillId));
   if (state?.inDungeon) {
     return {
       ok: false,
@@ -230,9 +232,9 @@ export function getLibrarySnapshot(state, data, hero='gemchan') {
   const unlockedSet = new Set(state.unlockedSkills);
   const equippedSet = new Set(state.equippedSkills);
   const { skills: locked, nextUnlockLv } = getVisibleDecodeSkills(state, data);
-  const skillBooks = (state.memberId==='gptchan' ? [] : state.skillBooks || [])
-    .map((id) => data.skillsById[id])
-    .filter(Boolean);
+  const skillBooks = (state.skillBooks || [])
+    .map(id => data.skillsById[id])
+    .filter(skill => skill && (!state.memberId || skill.owner===state.memberId));
 
   return {
     maxSlots: data.maxEquippedSkills || 4,

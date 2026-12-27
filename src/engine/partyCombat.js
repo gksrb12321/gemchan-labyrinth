@@ -8,10 +8,13 @@ import { getOrder, beginRound } from './turnOrder.js';
 import { effects, shield, roll, battleRng, gain } from './partyEffects.js';
 import { statuses, scaleEnemy, selectIntent, targetsOf, incoming, partyStats, addCondition, enemyShield } from './partyEnemy.js';
 import { quoteAction, perform } from './partySkills.js';
+import { triggerPartyEngravings } from './partyEngravings.js';
 import { waveFor, startWave, finishWaveTurn, wavePower } from './waves.js';
 import { createChaser, beginChaserTurn, afterChaserIntent } from './chasers.js';
 import { enemyDotRates } from './engravingCombat.js';
 import { settleBattle } from './nodeRun.js';
+import { enterCore, startCoreTurn, absorbWithCore } from './partyGear.js';
+import { reactToGuard } from './partySkillReactions.js';
 export { commandFor, quoteAction, ITEMS } from './partySkills.js';
 export { scaleEnemy, targetsOf, incoming } from './partyEnemy.js';
 
@@ -37,6 +40,7 @@ function enter(s,d,b) {
     const u=b.unit[m.id],st=getEffectiveStats(s,d,m.id);
     if (m.hp) {
       shield(u,st,ward+m.carryShield);
+      enterCore(s,d,b,m,st);
       if (m.id==='gemchan') {gain(u,calc+m.carryCalcGauge); u.focusGuard=!!(welcome||focus);}
       if (welcome) m.hp=Math.min(st.maxHp,m.hp+Math.round(st.maxHp*inn.bossEntryHealMaxHpPctOncePerRun/100));
     }
@@ -77,18 +81,21 @@ function checkOutcome(s,b) {
 }
 
 function notifyHit(s,d,b,id,hit,preview) {
-  const {u,m,fire,hurt,st}=effects(s,d,b,id,preview);
+  const x=effects(s,d,b,id,preview), {u,m,fire,hurt,st}=x;
   const a=hit.move;
   const dodged=hit.hits.length && roll(b,'hit',hit.dodgeBP,preview);
   if (dodged) fire('onDodge',{intent:a});
-  let lost=0;
+  let lost=0,absorbed=0;
   if (!dodged) for (const packet of hit.hits) {
     if (!m.hp) break;
     const block=Math.min(u.shield,packet.absorbed);
+    absorbed+=block;
     u.shield-=block;
     if (block && !u.shield) fire('onShieldBreak',{target:'player',amount:block});
     lost+=hurt(packet.incoming-block,'external_attack',block);
   }
+  if (m.hp && absorbed) absorbWithCore(s,d,b,x);
+  reactToGuard(s,d,b,id,hit,dodged,preview);
   if (!m.hp) return;
   if (lost && id==='gemchan') {
     if (!u.focusGuard) { gain(u,-30); u.fx.disrupted=1; }
@@ -223,6 +230,10 @@ function slotStart(s,d,b,preview) {
   const mp=m.mp;
   x.fire('onTurnStart',{turn:b.round});
   if (b.round===1) m.mp=mp;
+  if (slot.spd>b.order.find(entry=>entry.id==='enemy').spd) {
+    triggerPartyEngravings(s,d,b,x,'onPartySpeedLead',preview);
+  }
+  startCoreTurn(s,d,x);
   u.ap=Math.min(3,u.ap);
   b.phase='awaitInput';
 }
@@ -285,7 +296,7 @@ export function applyAction(s,d,cmd) {
   return changed(s,{outcome:b.outcome,actionSeq:b.actionSeq,...result});
 }
 
-export function preview(s,d,cmd) {
+export function preview(s,d,cmd,{details=false}={}) {
   const q=quoteAction(s,d,cmd);
   if (!q.ok) return {valid:false,reason:q.reason};
   const draft=gameSnapshot(s),b=draft.run.battle,i=b.intent;
@@ -301,5 +312,9 @@ export function preview(s,d,cmd) {
   return {valid:true,reason:null,actor:cmd.actor,target:q.target,cost:q.cost,enemyHpAfter:b.enemy.hp,
     auxHpAfter:b.enemy.wave?.aux??null,postureAfter:b.posture,responds:i.answeredBy===cmd.actor && !s.run.battle.intent.answeredBy,
     cancels:i.cancelled,targetBefore,targetAfter,intentSeq:i.seq,incoming:incomingByHero,nextOrder:nextOrder(draft,d),
+    ...(details && {enemyShieldAfter:b.enemy.shield,allies:Object.fromEntries(draft.party.map(m=>{
+      const {shield,gauge,threat}=b.unit[m.id];
+      return [m.id,{hp:m.hp,mp:m.mp,shield,gauge,threat}];
+    }))}),
     confirmationRequired:q.confirmationRequired,includesRoundEnd:false};
 }

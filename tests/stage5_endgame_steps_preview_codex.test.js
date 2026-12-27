@@ -82,11 +82,15 @@ test('Stage 5 Endgame catalog: 11 zones (B1F~B10F + EX), B9F/B10F/EX procedural 
   }
 });
 
-test('Farming-Only Policy: Shop sells ONLY expedition supplies (zero gear/engravings) and buffs carry into combat', () => {
-  assert.ok(data.shopItems.length >= 4);
-  for (const item of data.shopItems) {
+test('Legacy shop sells only expedition supplies, party shop adds floor-gated gear and buffs carry into combat', () => {
+  assert.ok(data.legacy.shopItems.length >= 4);
+  for (const item of data.legacy.shopItems) {
     assert.notEqual(item.kind, 'gear', `Shop must not sell gear (${item.id})`);
     assert.notEqual(item.kind, 'engraving', `Shop must not sell engravings (${item.id})`);
+  }
+  for (const item of data.shopItems) {
+    assert.notEqual(item.kind, 'engraving');
+    if (item.kind === 'gear') assert.equal(item.unlockFloor, data.gearsById[item.targetId].unlockFloor);
   }
 
   const state = createLegacyState(data);
