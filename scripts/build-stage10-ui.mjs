@@ -2,6 +2,9 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { transform } from 'esbuild';
 import { patchPartyEnemy } from '../ui-stage10/patch-party-enemy.mjs';
+import { patchCombat } from '../ui-stage10/patch-combat.mjs';
+import { patchFusion } from '../ui-stage10/patch-fusion.mjs';
+import { patchStats } from '../ui-stage10/patch-stats.mjs';
 import { patchUI } from '../ui-stage10/patch-ui.mjs';
 
 const file = path => new URL('../' + path, import.meta.url);
@@ -19,7 +22,8 @@ for (const path of ['stage10/enemies.json', 'stage10/skills.json', 'skills.json'
 const json = JSON.stringify(data).replaceAll('<', '\\u003c');
 const engine = await patchPartyEnemy(match[2]);
 const inline = `<script type="module">globalThis.GEMCHAN_DATA = ${json};\n${engine}</script>`;
-const html = await patchUI(original.replace(moduleTag, () => inline));
+const base = patchUI(original.replace(moduleTag, () => inline));
+const html = patchFusion(patchStats(patchCombat(base)));
 
 // Parse the final module after the UI edits before replacing the last good build.
 const finalModule = html.match(moduleTag);

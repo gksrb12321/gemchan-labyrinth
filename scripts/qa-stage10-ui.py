@@ -104,7 +104,7 @@ def run(browser, html, out, size, from_fixture, swarm_only=False):
 
     def restore(name):
         data = json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
-        # All three saves precede the node, so no earlier battle stats or
+        # All three map saves precede the node, so no earlier battle stats or
         # patterns can survive a balance change in the HTML under test.
         run = data[SAVE]["run"]
         require(run["phase"] == "chooseNode" and run["battle"] is None and run["pending"] is None,
@@ -266,12 +266,111 @@ def run(browser, html, out, size, from_fixture, swarm_only=False):
         check(name + "-win")
         return "win"
 
+    def crafting():
+        # Isolated browser save, restored to the original map immediately afterwards.
+        state = save()
+        state.update(gold=10000, shards=10000, catalysts=10, affixDust=5, metal=10, uidSeq=100)
+        weapon = next(item for item in state["inventoryGear"] if item["uid"] == "g1")
+        state["inventoryGear"].extend([dict(weapon, uid="g91", id="ux_storm_pike"),
+                                       dict(weapon, uid="g40"), dict(weapon, uid="g41", enhance=3)])
+        for i, key in enumerate(["c_atk_1", "c_atk_1", "overload", "pain_circuit", "runaway_chant"]):
+            state["engravingsBag"].append(dict(id=key, uid=f"e{40+i}", rank=1, state="active", progress=0))
+        page.evaluate("([key, s])=>localStorage.setItem(key, JSON.stringify(s))", [SAVE, state])
+        page.reload()
+        tap("#nav-inventory")
+        for hero in ("gemchan", "gptchan"):
+            tap(f'.hero-tab[data-hero="{hero}"]')
+            tap('[data-inspect-key="gear:g91"]')
+            check("weapon-" + hero)
+            tap('[data-inspect-tab="stats"]')
+            output = page.locator(".gear-outcomes")
+            output.scroll_into_view_if_needed()
+            require("현재 → 장착 후" in output.inner_text(), "missing effective stat comparison")
+            check("outcomes-" + hero)
+        tap("#nav-workshop")
+        tap("[data-sub=mutate]")
+        check("fusion-home")
+
+        def pick(label):
+            tap(f'.fxn-choice:has-text("{label}")')
+
+        def resources():
+            s = save()
+            return {k: s[k] for k in ("inventoryGear", "engravingsBag", "gold", "shards", "catalysts", "metal")}
+
+        before = resources()
+        tap(".fxn-card[data-action=open-fusion]")
+        pick("#g40")
+        pick("#g41")
+        check("gear-methods")
+        pick("강화 계승")
+        check("gear-result")
+        tap(".modal-nav")
+        require(resources() == before, "preview or back consumed a material")
+        pick("강화 계승")
+        tap(".fxn-confirm")
+        gear = {item["uid"]: item for item in save()["inventoryGear"]}
+        require(gear["g40"]["enhance"] == 3 and "g41" not in gear, "incorrect enhancement transfer")
+        tap(".fxn-card[data-action=promote-eng]")
+        pick("#e40")
+        pick("#e41")
+        check("promotion-result")
+        tap(".fxn-confirm")
+        pieces = {item["uid"]: item for item in save()["engravingsBag"]}
+        require(pieces["e40"]["rank"] == 2 and "e41" not in pieces, "incorrect engraving promotion")
+        before = resources()
+        tap(".fxn-card[data-action=fuse-forbidden]")
+        pick("적열")
+        require("저주" in page.locator(".fxn-sheet").inner_text(), "missing curse warning")
+        check("forbidden-result")
+        tap("#modal-close")
+        require(resources() == before, "cancelled fusion changed resources")
+        tap(".fxn-card[data-action=synthesize-mut]")
+        check("mutation-list")
+        pick("영구기관")
+        check("mutation-result")
+        tap(".fxn-confirm")
+        require(any(item["id"] == "mut_perpetual" for item in save()["engravingsBag"]), "missing mutation")
+
+    def retarget():
+        restore("b1f-85")
+        tap('.map-node.available[data-node-id="B1F/1/1/1"]')
+        tap('[data-choice="fight"]')
+        tap('[data-skill-id="burst"]')
+        tap('[data-action="battle-hold"]')
+        tap('[data-skill-id="shield"]')
+        check("guard-change")
+        option = '[data-action="battle-target"][data-target="gptchan"]'
+        require("표적 변경 → 젬쨩" in page.locator(option).inner_text(), "missing retarget warning")
+        tap(option)
+        require(page.locator(".intent-who").inner_text() == "젬쨩", "actual target differs")
+        check("guard-applied")
+        tap('[data-action="battle-enemy"]')
+        check("damage-details")
+        tap(".combat-help summary")
+        check("damage-help")
+        tap("#modal-close")
+
+        restore("b1f-85")
+        tap('.map-node.available[data-node-id="B1F/1/1/1"]')
+        tap('[data-choice="fight"]')
+        tap('[data-action="battle-hold"]')
+        tap('[data-skill-id="gp_wall"]')
+        tap('[data-action="battle-target"][data-target="gptchan"]')
+        wall = page.locator('[data-skill-id="gp_wall"]')
+        require(wall.is_disabled() and "재사용 대기" in wall.inner_text() and "R3" in wall.inner_text(),
+                "unable to read the wall's ready round")
+        check("cooldown")
+
+
     def explore():
         check("town")
         equipment("workshop")
         equipment("inventory")
         tap("#nav-town")
         if from_fixture:
+            crafting()
+            retarget()
             restore("b1f-85")
         else:
             # Control only the next map seed. Combat uses the game's own seeded RNG.

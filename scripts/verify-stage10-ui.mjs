@@ -6,6 +6,7 @@ import * as source from '../src/engine/stage10.js';
 import { createPartyBattle } from '../src/engine/partyCombat.js';
 import { perform } from '../src/engine/partySkills.js';
 import { mobPool } from '../src/engine/nodeGraph.js';
+import { fixture, start as arenaStart } from './party-bots.mjs';
 import { gameSnapshot } from '../src/engine/save.js';
 
 const file = new URL('../dist/Gemchan-Stage10-UI.html', import.meta.url);
@@ -20,7 +21,8 @@ assert.match(js, /yb\(\);\s*$/, 'Cannot locate Stage 10 UI startup');
 // Keep the compiled catalogue loader and combat code. Replace only the DOM startup call.
 const game = runInNewContext(js.replaceAll('import.meta.url', JSON.stringify(file.href))
   .replace(/yb\(\);\s*$/, `({ loadGameData:Td, createInitialState:sa, startRun:So,
-    createPartyBattle:ss, scaleEnemy:Va, incoming:yt, preview:wr, applyAction:wu })`),
+    createPartyBattle:ss, scaleEnemy:Va, incoming:yt, preview:wr, applyAction:wu,
+    renderCombat:Sg, readIntent:Ep, details:Fp, snapshot:Cl, actionLog:Ap })`),
   { URL, structuredClone, TextEncoder, TextDecoder }, { filename: file.pathname, timeout: 5000 });
 const data = await source.loadGameData();
 const bundled = await game.loadGameData();
@@ -28,6 +30,65 @@ const bundled = await game.loadGameData();
 const check = (actual, expected, label) => assert.deepEqual(structuredClone(actual), expected, label);
 check(bundled.enemyRules, data.enemyRules, 'enemy rules');
 check(bundled.skillsById, data.skillsById, 'skill catalogue');
+
+// Replay the reported retarget and check the actual HTML, not just the engine.
+function verifyCombatText() {
+  const arena = fixture(data, 'B1F');
+  const action = (s, ...args) => {
+    const cmd = source.commandFor(s, ...args);
+    const result = game.applyAction(s, arena.d, cmd);
+    assert.ok(result.ok, result.reason);
+  };
+  const text = markup => markup.replace(/<[^>]*>/g, '').replace(/\s+/g,' ').trim();
+  const render = (s, skill=null) => game.renderCombat(s, arena.d, {skill});
+  const aim = (s, id) => {
+    const option = render(s,'shield').split('data-target="'+id+'">')[1]?.split('</button>')[0];
+    assert.ok(option, 'Missing guard choice for '+id);
+    return text(option);
+  };
+
+  const s = arenaStart(arena,'shard_mole',1);
+  action(s,'cast','burst');
+  action(s,'hold');
+  const before = structuredClone(s);
+  const option = aim(s,'gptchan');
+  assert.match(option, /표적 변경 → 젬쨩/);
+  assert.match(option, /젬쨩 HP 80 → 0/);
+  assert.match(option, /젬쨩 위협 15 → 23/);
+  assert.match(aim(s,'gemchan'), /젬쨩 HP 80 → 30/);
+  check(s,before,'Rendering combat must be pure');
+  action(s,'cast','shield','gptchan');
+  const log = game.actionLog(game.snapshot(before),game.snapshot(s),'위상 결계');
+  assert.ok(log.some(entry=>entry.text.includes('지피쨩 → 젬쨩')));
+
+  const normal = arenaStart(arena,'goblin_raider',1);
+  action(normal,'cast','shield','gptchan');
+  const b = normal.run.battle;
+  const hit = source.incoming(normal,arena.d,b,'gptchan');
+  const shown = game.readIntent(normal,arena.d);
+  assert.equal(shown.value,'HP −'+hit.maxLoss);
+  assert.match(text(render(normal)), /흡수 38/);
+  assert.match(text(game.details(normal,arena.d)), /방어막 흡수 38/);
+  b.intent.snapshot.pierceShield = true;
+  assert.match(aim(normal,'gptchan'), /관통/);
+  b.unit.gptchan.shield = Math.floor(source.getEffectiveStats(normal,arena.d,'gptchan').maxHp*.6);
+  assert.match(aim(normal,'gptchan'), /방어막 한도/);
+  b.intent.target='all';
+  assert.match(aim(normal,'gemchan'),/전체 공격.*젬쨩 HP.*지피쨩 HP/);
+  b.intent.cancelled=true;
+  assert.match(aim(normal,'gemchan'), /공격 취소/);
+  assert.doesNotMatch(aim(normal,'gemchan'), /표적 변경/);
+
+  const gp = arenaStart(arena,'shard_mole',1);
+  action(gp,'end');
+  action(gp,'cast','gp_wall','gemchan');
+  assert.match(text(render(gp)),/재사용 대기 현재 R1 · R3에 가능/);
+  gp.run.battle.round++;
+  assert.match(text(render(gp)),/재사용 대기 다음 라운드 · R3에 가능/);
+  gp.run.battle.round++;
+  assert.doesNotMatch(text(render(gp)), /재사용 대기/);
+}
+verifyCombatText();
 
 let scaled = 0, battles = 0, incoming = 0, previews = 0;
 function start(engine, db, floor) {
@@ -49,8 +110,8 @@ function expectedPreview(state, cmd) {
   perform(draft, data, b, cmd, source.quoteAction(state, data, cmd), true);
   result.enemyShieldAfter = b.enemy.shield;
   result.allies = Object.fromEntries(draft.party.map(({ id, hp, mp }) => {
-    const { shield, gauge } = b.unit[id];
-    return [id, { hp, mp, shield, gauge }];
+    const { shield, gauge, threat } = b.unit[id];
+    return [id, { hp, mp, shield, gauge, threat }];
   }));
   return result;
 }

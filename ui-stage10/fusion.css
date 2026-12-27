@@ -1,0 +1,42 @@
+/* Compact, goal-first workshop and one review before a destructive action. */
+.fxn-home, .fxn-sheet {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.fxn-home .section-head { margin: 4px 0 0; }
+.fxn-home .muted, .fxn-note { color: var(--text-dim); font-size: 12px; }
+.fxn-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 8px;
+  min-height: 62px;
+  align-items: center;
+  padding: 10px 12px;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-align: left;
+  line-height: 1.45;
+}
+.fxn-card:is(:focus-visible,:active) { background: var(--s3); border-color: var(--line-strong); }
+.fxn-card strong { font-weight: 700; font-size: 14px; }
+.fxn-card span { color: var(--text-dim); font-size: 12px; grid-column: 1/-1; }
+.fxn-card b { grid-area: 1 / 2; color: var(--cyan); font-size: 11px; text-align: right; }
+.fxn-card.loss strong { color: var(--crimson); }
+.fxn-sheet { padding: 10px; border: 1px solid var(--line); background: var(--shell); border-radius: var(--radius-sm); }
+.fxn-row { display: grid; grid-template-columns: 60px minmax(0,1fr); gap: 6px; align-items: start; }
+.fxn-row b { color: var(--text); text-align: right; font-weight: 600; }
+.fxn-note { white-space: pre-line; line-height: 1.55; }
+.fxn-sheet .focus { color: var(--text); }
+.fxn-row.loss b, .fxn-note.loss { color: var(--crimson); }
+.fxn-row.gain b { color: var(--emerald); }
+.btn.fxn-choice, .btn.fxn-confirm { min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: keep-all; }
+.btn.fxn-confirm { min-height: 44px; }
+.btn.fxn-choice.pack-choice span { font-size: 12px; }
+.btn.fxn-choice.pack-choice:disabled { opacity: .65; }
