@@ -288,6 +288,9 @@ export function buyShopItem(state, data, shopItemId) {
   const item = data.shopById?.[shopItemId];
   if (!item) return { ok: false, reason: 'unknown_item' };
   if (!VALID_SHOP_KINDS.has(item.kind)) return { ok: false, reason: 'invalid_kind' };
+  if (item.unlockFloor && !isFloorUnlocked(state,item.unlockFloor)) {
+    return {ok:false,reason:'floor_locked',gem:{mood:'annoyed',text:item.unlockFloor+' 개방 후 구매할 수 있어.'}};
+  }
 
   const curKey = item.currency === 'shards' ? 'shards' : 'gold';
   if ((state[curKey] || 0) < item.cost) {

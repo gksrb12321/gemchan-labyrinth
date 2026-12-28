@@ -12,6 +12,7 @@ import { chaserDefense, chaserPower, chaserHold, holdOffChaser } from './chasers
 import { effects, roll, shield, posture, addThreat, gain } from './partyEffects.js';
 import { scheduleSpeedEffect } from './turnOrder.js';
 import { mitigate } from './partyEnemy.js';
+import { triggerPartyEngravings, onPartyStrike } from './partyEngravings.js';
 
 export const ITEMS={potion:'potions',mana_potion:'manaPotions',ether_ampoule:'etherAmpoules',
   antidote:'antidotes',chant_elixir:'chantElixirs',unstable_mana_drink:'unstableManaDrinks'};
@@ -37,7 +38,7 @@ export function quoteAction(s,d,cmd) {
       if (u.readyAt[id]>b.round) return fail('cooldown');
       if (u.fx.silence && (chant || base.kind==='magic')) return fail('silenced');
       if (u.legacy.frozen===id) return fail('frozen');
-      if (id==='gp_call' && (b.intent.cancelled || b.intent.target!=='threat')) return fail('cannot_taunt');
+      if ((id==='gp_call' || base.taunt) && (b.intent.cancelled || b.intent.target!=='threat')) return fail('cannot_taunt');
       if (base.target==='ally') {
         if (!member(s,target)?.hp) return fail('invalid_target');
       } else {
@@ -87,8 +88,8 @@ function strike(s,d,b,q,x,combo,clock,preview) {
   const kind=sk.kind==='magic' && convertsMagic(ctx.state)?'physical':sk.kind;
   const spell=kind==='magic', chant=q.cost.hp>0;
   const mark=b.mark?.kind;
-  const breach=sk.id==='burst' && mark==='breach';
-  const arcane=['gp_bash','gp_finish'].includes(sk.id) && mark==='arcane';
+  const breach=['burst','singularity'].includes(sk.id) && mark==='breach';
+  const arcane=['gp_bash','gp_finish','gp_quake','gp_crush'].includes(sk.id) && mark==='arcane';
   const opts={baseAp:sk.ap,overclock:clock,element:sk.element};
   const bonus=modifyEngravedHit(ctx,st,opts,{isSpell:spell,isTelegraphed:b.intent.heavy},1);
   let base=st.atk*sk.atkRatio+st.def*(sk.defRatio||0);
@@ -152,7 +153,12 @@ function strike(s,d,b,q,x,combo,clock,preview) {
     m.mp=Math.min(st.maxMp,m.mp+3);
   }
   if (arcane && sk.id==='gp_finish' && s.party[0].hp) gain(b.unit.gemchan,15);
-  if (['bolt','gp_bash'].includes(sk.id)) b.mark={kind:sk.id==='bolt'?'arcane':'breach',throughRound:b.round+1};
+  if (sk.id==='gp_quake') scheduleSpeedEffect(b,'enemy','slow');
+  if (['bolt','chain_mark'].includes(sk.id)) b.mark={kind:'arcane',throughRound:b.round+1};
+  if (sk.id==='gp_bash' || (arcane && ['gp_quake','gp_crush'].includes(sk.id))) {
+    b.mark={kind:'breach',throughRound:b.round+1};
+  }
+  if (arcane && sk.id==='gp_crush') return {landed,extra:14};
   return {landed,extra:breach?12:arcane && sk.id==='gp_bash'?10:0};
 }
 
@@ -168,6 +174,7 @@ function cast(s,d,b,q,x,preview) {
   if (chant) {u.chantUsed=true;hurt(q.cost.hp,'self_curse');}
   fire('onSkillCast',{skill:sk,mpSpent:q.cost.mp,apPaid:q.cost.ap,isOverclock:clock});
   if (!m.hp) return;
+  const previousMark=b.mark?.kind;
   let landed=true,extra=0;
   const role=sk.kind==='magic' && sk.ap>=2?'burst':sk.kind;
   const token=m.id+'/'+sk.id;
@@ -177,14 +184,34 @@ function cast(s,d,b,q,x,preview) {
   if (attack(sk)) ({landed,extra}=strike(s,d,b,q,x,combo,clock,preview));
   if (sk.kind==='defense') {
     l.guarded=true;
+    const partner=b.unit[m.id==='gemchan'?'gptchan':'gemchan'];
+    const oldShield=partner.shield,oldTaunt=i.tauntBy;
     const target=b.unit[q.target];
     const raw=(st.atk*sk.shieldAtkRatio+st.def*sk.shieldDefRatio)*(combo.shield||1)*(l.axiom==='transparent_guard'?1.25:1);
-    const points=gainFromShields(ctx.state,d,Math.round(raw));
+    const charged=sk.id==='charged_veil' && u.gauge>=50;
+    const points=gainFromShields(ctx.state,d,Math.round(raw*(charged?1.5:1)));
     let total=shield(target,getEffectiveStats(s,d,q.target),points);
     if (sk.id==='gp_wall' && m.id!==q.target) total+=shield(u,st,points*.4);
-    if (sk.id==='gp_call') {addThreat(u,60); i.tauntBy=m.id;}
+    if (sk.id==='gp_call' || sk.taunt) {addThreat(u,60); i.tauntBy=m.id;}
+    if (sk.counterDefRatio) u.legacy.counterSeq=i.seq;
+    if (sk.id==='gp_absorb') {
+      const recipient=member(s,q.target);
+      recipient.mp=Math.min(getEffectiveStats(s,d,q.target).maxMp,recipient.mp+Math.min(5,Math.floor(total/5)));
+    }
+    if (sk.id==='gp_regroup') {
+      for (const unit of Object.values(b.unit)) Object.assign(unit.fx,{poison:0,burn:0});
+    }
+    if (sk.id==='gp_link' && member(s,'gemchan').hp) {
+      total+=shield(b.unit.gemchan,getEffectiveStats(s,d,'gemchan'),points*.7);
+    }
+    if (sk.id==='haste_formula') scheduleSpeedEffect(b,q.target,'haste');
+    if (sk.id==='charged_veil') u.focusGuard=true;
     if (sk.guardFocus) target.focusGuard=true;
     addThreat(u,total/5);
+    if (partner.shield>oldShield) triggerPartyEngravings(s,d,b,x,'onPartyBarrier',preview);
+    if (!oldTaunt && i.tauntBy===m.id && !i.cancelled && i.target==='threat') {
+      triggerPartyEngravings(s,d,b,x,'onPartyTaunt',preview);
+    }
   }
   const reply=landed && !i.cancelled && !i.answeredBy && role===i.answer;
   if (reply) i.answeredBy=m.id;
@@ -209,6 +236,7 @@ function cast(s,d,b,q,x,preview) {
     u.lastSkill=sk.id;
     combat.lastComboId=combo.id??null;
   }
+  if (landed && attack(sk)) onPartyStrike(s,d,b,x,previousMark,preview);
   gainSkillMastery(ctx.state,sk,combat);
 }
 

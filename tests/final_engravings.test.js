@@ -42,8 +42,9 @@ const fight = name => encounter(equipped(e('ff_'+name,'ff')));
 const hit = ctx => dealEnemyDamage(ctx,100,{kind:'magic',baseAp:2},0);
 const close = (v,w) => assert.ok(Math.abs(v-w)<1e-6,v+' ≠ '+w);
 
-test('44 originals promote twice by UID with exact costs, progress, rank table, fixed AP and limits',()=>{
-  assert.equal(data.engravings.length,44);
+test('44 originals and 14 party engravings promote twice by UID with exact costs, progress, rank table, fixed AP and limits',()=>{
+  assert.equal(data.engravings.filter(e=>!e.partyOnly).length,44);
+  assert.equal(data.engravings.filter(e=>e.partyOnly).length,14);
   for (const db of data.engravings) {
     const id=db.id;
     const base = {...e(id,'base',1,db.mutated?'overcome':'active'),progress:1};

@@ -26,7 +26,7 @@ export function startRun(s,d,floorId,{seed=generateRandomSeed(),contracts=[],exp
   const reason=validateContracts(s,floorId,active);
   if (reason) return fail(reason);
   if (!seed || (seed>>>0)!==seed) return fail('invalid_seed');
-  const graph=generateNodeGraph(d,floorId,seed,s.exDepth);
+  const graph=generateNodeGraph(d,floorId,seed,s.exDepth,s.run?.evidence.events);
   if (!s.run) {
     beginExpedition(s);
     const menu=innMenu(s);
@@ -148,7 +148,7 @@ function rewards(s,d,b) {
     evidence(s,'ambush');
     s.expedition.noise=0;s.expedition.pursuerDefeated=true;
     if (b.legacy.chaser) grantChaserRewards({state:gem,data:d,rng},hunter,relic);
-  } else tryDropSkillBook(gem,d,{floorId:f,mobId,tier:grade,source:'combat',rng});
+  } else tryDropSkillBook(s,d,{floorId:f,mobId,tier:grade,source:'combat',rng});
   x.fire('onKill',{enemy:e,goldGained:gold,shardsGained:shards,droppedRelic:!!relic});
   for (const m of s.party) {
     m.exp+=e.exp;
@@ -172,11 +172,11 @@ export function settleBattle(s,d) {
   }
   if (b?.phase!=='settled' || !b.outcome || a.receiptId!==r.pending?.receiptId ||
       a.nodeId!==r.current || r.receipts[a.receiptId]) return fail('stale_action');
-  if (b.outcome!=='flee') settleLibraryMastery(effects(s,d,b,'gemchan').ctx);
+  if (b.outcome!=='flee') for (const m of s.party) settleLibraryMastery(effects(s,d,b,m.id).ctx);
   if (b.outcome!=='win') {goHome(s,d,b.outcome);return {};}
   const loot=rewards(s,d,b);
   applyEffects(s,d,r.pending.actor,a.win);
-  const chest=a.chestPlan && awardNodeChest(memberView(s,'gemchan'),d,a.chestPlan);
+  const chest=a.chestPlan && awardNodeChest(s,d,a.chestPlan);
   finish(s,'win',!!chest);
   return {loot,chest,text:a.winText};
 }
@@ -195,7 +195,7 @@ function choose(s,d,choiceId,actor,options) {
     if (!q.ok) return q;
     plan=payNodeChest(s,d,n,q,derive(n.seed,'loot',p.receiptId));
     if (!plan.guardMobId) {
-      feedback.chest=awardNodeChest(memberView(s,'gemchan'),d,plan);
+      feedback.chest=awardNodeChest(s,d,plan);
       finish(s,'chest',true);
       return feedback;
     }

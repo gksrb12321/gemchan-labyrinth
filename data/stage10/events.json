@@ -1502,6 +1502,1645 @@
         }
       ],
       "version": 1
+    },
+    {
+      "id": "blind_loom",
+      "version": 1,
+      "title": "눈먼 직조기",
+      "scene": "날실이 쇠창살처럼 길을 막는다. 젬쨩 “빈 칸이 두 줄마다 바뀌어.” 지피쨩 “베틀을 세우면 잠깐은 벌어질 거야.”",
+      "choices": [
+        {
+          "id": "decode",
+          "label": "북을 낚아채기",
+          "actor": "gemchan",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 4
+            }
+          ],
+          "check": {
+            "stat": "agi",
+            "baseDC": 12,
+            "assist": "def"
+          },
+          "success": {
+            "text": "북 안에 실 대신 은화가 감겨 있다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "gold",
+                "amount": {
+                  "base": 30,
+                  "perFloor": 6
+                }
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "손등을 날실에 베였다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 7
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "brace",
+          "label": "베틀에 방패 끼우기",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "hp",
+              "n": 9
+            }
+          ],
+          "check": {
+            "stat": "def",
+            "baseDC": 14,
+            "assist": "calc"
+          },
+          "success": {
+            "text": "팽팽한 실이 두 방패를 꿰맸다.",
+            "effects": [
+              {
+                "op": "carryShield",
+                "who": "eachUp",
+                "n": 13
+              },
+              {
+                "op": "evidence",
+                "key": "buff"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "베틀의 이가 부러져 튀었다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 2
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "leave",
+          "label": "실이 풀릴 때까지 기다리기",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "둘은 흔적을 남기지 않고 지나갔다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
+    },
+    {
+      "id": "split_paybox",
+      "version": 1,
+      "title": "둘로 갈라진 금고",
+      "scene": "두 자물쇠 사이의 모래가 줄어든다. 지피쨩 “한쪽만 열면 나머지는 떨어져.” 젬쨩 “왼쪽엔 약병, 오른쪽엔 돌이야.”",
+      "choices": [
+        {
+          "id": "decode",
+          "label": "왼쪽 암호 풀기",
+          "actor": "gemchan",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 5
+            }
+          ],
+          "check": {
+            "stat": "calc",
+            "baseDC": 14,
+            "assist": "atk"
+          },
+          "success": {
+            "text": "금고 바닥에서 초록 병을 꺼냈다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "potions",
+                "amount": 1
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "빈 약병이 계단을 굴러간다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 1
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "brace",
+          "label": "오른쪽 경첩 내리치기",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "hp",
+              "n": 7
+            }
+          ],
+          "check": {
+            "stat": "atk",
+            "baseDC": 13,
+            "assist": "agi"
+          },
+          "success": {
+            "text": "한 손 가득 강화석을 받았다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "stones",
+                "amount": 3
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "금고가 추락해 잠든 적을 깨웠다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 1
+              }
+            ],
+            "fight": {
+              "pool": "normal",
+              "opener": "ambush",
+              "win": [
+                {
+                  "op": "give",
+                  "key": "stones",
+                  "amount": 1
+                }
+              ],
+              "winText": "추격을 따돌리고 강화석 한 개를 건졌다."
+            }
+          }
+        },
+        {
+          "id": "leave",
+          "label": "양쪽 모두 놓아 보내기",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "둘은 흔적을 남기지 않고 지나갔다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
+    },
+    {
+      "id": "red_standard",
+      "version": 1,
+      "title": "핏빛 군기",
+      "scene": "흩어진 갑옷이 깃대를 향해 기어간다. 지피쨩 “저걸 뽑으면 내 쪽으로 몰리겠지?” 젬쨩 “그 전에 매듭을 끊을게.”",
+      "choices": [
+        {
+          "id": "decode",
+          "label": "결속 매듭을 풀어내기",
+          "actor": "gemchan",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 6
+            }
+          ],
+          "check": {
+            "stat": "calc",
+            "baseDC": 14,
+            "assist": "def"
+          },
+          "success": {
+            "text": "갑옷이 반짝이는 조각으로 풀렸다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "shards",
+                "amount": {
+                  "base": 18,
+                  "perFloor": 3
+                }
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "주문이 튕겨 두 사람을 스쳤다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "eachUp",
+                "pct": 5
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "brace",
+          "label": "군기를 붙들고 버티기",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "hp",
+              "n": 15
+            }
+          ],
+          "check": {
+            "stat": "def",
+            "baseDC": 16,
+            "assist": "calc"
+          },
+          "success": {
+            "text": "깃폭에서 작은 각인을 떼었다.",
+            "effects": [
+              {
+                "op": "award",
+                "kind": "engraving",
+                "id": "pair_banner"
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "갑옷이 한꺼번에 일어났다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 1
+              }
+            ],
+            "fight": {
+              "pool": "normal",
+              "opener": "ambush",
+              "win": [
+                {
+                  "op": "give",
+                  "key": "stones",
+                  "amount": 1
+                }
+              ],
+              "winText": "추격을 따돌리고 강화석 한 개를 건졌다."
+            }
+          }
+        },
+        {
+          "id": "leave",
+          "label": "군기 아래로 몸을 낮추기",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "둘은 흔적을 남기지 않고 지나갔다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
+    },
+    {
+      "id": "glass_siphon",
+      "version": 1,
+      "title": "역류하는 유리관",
+      "scene": "유리관에 남은 푸른 물이 빠르게 솟는다. 젬쨩 “물이 돌아오기 직전에 받아야 해.” 지피쨩 “아래쪽을 막아서 압력을 풀까?”",
+      "choices": [
+        {
+          "id": "decode",
+          "label": "역류 직전 병을 바꾸기",
+          "actor": "gemchan",
+          "costs": [
+            {
+              "key": "hp",
+              "n": 6
+            }
+          ],
+          "check": {
+            "stat": "agi",
+            "baseDC": 13,
+            "assist": "atk"
+          },
+          "success": {
+            "text": "맑은 마력이 병을 가득 채웠다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "manaPotions",
+                "amount": 1
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "관이 터져 어깨를 찔렀다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 6
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "brace",
+          "label": "배출구를 방패로 막기",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "shards",
+              "n": 8
+            }
+          ],
+          "check": {
+            "stat": "def",
+            "baseDC": 13,
+            "assist": "calc"
+          },
+          "success": {
+            "text": "새어 나온 김이 일행에게 스몄다.",
+            "effects": [
+              {
+                "op": "restoreMpPct",
+                "who": "eachUp",
+                "pct": 26
+              },
+              {
+                "op": "evidence",
+                "key": "buff"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "방패가 관을 긁는 소리가 울렸다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 1
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "leave",
+          "label": "관에서 손 떼기",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "둘은 흔적을 남기지 않고 지나갔다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
+    },
+    {
+      "id": "mirror_drill",
+      "version": 1,
+      "title": "거울 속 교관",
+      "scene": "거울 속 교관이 젬쨩의 등 뒤를 겨눈다. 지피쨩 “내가 대신 맞을게.” 젬쨩 “발끝을 봐. 동작이 끝나면 다음 수가 떠.”",
+      "choices": [
+        {
+          "id": "decode",
+          "label": "발자국에 표식 잇기",
+          "actor": "gemchan",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 10
+            }
+          ],
+          "check": {
+            "stat": "calc",
+            "baseDC": 16,
+            "assist": "def"
+          },
+          "success": {
+            "text": "거울 위 문장을 베껴 묶었다.",
+            "effects": [
+              {
+                "op": "award",
+                "kind": "book",
+                "id": "chain_mark"
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "표식이 반대로 새겨졌다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 10
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "brace",
+          "label": "거울의 검 가로막기",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "hp",
+              "n": 13
+            }
+          ],
+          "check": {
+            "stat": "def",
+            "baseDC": 15,
+            "assist": "agi"
+          },
+          "success": {
+            "text": "검 끝에서 한 권의 교본이 떨어졌다.",
+            "effects": [
+              {
+                "op": "award",
+                "kind": "book",
+                "id": "gp_intercept"
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "검이 방패 너머까지 뻗었다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "eachUp",
+                "pct": 8
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "leave",
+          "label": "거울에 등을 보이지 않고 물러서기",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "둘은 흔적을 남기지 않고 지나갔다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
+    },
+    {
+      "id": "hollow_lift",
+      "version": 1,
+      "title": "빈 승강기",
+      "scene": "천장에서 축이 풀린다. 젬쨩 “칸 안에 사람이 없어. 저 소리는 어디서 나는 거지?” 지피쨩 “아래에 뭔가 매달렸어.”",
+      "choices": [
+        {
+          "id": "decode",
+          "label": "밧줄을 타고 밑바닥 훑기",
+          "actor": "gemchan",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 6
+            }
+          ],
+          "check": {
+            "stat": "agi",
+            "baseDC": 14,
+            "assist": "def"
+          },
+          "success": {
+            "text": "아래쪽 짐칸에서 주머니를 건졌다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "gold",
+                "amount": {
+                  "base": 50,
+                  "perFloor": 8
+                }
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "발을 놓쳐 경비대 앞에 떨어졌다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 1
+              }
+            ],
+            "fight": {
+              "pool": "normal",
+              "opener": "ambush",
+              "win": [
+                {
+                  "op": "give",
+                  "key": "stones",
+                  "amount": 1
+                }
+              ],
+              "winText": "추격을 따돌리고 강화석 한 개를 건졌다."
+            }
+          }
+        },
+        {
+          "id": "brace",
+          "label": "축을 부숴 칸을 세우기",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "hp",
+              "n": 10
+            }
+          ],
+          "check": {
+            "stat": "atk",
+            "baseDC": 14,
+            "assist": "calc"
+          },
+          "success": {
+            "text": "부러진 축을 강화 재료로 챙겼다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "stones",
+                "amount": 4
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "쇠사슬이 손목을 휘감았다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 9
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "leave",
+          "label": "벽 쪽 계단으로 돌아가기",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "둘은 흔적을 남기지 않고 지나갔다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
+    },
+    {
+      "id": "clamped_door",
+      "version": 1,
+      "title": "맞물린 두 문",
+      "scene": "앞문이 닫히면 뒷문이 열린다. 지피쨩 “방패 두 장이 동시에 필요해.” 젬쨩 “한 장은 내가 그릴게.”",
+      "choices": [
+        {
+          "id": "decode",
+          "label": "문에 가짜 방패 투영하기",
+          "actor": "gemchan",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 7
+            }
+          ],
+          "check": {
+            "stat": "calc",
+            "baseDC": 15,
+            "assist": "def"
+          },
+          "success": {
+            "text": "문에 걸렸던 방벽이 둘에게 옮겨 붙었다.",
+            "effects": [
+              {
+                "op": "carryShield",
+                "who": "eachUp",
+                "n": 18
+              },
+              {
+                "op": "evidence",
+                "key": "buff"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "앞뒤 문이 동시에 울린다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 2
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "brace",
+          "label": "두 문을 어깨로 벌리기",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "hp",
+              "n": 14
+            }
+          ],
+          "check": {
+            "stat": "def",
+            "baseDC": 16,
+            "assist": "calc"
+          },
+          "success": {
+            "text": "문이 겹친 틈에서 각인이 빠졌다.",
+            "effects": [
+              {
+                "op": "award",
+                "kind": "engraving",
+                "id": "pair_wall"
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "두 문 사이에 팔이 끼었다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 12
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "leave",
+          "label": "문이 번갈아 열릴 때 통과하기",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "둘은 흔적을 남기지 않고 지나갔다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
+    },
+    {
+      "id": "borrowed_breath",
+      "version": 1,
+      "title": "빌린 숨",
+      "scene": "찢긴 풀무가 숨을 쉴 때마다 상처가 아문다. 젬쨩 “반대로 들이마시면 독이야.” 지피쨩 “호흡을 맞춰. 세 번에 한 번.”",
+      "choices": [
+        {
+          "id": "decode",
+          "label": "숨을 골라 틈새 봉합하기",
+          "actor": "gemchan",
+          "costs": [
+            {
+              "key": "antidotes",
+              "n": 1
+            }
+          ],
+          "check": {
+            "stat": "agi",
+            "baseDC": 12,
+            "assist": "def"
+          },
+          "success": {
+            "text": "길게 내쉰 숨을 따라 상처가 얕아졌다.",
+            "effects": [
+              {
+                "op": "healPct",
+                "who": "eachUp",
+                "pct": 24
+              },
+              {
+                "op": "evidence",
+                "key": "buff"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "독기가 번져 눈앞이 흐려졌다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "eachUp",
+                "pct": 6
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "brace",
+          "label": "풀무의 독주머니 떼기",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 5
+            }
+          ],
+          "check": {
+            "stat": "atk",
+            "baseDC": 14,
+            "assist": "agi"
+          },
+          "success": {
+            "text": "독이 굳기 전에 중화했다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "antidotes",
+                "amount": 2
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "풀무가 터지며 비명을 냈다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 1
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "leave",
+          "label": "숨을 참은 채 건너기",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "둘은 흔적을 남기지 않고 지나갔다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
+    },
+    {
+      "id": "skip_clock",
+      "version": 1,
+      "title": "한 박자 빠른 시계",
+      "scene": "초침이 발걸음을 앞지른다. 지피쨩 “저 바늘을 따라가면 먼저 닿을까?” 젬쨩 “뒤처지는 쪽이 베일 거야.”",
+      "choices": [
+        {
+          "id": "decode",
+          "label": "초침보다 먼저 뛰기",
+          "actor": "gemchan",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 9
+            }
+          ],
+          "check": {
+            "stat": "agi",
+            "baseDC": 15,
+            "assist": "atk"
+          },
+          "success": {
+            "text": "멈춘 시곗바늘 끝에서 각인을 찾았다.",
+            "effects": [
+              {
+                "op": "award",
+                "kind": "engraving",
+                "id": "pair_vanguard"
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "뒤쫓아온 바늘이 등을 갈랐다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 12
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "brace",
+          "label": "추의 진로를 틀기",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "hp",
+              "n": 8
+            }
+          ],
+          "check": {
+            "stat": "atk",
+            "baseDC": 14,
+            "assist": "calc"
+          },
+          "success": {
+            "text": "추가 낡은 서랍을 열어젖혔다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "bookmarks",
+                "amount": 2
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "종이 한 박자 일찍 울렸다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 2
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "leave",
+          "label": "시계 반대편 길로 빠지기",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "둘은 흔적을 남기지 않고 지나갔다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
+    },
+    {
+      "id": "sealed_invoice",
+      "version": 1,
+      "title": "봉인된 외상 장부",
+      "scene": "장부에 두 사람의 이름이 번진다. 젬쨩 “내 이름이 끝까지 찍히면 빚이 생겨.” 지피쨩 “잉크통까지 눌러 버릴까?”",
+      "choices": [
+        {
+          "id": "decode",
+          "label": "수수료를 내고 정산식 뒤집기",
+          "actor": "gemchan",
+          "costs": [
+            {
+              "key": "gold",
+              "n": 18
+            }
+          ],
+          "check": {
+            "stat": "calc",
+            "baseDC": 14,
+            "assist": "def"
+          },
+          "success": {
+            "text": "빚 대신 책갈피가 남았다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "bookmarks",
+                "amount": 2
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "도장이 손바닥에 찍혔다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 6
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "brace",
+          "label": "인장틀 부수기",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "hp",
+              "n": 8
+            }
+          ],
+          "check": {
+            "stat": "atk",
+            "baseDC": 14,
+            "assist": "calc"
+          },
+          "success": {
+            "text": "빈 인장틀에서 파편이 쏟아졌다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "shards",
+                "amount": {
+                  "base": 20,
+                  "perFloor": 4
+                }
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "관리인이 경보를 울렸다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 2
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "leave",
+          "label": "장부를 덮고 나오기",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "둘은 흔적을 남기지 않고 지나갔다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
+    },
+    {
+      "id": "rubble_watch",
+      "version": 1,
+      "title": "무너지는 초소",
+      "scene": "회랑 천장에서 조약돌이 떨어진다. 젬쨩 “저 불빛은 초계 장치야.” 지피쨩 “기둥이 버틸 때까지만 들어가.”",
+      "choices": [
+        {
+          "id": "decode",
+          "label": "불빛을 따라 틈으로 들어가기",
+          "actor": "gemchan",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 8
+            }
+          ],
+          "check": {
+            "stat": "agi",
+            "baseDC": 14,
+            "assist": "def"
+          },
+          "success": {
+            "text": "꺼지기 직전의 렌즈를 회수했다.",
+            "effects": [
+              {
+                "op": "award",
+                "kind": "core",
+                "id": "core_scout"
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "낙석에 다리를 긁혔다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 8
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "brace",
+          "label": "들보를 받쳐 구급함 빼기",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "hp",
+              "n": 8
+            }
+          ],
+          "check": {
+            "stat": "def",
+            "baseDC": 12,
+            "assist": "agi"
+          },
+          "success": {
+            "text": "먼지 속에서 멀쩡한 약병을 건졌다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "potions",
+                "amount": 1
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "들보가 바닥을 울렸다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 1
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "leave",
+          "label": "초소 밖으로 피하기",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "둘은 흔적을 남기지 않고 지나갔다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
+    },
+    {
+      "id": "thorn_root",
+      "version": 1,
+      "title": "철갑 뿌리",
+      "scene": "온실 바닥에서 뿌리가 방패를 움켜쥔다. 지피쨩 “더 조이기 전에 내려찍자.” 젬쨩 “마디를 잘라서 약부터 짜낼 수도 있어.”",
+      "choices": [
+        {
+          "id": "decode",
+          "label": "부식액이 도는 마디 가르기",
+          "actor": "gemchan",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 6
+            }
+          ],
+          "check": {
+            "stat": "calc",
+            "baseDC": 13,
+            "assist": "atk"
+          },
+          "success": {
+            "text": "뿌리에서 흐른 수액으로 상처를 감쌌다.",
+            "effects": [
+              {
+                "op": "healPct",
+                "who": "eachUp",
+                "pct": 20
+              },
+              {
+                "op": "evidence",
+                "key": "buff"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "부식액이 손으로 튀었다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 8
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "brace",
+          "label": "뿌리가 뜨는 순간 내리찍기",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "hp",
+              "n": 14
+            }
+          ],
+          "check": {
+            "stat": "atk",
+            "baseDC": 16,
+            "assist": "agi"
+          },
+          "success": {
+            "text": "열린 뿌리 아래에 훈련지가 묻혀 있었다.",
+            "effects": [
+              {
+                "op": "award",
+                "kind": "book",
+                "id": "gp_quake"
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "지면이 크게 흔들리며 적이 몰려왔다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 1
+              }
+            ],
+            "fight": {
+              "pool": "normal",
+              "opener": "ambush",
+              "win": [
+                {
+                  "op": "give",
+                  "key": "stones",
+                  "amount": 1
+                }
+              ],
+              "winText": "추격을 따돌리고 강화석 한 개를 건졌다."
+            }
+          }
+        },
+        {
+          "id": "leave",
+          "label": "방패만 빼서 빠져나가기",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "둘은 흔적을 남기지 않고 지나갔다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
+    },
+    {
+      "id": "relay_coil",
+      "version": 1,
+      "title": "붉게 달아오른 코일",
+      "scene": "기관실의 코일 두 개가 한쪽씩 빛난다. 젬쨩 “둘을 잇자. 끊어지면 바로 놔.” 지피쨩 “접지는 내 방패에 맡겨.”",
+      "choices": [
+        {
+          "id": "decode",
+          "label": "코일 두 개를 동기화하기",
+          "actor": "gemchan",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 12
+            }
+          ],
+          "check": {
+            "stat": "calc",
+            "baseDC": 17,
+            "assist": "def"
+          },
+          "success": {
+            "text": "교대로 뛰던 두 빛이 하나가 됐다.",
+            "effects": [
+              {
+                "op": "award",
+                "kind": "core",
+                "id": "core_relay"
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "역전류가 두 사람을 관통했다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "eachUp",
+                "pct": 10
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "brace",
+          "label": "방패에 과전류 가두기",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "hp",
+              "n": 14
+            }
+          ],
+          "check": {
+            "stat": "def",
+            "baseDC": 16,
+            "assist": "calc"
+          },
+          "success": {
+            "text": "방패에 남은 흡수식을 옮겨 적었다.",
+            "effects": [
+              {
+                "op": "award",
+                "kind": "book",
+                "id": "gp_absorb"
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "안전 장치가 끊어져 경비가 깨어났다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 1
+              }
+            ],
+            "fight": {
+              "pool": "normal",
+              "opener": "ambush",
+              "win": [
+                {
+                  "op": "give",
+                  "key": "stones",
+                  "amount": 1
+                }
+              ],
+              "winText": "추격을 따돌리고 강화석 한 개를 건졌다."
+            }
+          }
+        },
+        {
+          "id": "leave",
+          "label": "차단기를 내리고 지나가기",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "둘은 흔적을 남기지 않고 지나갔다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
+    },
+    {
+      "id": "frosted_syllable",
+      "version": 1,
+      "title": "얼어붙은 마지막 음절",
+      "scene": "보존고의 얼음 속에서 한 음절이 반복된다. 지피쨩 “내가 얼음을 깨면?” 젬쨩 “말이 끝나기 전에 받아 적을 수 있어.”",
+      "choices": [
+        {
+          "id": "decode",
+          "label": "마지막 음절을 낚아채기",
+          "actor": "gemchan",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 11
+            }
+          ],
+          "check": {
+            "stat": "agi",
+            "baseDC": 15,
+            "assist": "atk"
+          },
+          "success": {
+            "text": "빨라진 영창의 박자를 기록했다.",
+            "effects": [
+              {
+                "op": "award",
+                "kind": "book",
+                "id": "haste_formula"
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "얼어붙은 음절이 목을 찔렀다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "actor",
+                "pct": 11
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "brace",
+          "label": "얼음 결을 따라 내려치기",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "hp",
+              "n": 10
+            }
+          ],
+          "check": {
+            "stat": "atk",
+            "baseDC": 14,
+            "assist": "calc"
+          },
+          "success": {
+            "text": "얼음 속 강화석이 낱개로 갈라졌다.",
+            "effects": [
+              {
+                "op": "give",
+                "key": "stones",
+                "amount": 5
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "깨진 얼음이 우박처럼 쏟아졌다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "eachUp",
+                "pct": 5
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "leave",
+          "label": "보존고를 다시 봉인하기",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "둘은 흔적을 남기지 않고 지나갔다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
+    },
+    {
+      "id": "weightless_fault",
+      "version": 1,
+      "title": "떠오르는 단층",
+      "scene": "관측실 바닥이 갈라지며 천장으로 떨어진다. 젬쨩 “중력이 뒤집히는 지점을 찾았어.” 지피쨩 “신호를 주면 거길 쳐 볼게.”",
+      "choices": [
+        {
+          "id": "decode",
+          "label": "역전 지점에 표식 고정하기",
+          "actor": "gemchan",
+          "costs": [
+            {
+              "key": "mp",
+              "n": 12
+            }
+          ],
+          "check": {
+            "stat": "calc",
+            "baseDC": 17,
+            "assist": "def"
+          },
+          "success": {
+            "text": "단층의 맥박을 손안에 붙잡았다.",
+            "effects": [
+              {
+                "op": "award",
+                "kind": "engraving",
+                "id": "pair_pulse"
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "무게가 돌아와 바닥에 내동댕이쳐졌다.",
+            "effects": [
+              {
+                "op": "hurtPct",
+                "who": "eachUp",
+                "pct": 10
+              }
+            ],
+            "fight": null
+          }
+        },
+        {
+          "id": "brace",
+          "label": "낙하 중에 단층 깨기",
+          "actor": "gptchan",
+          "costs": [
+            {
+              "key": "hp",
+              "n": 15
+            }
+          ],
+          "check": {
+            "stat": "atk",
+            "baseDC": 16,
+            "assist": "agi"
+          },
+          "success": {
+            "text": "부서진 발판 뒷면에서 교본을 꺼냈다.",
+            "effects": [
+              {
+                "op": "award",
+                "kind": "book",
+                "id": "gp_crush"
+              },
+              {
+                "op": "evidence",
+                "key": "loot"
+              }
+            ],
+            "fight": null
+          },
+          "failure": {
+            "text": "파편이 경보판에 꽂혔다.",
+            "effects": [
+              {
+                "op": "noise",
+                "n": 2
+              }
+            ],
+            "fight": {
+              "pool": "normal",
+              "opener": "ambush",
+              "win": [
+                {
+                  "op": "give",
+                  "key": "stones",
+                  "amount": 1
+                }
+              ],
+              "winText": "추격을 따돌리고 강화석 한 개를 건졌다."
+            }
+          }
+        },
+        {
+          "id": "leave",
+          "label": "발판을 잡고 중력이 돌아오길 기다리기",
+          "actor": "auto",
+          "costs": [],
+          "check": null,
+          "success": {
+            "text": "둘은 흔적을 남기지 않고 지나갔다.",
+            "effects": [],
+            "fight": null
+          },
+          "failure": null
+        }
+      ]
     }
   ],
   "pools": {
@@ -1510,77 +3149,159 @@
       "fallen_archive",
       "shaking_bridge",
       "bell_rope",
-      "local_b1f"
+      "local_b1f",
+      "blind_loom",
+      "split_paybox",
+      "red_standard",
+      "glass_siphon",
+      "clamped_door",
+      "sealed_invoice",
+      "rubble_watch"
     ],
     "B2F": [
       "relay_gate",
       "fallen_archive",
       "shaking_bridge",
       "bell_rope",
-      "local_b2f"
+      "local_b2f",
+      "blind_loom",
+      "split_paybox",
+      "glass_siphon",
+      "mirror_drill",
+      "hollow_lift",
+      "borrowed_breath",
+      "sealed_invoice",
+      "thorn_root"
     ],
     "B3F": [
       "relay_gate",
       "fallen_archive",
       "shaking_bridge",
       "bell_rope",
-      "local_b3f"
+      "local_b3f",
+      "split_paybox",
+      "red_standard",
+      "mirror_drill",
+      "hollow_lift",
+      "clamped_door",
+      "skip_clock",
+      "sealed_invoice",
+      "relay_coil"
     ],
     "B4F": [
       "relay_gate",
       "fallen_archive",
       "shaking_bridge",
       "bell_rope",
-      "local_b4f"
+      "local_b4f",
+      "blind_loom",
+      "glass_siphon",
+      "mirror_drill",
+      "clamped_door",
+      "borrowed_breath",
+      "skip_clock",
+      "frosted_syllable"
     ],
     "B5F": [
       "relay_gate",
       "fallen_archive",
       "shaking_bridge",
       "bell_rope",
-      "local_b5f"
+      "local_b5f",
+      "split_paybox",
+      "glass_siphon",
+      "hollow_lift",
+      "borrowed_breath",
+      "skip_clock",
+      "sealed_invoice",
+      "weightless_fault"
     ],
     "B6F": [
       "relay_gate",
       "fallen_archive",
       "heat_sink",
       "bell_rope",
-      "local_b6f"
+      "local_b6f",
+      "blind_loom",
+      "red_standard",
+      "glass_siphon",
+      "mirror_drill",
+      "clamped_door",
+      "borrowed_breath",
+      "sealed_invoice"
     ],
     "B7F": [
       "relay_gate",
       "fallen_archive",
       "heat_sink",
       "bell_rope",
-      "local_b7f"
+      "local_b7f",
+      "split_paybox",
+      "red_standard",
+      "hollow_lift",
+      "clamped_door",
+      "borrowed_breath",
+      "skip_clock",
+      "sealed_invoice"
     ],
     "B8F": [
       "relay_gate",
       "fallen_archive",
       "heat_sink",
       "bell_rope",
-      "local_b8f"
+      "local_b8f",
+      "blind_loom",
+      "glass_siphon",
+      "mirror_drill",
+      "hollow_lift",
+      "borrowed_breath",
+      "skip_clock",
+      "sealed_invoice"
     ],
     "B9F": [
       "relay_gate",
       "fallen_archive",
       "heat_sink",
       "bell_rope",
-      "local_b9f"
+      "local_b9f",
+      "split_paybox",
+      "red_standard",
+      "glass_siphon",
+      "hollow_lift",
+      "clamped_door",
+      "skip_clock",
+      "sealed_invoice"
     ],
     "B10F": [
       "relay_gate",
       "fallen_archive",
       "heat_sink",
       "bell_rope",
-      "local_b10f"
+      "local_b10f",
+      "blind_loom",
+      "red_standard",
+      "mirror_drill",
+      "hollow_lift",
+      "borrowed_breath",
+      "skip_clock",
+      "sealed_invoice"
     ],
     "EX": [
       "relay_gate",
       "fallen_archive",
       "heat_sink",
       "bell_rope",
-      "local_ex"
+      "local_ex",
+      "blind_loom",
+      "split_paybox",
+      "red_standard",
+      "glass_siphon",
+      "mirror_drill",
+      "hollow_lift",
+      "clamped_door",
+      "borrowed_breath",
+      "skip_clock",
+      "sealed_invoice"
     ]
   }
 }

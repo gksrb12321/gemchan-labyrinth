@@ -1,7 +1,10 @@
-import { getProficiencyLevel, healingMultiplier } from './state.js';
+import { getProficiencyLevel, healingMultiplier, nextUid } from './state.js';
 import { getEffectiveStats } from './stats.js';
 import { HEROES, member, fail } from './party.js';
 import { makeNoise, settleSpending } from './expeditionRisk.js';
+import { createGear } from './gear.js';
+import { takeBook } from './books.js';
+import { grantPartyEngraving } from './engravingEffects.js';
 import { stream } from './nodeGraph.js';
 
 const resources=['gold','shards','potions','antidotes','manaPotions','stones','bookmarks'];
@@ -11,7 +14,21 @@ const text=v=>typeof v==='string' && v.trim().length>0;
 const nat=n=>Number.isSafeInteger(n) && n>=0 && n<=1e6;
 const valid=condition=>{if (!condition) throw Error('invalid_event');};
 const effects=['healPct','hurtPct','restoreMpPct','revivePct','carryShield'];
-function validateEffects(list,chest=false) {
+// Only ordinary, named catalogue entries can be paid out. Never deserialize item instances.
+function awardEntry(d,e) {
+  valid(ids(e.id) && ['core','engraving','book'].includes(e.kind));
+  if (!d) return; // Standalone schema checks have no catalogue. Load and save validation always supply it.
+  const db=e.kind==='core'?d.gearsById[e.id]:e.kind==='book'?d.skillsById[e.id]:d.engravingsById[e.id];
+  valid(db && (e.kind==='core'?db.slot==='core':e.kind==='book'?db.requiresSkillBook:db.partyOnly && !db.mutated));
+  return db;
+}
+export function awardLabel(s,d,e) {
+  const db=awardEntry(d,e);
+  if (e.kind==='book') return s.skillBooks.includes(e.id) || s.party.some(m=>m.unlockedSkills.includes(e.id))
+    ? '중복 도서 · 책갈피 +1' : db.name+' 스킬북';
+  return db.name+(e.kind==='engraving'?' 각인':'');
+}
+function validateEffects(list,{chest=false,paidReward=false,catalog}={}) {
   valid(Array.isArray(list));
   for (const e of list) {
     valid(e && !e.fight);
@@ -19,12 +36,16 @@ function validateEffects(list,chest=false) {
       (nat(e.amount?.base) && nat(e.amount?.perFloor))));
     else if (e.op==='noise') valid(nat(e.n) && e.n>0 && e.n<=3);
     else if (e.op==='evidence') valid(['lever','loot','lore','hazard','buff','relic','ambush'].includes(e.key));
+    else if (e.op==='award') {
+      valid(paidReward);
+      awardEntry(catalog,e);
+    }
     else if (e.op==='openChest') valid(chest && list.length===1);
     else valid(effects.includes(e.op) && [...HEROES,'actor','partner','eachUp','down'].includes(e.who)
       && (e.op==='carryShield'?nat(e.n) && e.n>0:nat(e.pct) && e.pct>=1 && e.pct<=100));
   }
 }
-export function validateEvent(event) {
+export function validateEvent(event,catalog) {
   valid(ids(event?.id) && event.version===1 && text(event.title) && text(event.scene)
     && Array.isArray(event.choices) && [2,3].includes(event.choices.length));
   const seen=new Set();
@@ -37,7 +58,11 @@ export function validateEvent(event) {
       && nat(q.baseDC) && q.baseDC>0 && c.failure);
     for (const b of q?[c.success,c.failure]:[c.success]) {
       valid(text(b?.text));
-      validateEffects(b.effects,event.id==='node_treasure' && b.fight===null);
+      validateEffects(b.effects,{
+        chest:event.id==='node_treasure' && b.fight===null,
+        paidReward:b===c.success && b.fight===null && c.costs.some(cost=>cost.n>0),
+        catalog,
+      });
       if (b.fight!==null) {
         const f=b.fight;
         valid(['node','normal','elite','guardian','pursuer','mimic'].includes(f?.pool)
@@ -50,15 +75,15 @@ export function validateEvent(event) {
     c.success.effects.every(e=>!['partner','down',...HEROES].includes(e.who) && e.op!=='openChest')));
   return true;
 }
-export function validateEvents({events,pools},floors) {
+export function validateEvents({events,pools},floors,catalog) {
   const byId={};
   for (const event of events) {
-    validateEvent(event);
+    validateEvent(event,catalog);
     valid(!Object.hasOwn(byId,event.id));
     byId[event.id]=event;
   }
   for (const id of ['battle','elite','boss','treasure','spring','pursuer']) valid(byId['node_'+id]);
-  for (const f of floors) valid(Array.isArray(pools[f]) && new Set(pools[f]).size>=5 &&
+  for (const f of floors) valid(Array.isArray(pools[f]) && pools[f].length>=5 && new Set(pools[f]).size===pools[f].length &&
     pools[f].every(id=>Object.hasOwn(byId,id) && !id.startsWith('node_')));
   return {byId,pools};
 }
@@ -104,12 +129,21 @@ export function evidence(s,key) {
 }
 export function applyEffects(s,d,actor,list) {
   // Bind targets once, so a revival and its MP refill refer to the same patient.
+  const awards=[];
   const bound=list.map(e=>targets(s,actor,e.who));
   for (const [i,e] of list.entries()) {
     if (e.op==='give') {
       const n=typeof e.amount==='number'?e.amount:e.amount.base+e.amount.perFloor*d.floorOrder.indexOf(s.currentFloor);
       if (!Number.isSafeInteger(s[e.key]+n)) throw Error('invalid_event');
       s[e.key]+=n;
+    } else if (e.op==='award') {
+      awards.push(awardLabel(s,d,e));
+      if (e.kind==='core') s.inventoryGear.push(createGear(nextUid(s,'g'),e.id));
+      else if (e.kind==='engraving') valid(grantPartyEngraving(s,d,e.id));
+      else if (!takeBook(s,d.skillsById[e.id])) {
+        valid(Number.isSafeInteger(s.bookmarks+1));
+        s.bookmarks++;
+      }
     } else if (e.op==='noise') {
       for (let j=0;j<e.n;j++) makeNoise(s);
     } else if (e.op==='evidence') evidence(s,e.key);
@@ -123,6 +157,7 @@ export function applyEffects(s,d,actor,list) {
       if (e.op==='carryShield') m.carryShield+=e.n;
     }
   }
+  return awards;
 }
 export function resolveChoice(s,d,choiceId,hero) {
   const q=quoteChoice(s,d,choiceId,hero);
@@ -136,6 +171,7 @@ export function resolveChoice(s,d,choiceId,hero) {
   const branch=passed?q.success:q.failure;
   Object.assign(p,{actor:q.actor,stage:'committed',choiceId,roll,total:q.check?roll+q.check.bonus:null,passed});
   if (q.check) s.run.randomIndex[p.receiptId+'/check/'+choiceId]=1;
-  applyEffects(s,d,q.actor,branch.effects);
+  const awards=applyEffects(s,d,q.actor,branch.effects);
+  if (awards.length) branch.text+=' · '+awards.join(', ');
   return {ok:true,branch,roll,passed,total:p.total,actor:q.actor};
 }

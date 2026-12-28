@@ -170,10 +170,13 @@ export async function loadGameData(baseUrl) {
   installEventPacks(data, raw.roomPack, raw.tilePack);
   integrateTactics(data, raw.monsters35, raw.patternAdditions, raw.tacticalRules);
   installEngravings(data);
-  validateBookCatalog(data);
-  validateAppraiserPools(data);
   // Keep the original catalogues intact for legacy imports and drop tables.
-  const legacy = { ...data };
+  const legacy = { ...data,
+    engravings:data.engravings.filter(e=>!e.partyOnly),
+    engravingsById:indexById(Object.values(data.engravingsById).filter(e=>!e.partyOnly)),
+    engravingPromotions:data.stage9Pack.engravingPromotions,
+    mutationRecipes:data.mutationRecipes.filter(r=>!r.partyOnly)
+  };
   const signatures = indexById(raw.signatures);
   const { heroes } = raw.party;
   for (const [owner, hero] of Object.entries(heroes)) {
@@ -181,13 +184,20 @@ export async function loadGameData(baseUrl) {
         signatures[id].effectId !== id || ![1,2].includes(signatures[id].ap))) throw Error('invalid_party');
   }
   const extendedSkills = data.skills.map(s => ({...s, owner:'gemchan', ...signatures[s.id]}))
-    .concat(raw.signatures.filter(s => s.owner === 'gptchan'));
-  const extendedGear = [...data.gears,...raw.party.gears.map(g => ({...g,slots:0,reqLv:1,partyOnly:true}))];
-  return { ...data, legacy, heroes, signatures, enemyRules:raw.enemyRules,
+    .concat(raw.signatures.filter(s => !data.skillsById[s.id])
+      .map(s => s.requiresSkillBook ? {...s, mastery:s.mastery ?? baseSkillMastery(s)} : s));
+  const extendedGear = [...data.gears,...raw.gears.partyGears,
+    ...raw.party.gears.map(g => ({...g,slots:0,reqLv:1,partyOnly:true}))];
+  const shopItems=[...data.shopItems,...raw.shop.partyShopItems];
+  const catalog = { ...data, legacy, heroes, signatures, enemyRules:raw.enemyRules,
+    shopItems, shopById:indexById(shopItems),
     statsConfig:{...data.statsConfig,saveVersion:10},
     skills:extendedSkills, skillsById:indexById(extendedSkills),
-    gears:extendedGear, gearsById:indexById(extendedGear),
-    nodeEvents:validateEvents(raw.nodeEvents, data.floorOrder) };
+    gears:extendedGear, gearsById:indexById(extendedGear) };
+  validateBookCatalog(catalog);
+  validateAppraiserPools(catalog);
+  catalog.nodeEvents=validateEvents(raw.nodeEvents, data.floorOrder, catalog);
+  return catalog;
 }
 
 export async function loadLegacyData(baseUrl) {

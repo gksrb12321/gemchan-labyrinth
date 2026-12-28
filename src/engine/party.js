@@ -179,8 +179,9 @@ export function applyPartyPreset(s,data,index,revision=s.revision) {
 export function craftCore(s,data,id,revision=s.revision) {
   if (revision!==s.revision) return fail('stale_action');
   if (s.inDungeon || data.gearsById[id]?.slot!=='core') return fail('invalid_core');
-  if (s.metal<2 || s.shards<30) return fail('insufficient_material');
-  s.metal-=2; s.shards-=30;
+  const {metal,shards}=data.gearsById[id].craftCost ?? {metal:2,shards:30};
+  if (s.metal<metal || s.shards<shards) return fail('insufficient_material');
+  s.metal-=metal; s.shards-=shards;
   const gear=createGear(nextUid(s,'g'),id);
   s.inventoryGear.push(gear);
   return changed(s,{uid:gear.uid});

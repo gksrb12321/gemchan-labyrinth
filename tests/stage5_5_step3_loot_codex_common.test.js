@@ -337,7 +337,9 @@ test('C2: pool integrity, floor locks, starter/mutation exclusion, legacy fallba
   assert.deepEqual(getAppraisalPoolForBucket('legendaryGear', 'B5F', data), ['staff_hourglass']);
   const b10Leg = getAppraisalPoolForBucket('legendaryGear', 'B10F', data);
   const exLeg = getAppraisalPoolForBucket('legendaryGear', 'EX', data);
-  assert.equal(b10Leg.length, 16);
+  const legacyLeg = getAppraisalPoolForBucket('legendaryGear', 'B10F', data.legacy);
+  assert.equal(legacyLeg.length, 16);
+  assert.deepEqual(b10Leg, [...legacyLeg, 'gp_vow', 'gp_atlas']);
   assert.ok(b10Leg.includes('ring_abyss_seal'));
   assert.deepEqual(exLeg, b10Leg);
 

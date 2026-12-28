@@ -26,7 +26,7 @@ export function pickMob(data,floor,kind,seed) {
   const pool=mobPool(data,floor,kind).map(m=>m.id).sort();
   return pool[Math.floor(stream(seed,'mob')()*pool.length)];
 }
-export function generateNodeGraph(data,floorId,seed,depth=1) {
+export function generateNodeGraph(data,floorId,seed,depth=1,recent=[]) {
   const i=data.floorOrder.indexOf(floorId);
   if (i<0 || (seed>>>0)!==seed || !seed || !Number.isSafeInteger(depth) || depth<1) throw Error('invalid_graph');
   if (floorId!=='EX') depth=1;
@@ -36,7 +36,12 @@ export function generateNodeGraph(data,floorId,seed,depth=1) {
   const mirror=layout()>=.5;
   const idAt=(r,l)=>[floorId,depth,r,l].join('/');
   const nodes={};
-  const pool=data.nodeEvents.pools[floorId].slice().sort();
+  // Keep the introductory gate and archive in their B1F lanes. Draw every
+  // other room without replacement and defer recently visited stories.
+  const fixed=i===0?{2:'relay_gate',5:'fallen_archive'}:{};
+  const pool=data.nodeEvents.pools[floorId].filter(id=>!Object.values(fixed).includes(id)).sort();
+  const available=pool.filter(id=>!recent.includes(id));
+  const deferred=pool.filter(id=>recent.includes(id));
   function add(row,lane,kind) {
     const id=idAt(row,lane), n=derive(seed,floorId,depth,'node',row,lane);
     const mobId=['battle','elite','boss'].includes(kind)?pickMob(data,floorId,kind,n):null;
@@ -44,10 +49,9 @@ export function generateNodeGraph(data,floorId,seed,depth=1) {
     let eventId='node_'+kind;
     if (kind==='event') {
       const logical=mirror?2-lane:lane;
-      const forced=logical===0 && ({2:'relay_gate',5:'fallen_archive'})[row-offset];
-      const idx=Math.floor(stream(n,'event')()*pool.length);
-      eventId=forced || pool[idx];
-      if (!forced && nodes[idAt(row-1,lane)]?.eventId===eventId) eventId=pool[(idx+1)%pool.length];
+      const bag=available.length?available:deferred;
+      if (!bag.length) bag.push(...pool);
+      eventId=(logical===0 && fixed[row]) || bag.splice(Math.floor(stream(n,'event')()*bag.length),1)[0];
     }
     nodes[id]={id,row,lane,kind,seed:n,next:[],eventId,mobId,variants,
       chestId:kind==='treasure'?rollChestId(floorId,stream(n,'chest')):null,

@@ -6,6 +6,7 @@ import * as source from '../src/engine/stage10.js';
 import { createPartyBattle } from '../src/engine/partyCombat.js';
 import { perform } from '../src/engine/partySkills.js';
 import { mobPool } from '../src/engine/nodeGraph.js';
+import { fixture, start as arenaStart } from './party-bots.mjs';
 import { gameSnapshot } from '../src/engine/save.js';
 
 const file = new URL('../dist/Gemchan-Stage10-UI.html', import.meta.url);
@@ -19,8 +20,9 @@ const js = html.match(/<script type="module">([\s\S]+?)<\/script>/)?.[1];
 assert.match(js, /yb\(\);\s*$/, 'Cannot locate Stage 10 UI startup');
 // Keep the compiled catalogue loader and combat code. Replace only the DOM startup call.
 const game = runInNewContext(js.replaceAll('import.meta.url', JSON.stringify(file.href))
-  .replace(/yb\(\);\s*$/, `({ loadGameData:Td, createInitialState:sa, startRun:So,
-    createPartyBattle:ss, scaleEnemy:Va, incoming:yt, preview:wr, applyAction:wu })`),
+  .replace(/yb\(\);\s*$/, `({ ...S11, loadGameData:Td, createInitialState:sa, startRun:So,
+    createPartyBattle:ss, scaleEnemy:Va, incoming:yt, preview:wr, applyAction:wu,
+    renderCombat:Sg, readIntent:Ep, details:Fp, snapshot:Cl, actionLog:Ap })`),
   { URL, structuredClone, TextEncoder, TextDecoder }, { filename: file.pathname, timeout: 5000 });
 const data = await source.loadGameData();
 const bundled = await game.loadGameData();
@@ -28,6 +30,72 @@ const bundled = await game.loadGameData();
 const check = (actual, expected, label) => assert.deepEqual(structuredClone(actual), expected, label);
 check(bundled.enemyRules, data.enemyRules, 'enemy rules');
 check(bundled.skillsById, data.skillsById, 'skill catalogue');
+for (const key of ['gearsById','engravingsById','mutationRecipes','nodeEvents','heroes']) {
+  check(bundled[key], data[key], 'catalogue '+key);
+}
+check(bundled.shopItems.filter(item=>item.kind==='gear'),data.shopItems.filter(item=>item.kind==='gear'),'party shop');
+const newMap=game.createInitialState(bundled,{});
+assert.ok(game.startRun(newMap,bundled,'B1F',{seed:85}).ok);
+assert.equal(newMap.run.graph.nodes['B1F/1/2/1'].eventId,'rubble_watch');
+
+// Replay the reported retarget and check the actual HTML, not just the engine.
+function verifyCombatText() {
+  const arena = fixture(data, 'B1F');
+  const action = (s, ...args) => {
+    const cmd = source.commandFor(s, ...args);
+    const result = game.applyAction(s, arena.d, cmd);
+    assert.ok(result.ok, result.reason);
+  };
+  const text = markup => markup.replace(/<[^>]*>/g, '').replace(/\s+/g,' ').trim();
+  const render = (s, skill=null) => game.renderCombat(s, arena.d, {skill});
+  const aim = (s, id) => {
+    const option = render(s,'shield').split('data-target="'+id+'">')[1]?.split('</button>')[0];
+    assert.ok(option, 'Missing guard choice for '+id);
+    return text(option);
+  };
+
+  const s = arenaStart(arena,'shard_mole',1);
+  action(s,'cast','burst');
+  action(s,'hold');
+  const before = structuredClone(s);
+  const option = aim(s,'gptchan');
+  assert.match(option, /표적 변경 → 젬쨩/);
+  assert.match(option, /젬쨩 HP 80 → 0/);
+  assert.match(option, /젬쨩 위협 15 → 23/);
+  assert.match(aim(s,'gemchan'), /젬쨩 HP 80 → 30/);
+  check(s,before,'Rendering combat must be pure');
+  action(s,'cast','shield','gptchan');
+  const log = game.actionLog(game.snapshot(before),game.snapshot(s),'위상 결계');
+  assert.ok(log.some(entry=>entry.text.includes('지피쨩 → 젬쨩')));
+
+  const normal = arenaStart(arena,'goblin_raider',1);
+  action(normal,'cast','shield','gptchan');
+  const b = normal.run.battle;
+  const hit = source.incoming(normal,arena.d,b,'gptchan');
+  const shown = game.readIntent(normal,arena.d);
+  assert.equal(shown.value,'HP −'+hit.maxLoss);
+  assert.match(text(render(normal)), /흡수 38/);
+  assert.match(text(game.details(normal,arena.d)), /방어막 흡수 38/);
+  b.intent.snapshot.pierceShield = true;
+  assert.match(aim(normal,'gptchan'), /관통/);
+  b.unit.gptchan.shield = Math.floor(source.getEffectiveStats(normal,arena.d,'gptchan').maxHp*.6);
+  assert.match(aim(normal,'gptchan'), /방어막 한도/);
+  b.intent.target='all';
+  assert.match(aim(normal,'gemchan'),/전체 공격.*젬쨩 HP.*지피쨩 HP/);
+  b.intent.cancelled=true;
+  assert.match(aim(normal,'gemchan'), /공격 취소/);
+  assert.doesNotMatch(aim(normal,'gemchan'), /표적 변경/);
+
+  const gp = arenaStart(arena,'shard_mole',1);
+  action(gp,'end');
+  action(gp,'cast','gp_wall','gemchan');
+  assert.match(text(render(gp)),/재사용 대기 현재 R1 · R3에 가능/);
+  gp.run.battle.round++;
+  assert.match(text(render(gp)),/재사용 대기 다음 라운드 · R3에 가능/);
+  gp.run.battle.round++;
+  assert.doesNotMatch(text(render(gp)), /재사용 대기/);
+}
+verifyCombatText();
 
 let scaled = 0, battles = 0, incoming = 0, previews = 0;
 function start(engine, db, floor) {
@@ -49,8 +117,8 @@ function expectedPreview(state, cmd) {
   perform(draft, data, b, cmd, source.quoteAction(state, data, cmd), true);
   result.enemyShieldAfter = b.enemy.shield;
   result.allies = Object.fromEntries(draft.party.map(({ id, hp, mp }) => {
-    const { shield, gauge } = b.unit[id];
-    return [id, { hp, mp, shield, gauge }];
+    const { shield, gauge, threat } = b.unit[id];
+    return [id, { hp, mp, shield, gauge, threat }];
   }));
   return result;
 }
@@ -100,3 +168,36 @@ for (const floor of data.floorOrder) {
   }
 }
 console.log(`Stage 10 UI verified: ${scaled} scaled enemies, ${battles} B1–B3 battles, ${incoming} damage forecasts, ${previews} skill previews`);
+
+// Read and equip each non-starter on its actual owner using the portable API.
+// Compare the same command before and after advancing the initiative queue.
+const titles=Object.values(data.signatures).filter(sk=>sk.requiresSkillBook);
+assert.equal(titles.length,12);
+for (const {id,owner,target,name} of titles) {
+  const makeState=(engine,db)=>{
+    const s=engine.createInitialState(db,{});
+    s.skillBooks.push(id);
+    assert.ok(engine.useSkillBook(s,db,id).ok);
+    assert.ok(engine.equipSkill(s,db,owner,0,id).ok);
+    assert.ok(engine.startRun(s,db,'B1F',{seed:322}).ok);
+    assert.ok(engine.move(s,db,engine.nextNodes(s)[0].id,s.revision).ok);
+    assert.ok(engine.chooseOption(s,db,s.run.pending.receiptId,'fight',null,s.revision).ok);
+    if (owner==='gptchan') assert.ok(engine.applyAction(s,db,engine.commandFor(s,'end')).ok);
+    return s;
+  };
+  const s=makeState(source,data),ui=makeState(game,bundled);
+  assert.equal(s.run.battle.actor,owner);
+  const markup=game.renderCombat(ui,bundled,{skill:target==='ally'?id:null});
+  assert.ok(markup.includes(name),id+' missing from combat');
+  assert.doesNotMatch(markup,/NaN|undefined/);
+  const cmd=source.commandFor(s,'cast',id,target==='ally'?'gptchan':undefined);
+  const forecast=game.preview(ui,bundled,cmd);
+  assert.ok(forecast.valid,id+' '+forecast.reason);
+  check(forecast,expectedPreview(s,cmd),id+' preview');
+  const result=game.applyAction(ui,bundled,cmd);
+  assert.ok(result.ok);
+  check(result,source.applyAction(s,data,cmd),id+' cast');
+  check(ui.run,s.run,id+' turn');
+  check(ui.party,s.party,id+' party');
+}
+console.log('Stage 11 catalogues, map and 12 skill book loadouts, previews and casts verified.');

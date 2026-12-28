@@ -1,0 +1,41 @@
+/* Keep damage and the threat comparison next to the same attack. */
+.strike-reading, .guard-note, .guard-victim, .skill-output {
+  display:flex; align-items:center; justify-content:space-between;
+  gap:4px; color:var(--text-dim); font-size:11px; line-height:1.35;
+}
+.strike-reading { flex-wrap:wrap; margin-top:-2px; }
+.enemy-grid.two .intent-row { flex-wrap:wrap; gap:3px; }
+.enemy-grid.two .intent-val { font-size:12px; }
+.enemy-grid.two .intent-left { max-width:100%; }
+.guard-choice { padding:9px; gap:4px; border-color:var(--cyan-bd); }
+.guard-choice .ally-head { font-size:13px; }
+.guard-choice .guard-note { font-size:10px; }
+.guard-outcome { border-top:1px solid var(--line); padding-top:5px; font-size:11px; }
+.guard-victim { font-size:11px; flex-wrap:wrap; }
+.ally-card.guard-choice.switches-target { border-color:var(--amber); }
+.guard-choice:active { background:var(--s3); }
+.skill-output { flex-wrap:wrap; }
+.skill-output small { font-size:10px; color:var(--text-dim); }
+.skill-card:disabled > .cooldown-label { opacity:1; color:var(--amber); font-size:14px; font-weight:700; }
+.skill-card:disabled:has(.cooldown-label) .skill-top { opacity:.75; }
+.cooldown-time { font-size:11px; font-weight:600; color:var(--text-dim); }
+.hit-detail { display:grid; gap:4px; padding:9px 12px; font-size:12px; color:var(--text-dim); background:var(--s2); border:1px solid var(--line); border-radius:8px; }
+.hit-detail b { color:var(--text); font-variant-numeric:tabular-nums; }
+.turn-row.is-pick .card-text { font-size:11px; }
+@media (max-height:820px) {
+  .combat-wrap .ally-card { gap:5px; padding:8px; }
+  .combat-wrap .guard-choice { gap:3px; }
+  .combat-wrap .enemy-card { gap:6px; padding:8px 9px; }
+  .combat-wrap .skill-card { gap:3px; padding:7px 9px; min-height:80px; }
+  .combat-wrap .skill-big { font-size:22px; }
+}
+@media (max-height:740px) {
+  .combat-wrap .guard-choice { gap:2px; padding:5px 7px; }
+  .combat-wrap .guard-outcome { padding-top:2px; }
+  .strike-reading { font-size:10px; }
+}
+
+.combat-help { background:var(--s2); border:1px solid var(--line); border-radius:8px; padding:0 12px; font-size:12px; }
+.combat-help summary { padding:12px 0; font-weight:700; cursor:pointer; }
+.combat-help p { margin:6px 0 12px; }
+.combat-help .card-title { font-size:12px; margin:10px 0 5px; }

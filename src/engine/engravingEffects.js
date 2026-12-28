@@ -1,5 +1,5 @@
 // Keep the catalogue immutable during play. An instance only stores its UID, rank, state and progress.
-import { findEquippedEngraving, getAllEquippedEngravings, isCursePenaltyActive } from './state.js';
+import { findEquippedEngraving, getAllEquippedEngravings, isCursePenaltyActive, nextUid } from './state.js';
 
 export const rankOf = e => [2, 3].includes(e?.rank) ? e.rank : 1;
 export const rankName = e => ['I', 'II', 'III'][rankOf(e) - 1];
@@ -29,20 +29,31 @@ function interpolate(format, values) {
   });
 }
 
+// Party event and appraisal grants use the same UID sequence as sockets and synthesis.
+export function grantPartyEngraving(state,data,id) {
+  const db = data.engravingsById[id];
+  if (!state.party || !db?.partyOnly || db.mutated) return null;
+  const piece = {uid:nextUid(state,'e'),id,state:'active',progress:0,rank:1};
+  state.engravingsBag.push(piece);
+  return piece;
+}
+
 export function installEngravings(data) {
   const { engravingPromotions: p, forbiddenFusions: f } = data.stage9Pack;
   if (p.maxRank !== 3 || f.rules.maxEquippedForbiddenFusions !== MAX_FORBIDDEN || f.recipes.length !== 10)
     throw Error('각인 승급 또는 금기 규칙 불일치');
   const fixed = new Set([...p.rules.neverScaleFields,'thirdSkillAp0LimitPerTurn']);
+  const scalingTable = {...p.scalingTable};
   for (const db of data.engravings) {
-    const row = p.scalingTable[db.id];
+    if (db.partyOnly && !db.mutated) scalingTable[db.id] = db.scaling;
+    const row = scalingTable[db.id];
     if (!db.mutated && row?.tier !== db.tier) throw Error('각인 등급 불일치 · ' + db.id);
     db.ranks = p.rankLabels.map((label, i) => {
       const scale = i ? p.steps[i-1].defaultBenefitMultiplier : 1;
       // Only the listed numeric benefits of mutations scale. AP, trigger counts, self damage and status immunities stay fixed.
       const benefit = db.mutated
         ? Object.fromEntries(Object.entries(db.promotionBenefits).map(([k,v]) =>
-          [k, fixed.has(k) ? v : Number((v * scale).toFixed(4))]))
+          [k, fixed.has(k) ? v : Number((v * scale).toFixed(db.partyOnly ? 0 : 4))]))
         : rankValues(row.benefitByRank, i, fixed);
       const penalty = rankValues(row?.curseByRank, i, fixed);
       const target = row?.targetByRank?.[i] ?? db.target;
@@ -51,7 +62,7 @@ export function installEngravings(data) {
       return { label, benefit, penalty, target, optDesc:text('optDesc'), curseDesc:text('curseDesc'), overcomeDesc:text('overcomeDesc') };
     });
   }
-  // Keep ordinary appraisal pools and the eight legacy recipes separate from the forbidden recipes.
+  // Keep ordinary appraisal pools and ordinary mutations separate from the forbidden recipes.
   const pairs = new Set(data.mutationRecipes.map(r => [r.a,r.b].sort().join('+')));
   for (const recipe of f.recipes) {
     const key = [...recipe.ingredients].sort().join('+');
@@ -63,7 +74,7 @@ export function installEngravings(data) {
     data.engravingsById[recipe.id] = { ...recipe, curseDesc, forbidden:true, tier:'forbidden', target:0 };
   }
   data.forbiddenFusions = f;
-  data.engravingPromotions = p;
+  data.engravingPromotions = {...p, scalingTable};
 }
 
 export function rankInfo(data, e) {
