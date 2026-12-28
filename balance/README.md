@@ -1,5 +1,13 @@
 # 젬쨩의 미궁도시 전투 밸런스 실험
 
+이 폴더는 1인 전투 실험 기록이다. 2인 파티 검증은 [Stage 12 심층 전투 보고서](../docs/STAGE12_DEPTH.ko.md)의 `npm run sim:depth`를 사용한다. 여기 보관한 67,000전과 보스 행동 기록은 당시 엔진이 필요하다. 저장소 루트에서 아래 명령으로 해당 버전을 별도 디렉터리에 꺼내 검증할 수 있다.
+
+```bash
+legacy_root=$(mktemp -d)
+git archive eb9350e src data package.json | tar -x -C "$legacy_root"
+GEMCHAN_ROOT="$legacy_root" python3 -B balance/verify.py
+```
+
 [500판 결과](RESULTS.md) · [보스별 분포와 첫 판 턴 기록](report.html) · [추천 수치](rules.json) · [신규 35종](monsters_35.json)
 
 ## 실행 방법
@@ -41,6 +49,6 @@ python3 -B report.py
 
 ## 데이터 적용 범위
 
-`monsters_35.json`은 일반 19종, 정예 6종, 수문장 9종, 최종 보스 1종이다. 32개 원본을 한 종씩 변주하고 B5F·B8F·B10F에 한 종씩 더했다. 모든 ID와 이름이 고유하며 `floorId`, `baseId`로 출처를 확인할 수 있다. `pattern` 114개와 `reactions` 78개가 있고, `conditions`는 조건 사전이다. 기존 32종에 추가한 정답과 반응만 추린 파일은 `results/pattern_additions.json`이다. 각 ID의 `answers`는 기존 패턴 순서에 맞춰 적용한다. `reactions`의 `copyPatternIndex`는 기존 패턴의 0부터 시작하는 순번을 가리키고 `answer`만 덮어쓴다.
+`monsters_35.json`은 일반 19종, 정예 6종, 수문장 9종, 최종 보스 1종이다. 32개 원본을 한 종씩 변주하고 B5F·B8F·B10F에 한 종씩 더했다. 모든 ID와 이름이 고유하며 `floorId`, `baseId`로 출처를 확인할 수 있다. `pattern` 114개와 `reactions` 78개가 있고, `conditions`는 조건 사전이다. 기존 32종에 추가한 정답과 반응만 추린 파일은 `../data/pattern_additions.json`이다. 각 ID의 `answers`는 기존 패턴 순서에 맞춰 적용한다. `reactions`의 `copyPatternIndex`는 기존 패턴의 0부터 시작하는 순번을 가리키고 `answer`만 덮어쓴다.
 
 이 ZIP은 시뮬레이터와 밸런스 데이터다. 원본 게임 파일은 수정하지 않았다. 실게임에서는 `floorId`별 `monsters`에 병합하고 `dungeon.js`의 보스 타일·스폰 ID를 연결해야 한다. 기존 `combat.js`는 순환 패턴만 읽으므로 위 예고 선택, 자세·피로, 정답 및 전투 미리보기 처리도 함께 구현해야 한다. B2F 신규 보스는 기존의 특정 ID 검사에 걸리지 않아 시뮬레이터에서 `inToxicMist`를 명시한다. 다른 B2F 일반·정예는 안개 타일 밖으로 두었다.

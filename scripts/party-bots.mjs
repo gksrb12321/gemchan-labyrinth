@@ -35,7 +35,7 @@ export function fixture(data, floor) {
 export function start(f,mobId,seed) {
   const s=structuredClone(f.s);
   const after={receiptId:'arena/'+mobId,nodeId:'arena',choiceId:'fight',win:[],winText:''};
-  createPartyBattle(s,f.d,{mobId,seed,after,practice:true});
+  createPartyBattle(s,f.d,{mobId,kind:f.kind,seed,after,practice:true});
   return s;
 }
 
@@ -165,5 +165,6 @@ export function fight(f,mobId,seed,policy,trace=false) {
     record.outcome=result.outcome;
     b=s.run?.battle;
   }
+  if (f.measure) f.measure(s,record);
   return record;
 }

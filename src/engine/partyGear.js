@@ -1,6 +1,16 @@
 // Core bonuses are read from the equipped instance, never copied into a save.
 import { getEffectiveStats } from './stats.js';
 import { shield } from './partyEffects.js';
+import { getEnhanceLevel } from './gear.js';
+
+// Only the wearer's direct skill hits benefit. Check progress at use time so
+// old saves, swaps on the map and previews all read the same equipment.
+export function revisitBonusPct(s,m) {
+  const floor=s.currentFloor;
+  if (!floor || floor==='EX' || !s[floor.toLowerCase()+'Cleared']) return 0;
+  const rank=slot=>getEnhanceLevel(s.inventoryGear.find(g=>g.uid===m.equipped[slot]));
+  return Math.min(90,15*(rank('weapon')+rank('armor')));
+}
 
 function equippedCore(s,d,m) {
   const uid=m.equipped.core;

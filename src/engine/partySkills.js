@@ -13,6 +13,7 @@ import { effects, roll, shield, posture, addThreat, gain } from './partyEffects.
 import { scheduleSpeedEffect } from './turnOrder.js';
 import { mitigate } from './partyEnemy.js';
 import { triggerPartyEngravings, onPartyStrike } from './partyEngravings.js';
+import { revisitBonusPct } from './partyGear.js';
 
 export const ITEMS={potion:'potions',mana_potion:'manaPotions',ether_ampoule:'etherAmpoules',
   antidote:'antidotes',chant_elixir:'chantElixirs',unstable_mana_drink:'unstableManaDrinks'};
@@ -118,6 +119,7 @@ function strike(s,d,b,q,x,combo,clock,preview) {
   const gaugeMult=clock?st.overclockMultiplier:spell && u.gauge>=50?1.2:1;
   let mult=bonus.mult*Math.min(2.25,gaugeMult*(chant?1.35:1))*(1+(clock?sk.overclockBonusCalcSplash||0:0));
   if (arcane && sk.id==='gp_finish') mult*=1.4;
+  mult*=1+revisitBonusPct(s,m)/100;
   if (s.activeContracts.includes('fatigue')) mult*=d.tacticalRules.repeatPower[Math.min(b.legacy.repeat,d.tacticalRules.repeatPower.length)-1];
   if (b.exposedSeq===b.intent.seq) mult*=e.tier==='pursuer'?1.35:1.5;
   if (spell) {

@@ -39,7 +39,7 @@ export function scaleEnemy(data,mobId,floorId,{kind,depth=1,contracts=[]}={}) {
   const tier=kind==='pursuer'?'pursuer':promoted?'elite':lesser?'normal':kinds[mob.tier]??'normal';
   const rules=data.enemyRules;
   const t=rules.tiers[tier],band=rules.bands[Math.floor(i/3)];
-  // Local modifiers keep EX, pursuers and later floors on their original curves.
+  // Apply the local profile exactly once, before depth and contract modifiers.
   const group=rules.encounters?.[floorId]?.[tier];
   const tuning={...group,...group?.variants?.[mobId]};
   const ex=floorId==='EX'?100+18*(depth-1):100;

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as g from '../src/engine/stage10.js';
 import { validateEvent, passes, successPct } from '../src/engine/nodeEvents.js';
 import { stream } from '../src/engine/nodeGraph.js';
+import { choose as chooseCombatAction } from '../scripts/party-bots.mjs';
 
 const d=await g.loadGameData();
 function start(seed=1,floor='B1F') {
@@ -239,9 +240,8 @@ test('B1F through EX with real actions and reloads after every choice and comman
       choose(s,option.id);
       s=reload(s);
       while (s.run?.battle) {
-        const actor=s.run.battle.actor;
-        const cmd=g.commandFor(s,'cast',actor==='gemchan'?'blade':'gp_bash');
-        const result=g.applyAction(s,d,g.quoteAction(s,d,cmd).ok?cmd:g.commandFor(s,'hold'));
+        const {cmd}=chooseCombatAction(s,d,'tactical');
+        const result=g.applyAction(s,d,cmd);
         assert.ok(result.ok,result.reason);
         assert.notEqual(result.outcome,'loss',floor+' '+node.id);
         s=reload(s);

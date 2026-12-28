@@ -5,10 +5,15 @@ import {readFileSync} from 'node:fs';
 function orderStrip(s) {
   const job=S11.jobStatus(s);
   if (!job || s.run.pending) return '';
+  const [gem,gpt]=s.party.map(m=>S11.revisitBonusPct(s,m));
+  const bonus=gem||gpt?`<div class="order-strip ready"><div>
+    <strong>재탐험 피해 · 젬쨩 +${gem}% · 지피쨩 +${gpt}%</strong>
+    <small>무기·방어구 강화 1당 공격 스킬 +15% · 최대 90%</small>
+  </div></div>`:'';
   const button=(action,label,style='')=>`<button type="button" class="pill-btn ${style}"
     data-action="order" data-order="${action}" data-rev="${s.revision}">${label}</button>`;
   const earned=job.material+' ×'+job.units+' · 분해금속 '+job.metal;
-  const line=(title,sub,action,tone='')=>`<div class="order-strip ${tone}">
+  const line=(title,sub,action,tone='')=>bonus+`<div class="order-strip ${tone}">
     <div><strong>${title}</strong><small>${sub}</small></div>${action}</div>`;
   switch(job.phase) {
     case 'open':return line('원정 의뢰 · '+job.floor,'첫 이동 전 선택 · '+S11.materialName(job.floor)+' 획득',button('pick','의뢰 보기','accent'));

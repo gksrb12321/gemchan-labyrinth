@@ -6,7 +6,7 @@ const output = 'dist';
 await mkdir(output, {recursive:true});
 const data = {};
 for (const path of await readdir('data', {recursive:true})) {
-  if (!path.endsWith('.json') || ['b1f_sample.json','events.schema.json'].includes(path)) continue;
+  if (!path.endsWith('.json') || path === 'events.schema.json') continue;
   data[path.replaceAll('\\', '/')] = JSON.parse(await readFile(resolve('data', path), 'utf8'));
 }
 const js = await build({

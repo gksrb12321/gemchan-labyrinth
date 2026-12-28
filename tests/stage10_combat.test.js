@@ -246,15 +246,15 @@ test('C07 · one response per intent and stable previews',()=>{
 test('C08 · EX scaling, fallback elites and contracts apply once without modifying source records',()=>{
   const base=d.monstersById.ex_rift_stalker;
   const ex=g.scaleEnemy(d,base.id,'EX',{kind:'battle',depth:3,contracts:['fortified','fury']});
-  assert.equal(ex.maxHp,Math.round(598*1.7*.95*1.36*1.25));
-  assert.equal(ex.threshold,100);
+  assert.equal(ex.maxHp,Math.round(598*2.67*1.7*.95*1.36*1.25));
+  assert.equal(ex.threshold,199);
   assert.equal(ex.exp,138);assert.equal(base.maxHp,920);
   const mob=d.monstersById.gravity_eye;
   const e=g.scaleEnemy(d,mob.id,'B5F',{kind:'elite'});
-  assert.equal(e.maxHp,Math.round(Math.round(mob.maxHp*1.75)*1.8));
-  assert.deepEqual([e.agi,e.def,e.threshold],[26,mob.def+4,120]);
+  assert.equal(e.maxHp,Math.round(Math.round(mob.maxHp*1.75)*1.62*1.8));
+  assert.deepEqual([e.agi,e.def,e.threshold],[26,mob.def+4,182]);
   const final=g.scaleEnemy(d,'boss_omega_bug','B10F');
-  assert.deepEqual([final.agi,final.threshold,final.shieldBP],[47,190,16000]);
+  assert.deepEqual([final.agi,final.threshold,final.shieldBP],[47,245,16000]);
 });
 
 test('All 88 skills preview and execute from their owner, then survive a v10 checkpoint',()=>{
