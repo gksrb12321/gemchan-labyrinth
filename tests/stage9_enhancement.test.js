@@ -42,13 +42,15 @@ test('Cost depends only on target step. Stones alone at 6..9, floor materials on
   }
 });
 
-test('Beyond +10 each slot uses a single rounded total and 5 percentage points per step',()=>{
+test('Beyond +10, 5 percentage points per step apply to base only, flat bonuses stay separate',()=>{
   for (const n of [5,10,11,20,99,1000]) for (const id of ['staff_zero_point','mantle_infinite','compass_worldline']) {
     const db=data.gearsById[id];
     const bonus=getEnhanceBonus(db,{enhance:n,itemLv:7,quality:90});
-    for (const [k,b] of Object.entries(db.stats)) {
+    const breaks=Math.min(4,Math.floor(n/5));
+    const flat={weapon:{atk:n+2*breaks},armor:{def:n,maxHp:6*breaks},acc:{maxHp:2*n,calc:breaks}}[db.slot];
+    for (const [k,b] of Object.entries(db.baseStats)) {
       const pct=(n<=10 ? 7*n : 70+(n-10)*5)/100;
-      assert.equal(bonus[k],Math.round(b*1.24*(0.90+pct))-Math.round(b*1.24*0.90));
+      assert.equal(bonus[k],Math.round(b*1.24*(0.90+pct))-Math.round(b*1.24*0.90)+(flat[k]||0));
     }
   }
   const s=stocked(99);

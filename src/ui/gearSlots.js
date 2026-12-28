@@ -338,17 +338,19 @@ function getGearContribution(state, data, eqKey, gear, db) {
     const enh = enhance[key] || 0;
     const fracture = gear.fractured && key === 'def' ? -3 : 0;
     const level = traits.level[key] || 0;
+    const grade = traits.rarity[key] || 0;
     const quality = traits.quality[key] || 0;
     const affix = traits.affix[key] || 0;
-    const other = total - base - level - quality - affix - enh - fracture;
+    const other = total - base - grade - level - quality - affix - enh - fracture;
     const parts = [
       base && `기본 ${signed(base)}`,
+      grade && `등급 ${signed(grade)}`,
       level && `장비 레벨 ${signed(level)}`,
       quality && `품질 ${signed(quality)}`,
       affix && `수식어 ${signed(affix)}`,
       enh && `강화 ${signed(enh)}`,
       fracture && `균열 ${signed(fracture)}`,
-      other && `각인·패시브 ${signed(other)}`,
+      other && `세트·각인·패시브 ${signed(other)}`,
     ].filter(Boolean);
     return { label, total, text: signed(total), parts };
   }).filter((s) => s.total !== 0 || s.parts.length > 0);

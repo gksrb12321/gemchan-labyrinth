@@ -54,15 +54,15 @@ test('Equipped inspection shows one slot, effective bonuses, engraving and match
   assert.deepEqual(s, before);
   assert.match(html, /data-eq-slot="weapon"[^>]+aria-expanded="true"/);
   assert.equal(html.match(/aria-expanded="true"/g).length, 1);
-  assert.match(html, /출력 \+5</);
+  assert.match(html, /출력 \+8</);
   assert.match(html, /각인 1\/1/);
   const engDesc = data.engravingsById[weapon.engravings[0].id].optDesc;
   assert.ok(!html.includes(engDesc) && !html.includes('기본 +4')); // The summary leaves the details to the other parts
 
   s.inspectTab = 'stats';
   const sources = render(renderInventoryView, s);
-  assert.match(sources, /출력<\/span><strong[^>]*>\+5<\/strong>/);
-  assert.match(sources, /기본 \+4 · 강화 \+1/);
+  assert.match(sources, /출력<\/span><strong[^>]*>\+8<\/strong>/);
+  assert.match(sources, /기본 \+4 · 강화 \+4/);
   assert.match(sources, /균열 −3/);
   s.inspectTab = 'engravings';
   assert.ok(render(renderInventoryView, s).includes(engDesc));

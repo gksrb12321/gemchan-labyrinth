@@ -142,63 +142,66 @@ test('Replay all 40 supplied boss input traces under integrated combat rules', a
   assert.equal(samples.length, 40);
   // The historical damage totals assume universal fatigue, a B1F penalty
   // and no element combos. Reuse recorded inputs and seeds with R1 results.
-  const results = [];
-  for (const { result, trace } of samples) {
-    const { id, floor, seed } = result;
-    const build = floors[floor];
-    const state = fresh();
-    state.lv = build.lv;
-    state.currentFloor = floor;
-    state.inventoryGear = build.gear.map((id, i) => {
-      const uid = 'item' + i;
-      state.equipped[EQUIP_SLOT_ORDER[i]] = uid;
-      return { id, uid, enhance: build.plus, engravings: [] };
-    });
-    build.engravings.forEach(([id, status], i) => {
-      state.inventoryGear[i % 4].engravings.push({ id, state: status, uid: 'eng' + i, progress: 0 });
-    });
-    const stats = getEffectiveStats(state, data);
-    state.hp = stats.maxHp;
-    state.mp = stats.maxMp;
-    const ctx = createCombatSession({ state, data, mobId: id, rng: createSeededRng(seed) });
-    const { combat } = ctx;
-    let castCount = 0, reactions = 0, breaks = 0;
-    for (const step of trace) {
-      if (combat.resolved) break;
-      const label = id + '/' + result.bot + ' T' + step.turn;
-      assert.equal(combat.turn, step.turn, label);
-      if (step.turn === 1) {
-        assert.equal(getEnemyIntent(combat).label, step.intent, label);
-        assert.equal(combat.tactics.answer, step.answer, label);
-      }
-      if (combat.tactics.reason) reactions++;
-      const intent = getEnemyIntent(combat);
-      for (const action of step.actions) {
+  const replay = (data) => {
+    const results = [];
+    for (const { result, trace } of samples) {
+      const { id, floor, seed } = result;
+      const build = floors[floor];
+      const state = fresh();
+      state.lv = build.lv;
+      state.currentFloor = floor;
+      state.inventoryGear = build.gear.map((id, i) => {
+        const uid = 'item' + i;
+        state.equipped[EQUIP_SLOT_ORDER[i]] = uid;
+        return { id, uid, enhance: build.plus, engravings: [] };
+      });
+      build.engravings.forEach(([id, status], i) => {
+        state.inventoryGear[i % 4].engravings.push({ id, state: status, uid: 'eng' + i, progress: 0 });
+      });
+      const stats = getEffectiveStats(state, data);
+      state.hp = stats.maxHp;
+      state.mp = stats.maxMp;
+      const ctx = createCombatSession({ state, data, mobId: id, rng: createSeededRng(seed) });
+      const { combat } = ctx;
+      let castCount = 0, reactions = 0, breaks = 0;
+      for (const step of trace) {
         if (combat.resolved) break;
-        const ap = combat.ap;
-        const before = JSON.stringify(combat);
-        const preview = previewPlayerSkillEffect(state, combat, action, data);
-        assert.equal(JSON.stringify(combat), before, label);
-        const used = useCombatSkill(ctx, action);
-        assert.equal(used.ok, preview.ok, label);
-        if (!used.ok) {
-          assert.equal(used.reason, preview.reason);
-          continue;
+        const label = id + '/' + result.bot + ' T' + step.turn;
+        assert.equal(combat.turn, step.turn, label);
+        if (step.turn === 1) {
+          assert.equal(getEnemyIntent(combat).label, step.intent, label);
+          assert.equal(combat.tactics.answer, step.answer, label);
         }
-        castCount++;
-        assert.equal(getEnemyIntent(combat), intent, label);
-        assert.equal(preview.tactic?.fatigue ?? 1, 1);
-        assert.ok(combat.tactics.posture <= combat.tactics.threshold, label);
-        // The recorded bots decline refunds. Normal players keep them.
-        combat.ap = Math.min(combat.ap, ap - data.skillsById[action].ap);
+        if (combat.tactics.reason) reactions++;
+        const intent = getEnemyIntent(combat);
+        for (const action of step.actions) {
+          if (combat.resolved) break;
+          const ap = combat.ap;
+          const before = JSON.stringify(combat);
+          const preview = previewPlayerSkillEffect(state, combat, action, data);
+          assert.equal(JSON.stringify(combat), before, label);
+          const used = useCombatSkill(ctx, action);
+          assert.equal(used.ok, preview.ok, label);
+          if (!used.ok) {
+            assert.equal(used.reason, preview.reason);
+            continue;
+          }
+          castCount++;
+          assert.equal(getEnemyIntent(combat), intent, label);
+          assert.equal(preview.tactic?.fatigue ?? 1, 1);
+          assert.ok(combat.tactics.posture <= combat.tactics.threshold, label);
+          // The recorded bots decline refunds. Normal players keep them.
+          combat.ap = Math.min(combat.ap, ap - data.skillsById[action].ap);
+        }
+        if (!combat.resolved) {
+          if (combat.tactics.posture === combat.tactics.threshold) breaks++;
+          endPlayerTurn(ctx);
+        }
       }
-      if (!combat.resolved) {
-        if (combat.tactics.posture === combat.tactics.threshold) breaks++;
-        endPlayerTurn(ctx);
-      }
+      results.push([combat.outcome, castCount, reactions, breaks, combat.enemy.hp]);
     }
-    results.push([combat.outcome, castCount, reactions, breaks, combat.enemy.hp]);
-  }
+    return results;
+  };
   // Per roster | W = victory, L = defeat, - = recording ended during battle.
   function summarize(rows) {
     const count = i => rows.reduce((sum, row) => sum + row[i], 0);
@@ -208,6 +211,7 @@ test('Replay all 40 supplied boss input traces under integrated combat rules', a
       remainingHp: rows.map(row => row[4]).filter(hp => hp > 0),
     };
   }
+  const results = replay({...data,gears:data.legacy.gears,gearsById:data.legacy.gearsById});
   assert.deepEqual(summarize(results.slice(0, 20)), {
     outcomes: 'WWLW-WWW-WLWLWWWWW-L', casts: 311, reactions: 63, breaks: 26,
     remainingHp: [271,297,698,600,415,580,1599],
@@ -215,6 +219,15 @@ test('Replay all 40 supplied boss input traces under integrated combat rules', a
   assert.deepEqual(summarize(results.slice(20)), {
     outcomes: 'WWLWLWWWWWLWLWWWWW-W', casts: 315, reactions: 57, breaks: 25,
     remainingHp: [286,171,645,199,1087],
+  });
+  const enhanced = replay(data);
+  assert.deepEqual(summarize(enhanced.slice(0, 20)), {
+    outcomes: 'WW-W-WWW-W-W-WWWWWWL', casts: 270, reactions: 56, breaks: 22,
+    remainingHp: [232,135,546,442,77,1681],
+  });
+  assert.deepEqual(summarize(enhanced.slice(20)), {
+    outcomes:'WWLWWWWWWW-WWWWWWWWW', casts:270, reactions:56, breaks:22,
+    remainingHp:[250,305],
   });
 });
 

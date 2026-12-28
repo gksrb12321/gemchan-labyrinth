@@ -209,7 +209,10 @@ test('Crit and dodge appear once as a total with the stat share inside it', () =
   const s = fresh();
   const rows = (html) => (html.match(/<div class="rate-row">[\s\S]*?<\/div>/g) || []).map((r) => r.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
   const custom = structuredClone(data);
-  custom.gearsById.staff_novice.stats = { atk: 0, calc: 4, agi: 0, def: 0, maxHp: 0, maxMp: 0 };
+  // The custom common staff has no rarity bonus. Its scalable stats and
+  // catalogue total both need to describe the test's CALC-only weapon.
+  const baseStats = { atk: 0, calc: 4, agi: 0, def: 0, maxHp: 0, maxMp: 0 };
+  Object.assign(custom.gearsById.staff_novice, { baseStats, stats: { ...baseStats } });
   const show = (state) => {
     const box = {};
     renderInventoryView(box, state, custom);

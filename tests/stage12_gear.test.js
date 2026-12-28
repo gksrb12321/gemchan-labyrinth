@@ -122,12 +122,14 @@ test('Stage 12 · copies, split ownership and transfers do not combine, two dist
   wear(s,'gemchan','exp_sentry_acc','acc2');
   const result=game.getDetailedStatsBreakdown(s,d,'gemchan');
   assert.deepEqual(result.setBonus,{agi:2,maxHp:10});
-  assert.equal(result.gearBonus.atk,8);
-  assert.equal(result.gearBonus.agi,6);
-  assert.equal(result.gearBonus.maxHp,34);
+  // The two pairs still grant AGI 2 and HP 10 once. Four uncommon pieces
+  // contribute flat rarity bonuses independently of either pair.
+  assert.equal(result.gearBonus.atk,8+4);
+  assert.equal(result.gearBonus.agi,6+2);
+  assert.equal(result.gearBonus.maxHp,34+6+6);
   s.party[0].hp=result.final.maxHp;
   assert.ok(game.equip(s,d,'gemchan','acc1',null).ok);
-  assert.equal(s.party[0].hp,result.final.maxHp-18);
+  assert.equal(s.party[0].hp,result.final.maxHp-18-6);
   assert.deepEqual(activeSets(reload(s),d,'gemchan').map(set=>set.id),['exp_sentry']);
 });
 

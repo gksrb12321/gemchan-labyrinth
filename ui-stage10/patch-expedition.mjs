@@ -75,6 +75,9 @@ function selectedRecipe(s,d) {
   const quote=S11.quoteSetGear(s,d,gear.id,prefix);
   return {set,collection,gear,prefix,quote};
 }
+function forgedStats(db,quote) {
+  return Xl(S11.gearStats(db,{itemLv:quote.itemLv,quality:100,enhance:0}));
+}
 function setForge(s,d) {
   const {set,collection,gear,prefix,quote:q}=selectedRecipe(s,d);
   const {material,shards,metal}=q.cost;
@@ -86,7 +89,7 @@ function setForge(s,d) {
       data-action="set-part" data-slot="${db.slot}">
       <span>${slots[db.slot]} ${has?'<b>보유</b>':''}</span>
       <strong>${db.name}</strong>
-      <small>${Xl(db.stats).split(' ').map(v=>`<span>${v}</span>`).join(' ')}</small>
+      <small>${forgedStats(db,q).split(' ').map(v=>`<span>${v}</span>`).join(' ')}</small>
     </button>`;
   }).join('');
   const traits=S11.forgePrefixes.map(id=>`<button type="button" class="pill-btn" data-action="set-prefix"
@@ -104,7 +107,7 @@ function setForge(s,d) {
     <div class="set-parts">${parts}</div>
     <div class="set-head"><b>기본 접두어 선택</b>${ze(gear.rarity)}<span>Lv.${q.itemLv} · 각인 ${gear.slots}칸</span></div>
     <div class="set-traits">${traits}</div>
-    <small>기본 능력치에 선택한 접두어를 붙여요. 같은 접두어는 가장 높은 단계만 적용돼요.</small>
+    <small>위 수치는 등급과 제작 레벨을 반영해요. 접두어는 별도이며 같은 종류는 최고 단계만 적용돼요.</small>
     <div class="set-costs">${cost(q.materialName,s.materials?.[q.key]??0,material)}${cost('분해금속',s.metal,metal)}${cost('파편',s.shards,shards)}</div>
     <button type="button" class="cta-btn" data-action="set-make" data-rev="${q.revision}" ${q.canCraft?'':'disabled'}>${button}</button>
     <div class="set-source"><small>${q.floor} 의뢰·고유 사건에서 소재 획득<br>제작 품질 100 · 배낭에서 장착</small>
@@ -141,6 +144,7 @@ function forgeAction(app,d,feedback,action,rev) {
   const {material,metal,shards}=quote.cost;
   const title=qe(d,prefix).name+' '+gear.name;
   app.modal.open('세트 제작 확인',title+' · Lv.'+quote.itemLv+' · 품질 100\n'+
+    forgedStats(gear,quote)+' · 접두어 '+qe(d,prefix).desc+'\n'+
     quote.materialName+' '+material+'개, 분해금속 '+metal+'개, 파편 '+shards+'개를 소모해요.',
     [{label:'제작 확정',cls:'btn-gold',onSelect:()=>{
       const result=S11.craftSetGear(s,d,gear.id,prefix,Number(rev));
@@ -154,7 +158,7 @@ export function patchExpedition(html) {
     if (html.split(from).length!==2) throw Error('Missing Stage 12 anchor '+from);
     html=html.replace(from,()=>to);
   };
-  const helpers=[orderStrip,orderMenu,orderWarning,setStatus,selectedRecipe,setForge,setPicker,forgeAction].map(f=>f.toString()).join('\n');
+  const helpers=[orderStrip,orderMenu,orderWarning,setStatus,selectedRecipe,forgedStats,setForge,setPicker,forgeAction].map(f=>f.toString()).join('\n');
   replace('function yp(e){',helpers+'\nfunction yp(e){');
   replace('${Gg(n,o)}','${orderStrip(n)}\n      ${Gg(n,o)}');
   replace('i&&e.denseMist&&(u="짙은 독안개"),','i&&e.denseMist&&(u="짙은 독안개"),i&&n.job?.phase==="active"&&S11.jobStatus({run:n}).phase==="active"&&!i.pursuerId&&({survey:"event",recover:"treasure",hunt:"elite"})[n.job.id]===e.kind&&(u="의뢰 목표"),');

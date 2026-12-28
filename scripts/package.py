@@ -22,6 +22,7 @@ copyfile(root/'docs'/report.name,report)
 top = name + '/'
 with ZipFile(archive, 'w', ZIP_DEFLATED, compresslevel=8) as z:
     z.write(report, top+report.name)
+    z.write(root/'docs/STAGE12_GROWTH.ko.md', top+'STAGE12_GROWTH.ko.md')
     z.write(entry, top+entry.name)
     z.writestr(top+'시작하기.txt', (
         f'젬쨩의 미궁도시 · Stage 12\n\n압축을 풀고 {entry.name}을 브라우저로 여세요.\n'
@@ -36,6 +37,7 @@ with ZipFile(archive, 'w', ZIP_DEFLATED, compresslevel=8) as z:
 with ZipFile(archive) as z:
     assert z.testzip() is None
     assert z.read(top+report.name) == z.read(top+'source/docs/'+report.name) == report.read_bytes()
+    assert z.read(top+'STAGE12_GROWTH.ko.md') == z.read(top+'source/docs/STAGE12_GROWTH.ko.md')
     assert z.read(top+entry.name) == (root/'dist/index.html').read_bytes()
     assert z.read(top+'source/src/main.js') == (root/'src/main.js').read_bytes()
     print(len(z.namelist()),'files verified')

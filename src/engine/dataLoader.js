@@ -1,5 +1,6 @@
 /** Shared catalogue for the browser, portable build and Node tests. */
 import { configureTown } from './town.js';
+import { withGearGrowth } from './gear.js';
 import { installChasers } from './chasers.js';
 import { installEngravings } from './engravingEffects.js';
 import { baseSkillMastery } from './skillMastery.js';
@@ -188,7 +189,7 @@ export async function loadGameData(baseUrl) {
       .map(s => s.requiresSkillBook ? {...s, mastery:s.mastery ?? baseSkillMastery(s)} : s));
   const {expeditionSets=[],expeditionGears=[]}=raw.gears;
   const extendedGear = [...data.gears,...raw.gears.partyGears,...expeditionGears,
-    ...raw.party.gears.map(g => ({...g,slots:0,reqLv:1,partyOnly:true}))];
+    ...raw.party.gears.map(g => ({...g,slots:0,reqLv:1,partyOnly:true}))].map(withGearGrowth);
   const shopItems=[...data.shopItems,...raw.shop.partyShopItems];
   const catalog = { ...data, legacy, heroes, signatures, enemyRules:raw.enemyRules,
     expeditionSets, expeditionSetsById:indexById(expeditionSets),

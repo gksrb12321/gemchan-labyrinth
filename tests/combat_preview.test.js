@@ -482,13 +482,14 @@ test('3. Defense & resource preview (3 conditions): shield / focus_pulse / spark
     };
   };
 
-  // shield: 43 -> 62 -> 68 -> 34, shieldAfter 41, calc +10 -> 100
+  // Crystal staff ATK = 18 + 10 + 7 (rare). Shield = round(35 × .9 + 12 × 1.5)
+  // = 50 -> 73 (iron) -> 80 (common) -> 40 (gravity). Add the initial 7.
   verifySkillPreview({
     configureFn: setupCrystal('shield'),
     skillId: 'shield',
     assertPreview: (p) => {
-      assert.equal(p.shieldGain, 34);
-      assert.equal(p.shieldAfter, 41);
+      assert.equal(p.shieldGain, 40);
+      assert.equal(p.shieldAfter, 47);
       assert.equal(p.calcGain, 10);
       assert.equal(p.calcAfter, 100);
       assert.ok(p.notes.includes('집중 보호'));
@@ -511,7 +512,7 @@ test('3. Defense & resource preview (3 conditions): shield / focus_pulse / spark
     },
   });
 
-  // spark_tap: mpRestore 3, MP 55, enemy dmg 22, calc +10 -> 100
+  // spark_tap: MP 52 + 3, damage round(35 × .65 × 1.2), calc +10 -> 100
   verifySkillPreview({
     configureFn: setupCrystal('spark_tap'),
     skillId: 'spark_tap',
@@ -519,7 +520,7 @@ test('3. Defense & resource preview (3 conditions): shield / focus_pulse / spark
       assert.equal(p.mpRestore, 3);
       assert.equal(p.mpDelta, 3);
       assert.equal(p.mpAfter, 55);
-      assert.equal(p.totalDamage, 22);
+      assert.equal(p.totalDamage, 27);
       assert.equal(p.calcGain, 10);
       assert.equal(p.calcAfter, 100);
     },
@@ -571,16 +572,17 @@ test('4. Toxic mist & self-curse DoT preview (5 conditions): basic / sealed / pa
     };
   };
 
-  // (1) Basic: overload 5 + mad_chain 6 + poison 5 + burn 2 = 18, HP 72, enemy 4
+  // (1) The cape adds 10 base HP and 10 rare HP. Overload costs 6% of 100
+  // max HP, even at 90 current HP. 6 + 6 + 5 + 2 = 19.
   verifyEndTurnPreview({
     configureFn: setupToxic(),
     assertPreview: (d) => {
       assert.deepEqual(
         d.player.parts.map((p) => p.amount),
-        [5, 6, 5, 2]
+        [6, 6, 5, 2]
       );
-      assert.equal(d.player.total, 18);
-      assert.equal(d.player.hpAfter, 72);
+      assert.equal(d.player.total, 19);
+      assert.equal(d.player.hpAfter, 71);
       assert.equal(d.player.parts[2].mistAdded, 2);
       assert.equal(d.player.parts[2].baseStacks, 1);
       assert.equal(d.enemy.total, 4);
@@ -598,31 +600,32 @@ test('4. Toxic mist & self-curse DoT preview (5 conditions): basic / sealed / pa
     },
   });
 
-  // (3) With pain_circuit on cape: MP 11 -> 19 skips mad_chain -> 5 + 5 + 2 = 12, enemy 4
+  // (3) With pain_circuit on cape: MP 11 -> 19 skips mad_chain -> 6 + 5 + 2 = 13, enemy 4
   verifyEndTurnPreview({
     configureFn: setupToxic({ painCircuit: true }),
     assertPreview: (d) => {
-      assert.equal(d.player.total, 12);
+      assert.equal(d.player.total, 13);
       assert.equal(d.enemy.total, 4);
       assert.equal(d.isLethal, false);
     },
   });
 
-  // (4) MP 12 skips mad_chain -> 5 + 5 + 2 = 12, enemy 4
+  // (4) MP 12 skips mad_chain -> 6 + 5 + 2 = 13, enemy 4
   verifyEndTurnPreview({
     configureFn: setupToxic({ mp: 12 }),
     assertPreview: (d) => {
-      assert.equal(d.player.total, 12);
+      assert.equal(d.player.total, 13);
       assert.equal(d.enemy.total, 4);
       assert.equal(d.isLethal, false);
     },
   });
 
-  // (5) HP 5: overload 5 defeats player before enemy DoT -> enemy 0, isLethal true
+  // (5) HP 5: overload deals 6, but only 5 HP can be lost before enemy DoT.
   verifyEndTurnPreview({
     configureFn: setupToxic({ hp: 5 }),
     assertPreview: (d) => {
-      assert.equal(d.player.total, 5);
+      assert.equal(d.player.total, 6);
+      assert.equal(d.player.hpLoss, 5);
       assert.equal(d.player.hpAfter, 0);
       assert.equal(d.enemy.total, 0);
       assert.equal(d.isLethal, true);

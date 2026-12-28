@@ -11,6 +11,7 @@ def check_gear(page, key, save, tap, check, require):
     tap("#fac-shop")
     tap('button[data-sub="gear"]')
     require(page.locator("[data-shop-id]").count() == 10, "incomplete gear shop")
+    require("출력+10" in page.locator("#main-view").inner_text(), "shop missing uncommon weapon bonus")
     require(page.locator('[data-shop-id="shop_gp_atlas"]').is_disabled(), "late shop item unlocked early")
     check("gear-stock")
     tap('[data-shop-id="shop_gp_brace"]')

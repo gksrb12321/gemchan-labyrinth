@@ -731,13 +731,18 @@ export function enhanceGear(state, data, uid, options = {}, rng = Math.random) {
     for (const key of cost.materials) state.materials[key]--;
   }
   const outcome = won ? 'success' : gear.fractured ? 'fracture' : usedStabilizer ? 'protected' : 'failure';
-  const result = won ? '조율 성공! +' + targetLevel :
+  const labels={atk:'출력',def:'내구',agi:'민첩',calc:'연산',maxHp:'최대 HP',maxMp:'최대 MP'};
+  const gains=won?Object.entries(labels).flatMap(([key,label])=>{
+    const n=quote.nextBonus[key]-quote.currentBonus[key];
+    return n?[label+' +'+n]:[];
+  }):[];
+  const result = won ? ['+'+targetLevel+' 강화 성공',...gains].join(' · ') :
     (gear.fractured ? '균열 발생! 수리 후 재시도해.' : usedStabilizer ? '안정제가 균열을 막았어!' : '조율 실패!') +
     ' +' + currentLevel + ' 유지 · 안정도 +' + gear.stability + '%p';
   clampVitals(state, data);
   return {ok:true, outcome, fromLevel:currentLevel, toLevel:gear.enhance, fractured:gear.fractured,
     usedStabilizer, cost:{...cost,materials:won ? cost.materials : [],stabilizer:Number(usedStabilizer)},
-    gem:{mood:won ? 'happy':'annoyed',text:'[' + db.name + '] ' + result}};
+    gem:{mood:won ? 'happy':'annoyed',text:won?result+' · '+db.name:'[' + db.name + '] ' + result}};
 }
 
 export function clearFracture(state, data, uid) {

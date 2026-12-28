@@ -37,9 +37,10 @@ function ob(root,state,data) {
   const rows=stock[tab].map(item=>{
     if (tab!=='gear') return tb(item,state);
     const gear=data.gearsById[item.targetId], unlocked=S11.isFloorUnlocked(state,item.unlockFloor);
+    const stats=S11.gearStats(gear,{itemLv:1,quality:100,enhance:0});
     return ie({
       rarity:gear.rarity,name:gear.name,pills:partyStockPill(state,gear.id),
-      sub:`${En[gear.slot].label} · ${item.desc}`,
+      sub:`${En[gear.slot].label} · ${Xl(stats)}${gear.passive?' · '+gear.passive:''}`,
       extra:unlocked?'':`<span class="item-sub">${item.unlockFloor} 개방 후 구매</span>`,
       side:`<button type="button" class="pill-btn accent mono" data-action="buy-shop" data-shop-id="${item.id}"
         ${unlocked && !state.inDungeon && state.gold>=item.cost?'':'disabled'}>${item.cost}G</button>`

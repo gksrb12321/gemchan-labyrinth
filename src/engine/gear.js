@@ -129,6 +129,65 @@ export function scaledStat(base, gear, pct = enhancePct(gear)) {
   return Math.round(base * (1 + 0.04 * (itemLv - 1)) * (quality / 100 + pct));
 }
 
+// Flat points sit outside level/quality scaling. A high-level item keeps its
+// rolled identity without multiplying the entire rarity ladder a second time.
+// Columns are weapon ATK, armour DEF and accessory specialisation.
+const GRADES = {
+  일반:[0,0,0], 고급:[4,3,2], 희귀:[7,5,3],
+  영웅:[10,7,4], 전설:[14,9,5], 신화:[18,11,6],
+};
+const POINTS = {atk:1,def:1,calc:1,agi:1,maxHp:3,maxMp:2};
+const addStats = (to,from,count=1) => {
+  for (const [k,v] of Object.entries(from)) to[k]=(to[k]||0)+v*count;
+  return to;
+};
+
+// Build the party catalogue once. The raw and legacy definitions, inventory
+// records and save format stay unchanged. stats is the Lv.1 shop total,
+// baseStats is the part eligible for level, quality and percentage growth.
+export function withGearGrowth(db) {
+  if (db.slot==='core') return db;
+  const baseStats=db.baseStats??db.stats;
+  const [weapon,armor,accessory]=GRADES[db.rarity];
+  let growth;
+  if (db.slot==='weapon') {
+    growth={rarity:{atk:weapon},step:{atk:1},milestone:{atk:2}};
+  } else if (db.slot==='armor') {
+    growth={rarity:{def:armor,maxHp:2*armor},step:{def:1},milestone:{maxHp:6}};
+  } else {
+    // Rank the item's own stats, ignoring transferable affixes. Ties use
+    // POINTS order. Max HP and MP have more points per stat budget.
+    const main=Object.keys(POINTS).reduce((a,b)=>
+      (baseStats[b]||0)/POINTS[b]>(baseStats[a]||0)/POINTS[a]?b:a);
+    growth={rarity:{[main]:accessory*POINTS[main]},step:{maxHp:2},milestone:{[main]:POINTS[main]}};
+  }
+  return {...db,baseStats,stats:addStats({...db.stats},growth.rarity),growth};
+}
+
+export function getEnhanceBonus(db, gear) {
+  const bonus={maxHp:0,maxMp:0,atk:0,calc:0,agi:0,def:0};
+  const n=getEnhanceLevel(gear);
+  if (!n || db.slot==='core') return bonus;
+  for (const [k,v] of Object.entries(db.baseStats||db.stats)) {
+    if (v) bonus[k]=scaledStat(v,gear)-scaledStat(v,gear,0);
+  }
+  if (db.growth) {
+    addStats(bonus,db.growth.step,n);
+    addStats(bonus,db.growth.milestone,Math.min(4,Math.floor(n/5)));
+  }
+  return bonus;
+}
+
+// Item-only total. Socket, set, affix and fracture effects depend on the
+// actual loadout and must not be baked into previews or save records.
+export function gearStats(db,gear) {
+  const total=getEnhanceBonus(db,gear);
+  for (const [k,v] of Object.entries(db.baseStats||db.stats)) {
+    if (v) total[k]+=scaledStat(v,gear,0);
+  }
+  return addStats(total,db.growth?.rarity??{});
+}
+
 // Differences of cumulative rounded totals make the breakdown sum to the single-round result.
 export function getGearTraitBonuses(slot, gear, data, winners) {
   const db = data.gearsById[gear.id];
@@ -147,7 +206,7 @@ export function getGearTraitBonuses(slot, gear, data, winners) {
   for (const {id,tier} of activeAffixes(gear,data)) {
     if (!winners || winners.get(id)?.gear === gear) add(modifier(data,id),tierScale(tier));
   }
-  return {level,quality,affix};
+  return {level,quality,rarity:db.growth?.rarity??{},affix};
 }
 
 export function bestAffixes(equipped,data) {

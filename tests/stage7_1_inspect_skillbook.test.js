@@ -99,12 +99,16 @@ test('All 68 Gemchan skills expose per-hit, combined shield or utility values an
 test('Dynamic terms use the unrounded attack and match live onHit values before mitigation', () => {
   assert.deepEqual(scale('burst', { ...stats, calc: 999 }), scale('burst'));
   const s = fresh();
-  Object.assign(s.inventoryGear[0], { quality: 120, enhance: 10 }); // 18 + round(4 × 1.90)
-  assert.equal(getDetailedStatsBreakdown(s, data).final.atk, 26);
-  for (const [id, gauge, expected] of [
-    ['burst', 50, 68.25], ['burst', 100, 102.375], ['burst', 120, 102.375],
-    ['blight_burst', 0, 68.9], ['phase_drain', 0, 31.1], ['triple_dart', 0, 10.92],
+  // 18 + round(4 × (quality / 100 + .70)) + 10 steps + 2 × 2 milestones.
+  // Include ATK 39 so rounding burst's 81.9 before gauge scaling fails the test.
+  for (const [quality, atk, id, gauge, expected] of [
+    [120, 40, 'burst', 50, 105], [120, 40, 'burst', 100, 157.5], [120, 40, 'burst', 120, 157.5],
+    [120, 40, 'blight_burst', 0, 106], [120, 40, 'phase_drain', 0, 43], [120, 40, 'triple_dart', 0, 16.8],
+    [100, 39, 'burst', 50, 102.375], [100, 39, 'burst', 100, 153.5625], [100, 39, 'burst', 120, 153.5625],
+    [100, 39, 'blight_burst', 0, 103.35], [100, 39, 'phase_drain', 0, 42.15], [100, 39, 'triple_dart', 0, 16.38],
   ]) {
+    Object.assign(s.inventoryGear[0], { quality, enhance: 10 });
+    assert.equal(getDetailedStatsBreakdown(s, data).final.atk, atk);
     const state = townState(structuredClone(s),data);
     state.equippedSkills = [id];
     const ctx = createCombatSession({ state, data, mobId: 'goblin_raider', rng: () => 0.99 });
@@ -154,19 +158,21 @@ test('HP boundary, separate engraving UIDs, purified multipliers and probability
   engrave(ring, 'wraith_step', 'purified');
   s.hp = 40;
   const { byDerived: m, byStat } = getStatInspectionData(s, data);
-  near(m.crit.critChance.value, 0.47);
-  assert.equal(byStat.calc.impacts[0].text, '26 × 0.5% = +13.0%p');
+  // CALC 20 + 6 (ring) + 3 (rare), crit 5% + 14.5% + 25% + 4%.
+  near(m.crit.critChance.value, 0.485);
+  assert.equal(byStat.calc.impacts[0].text, '29 × 0.5% = +14.5%p');
   const rows = m.crit.critChance.sources;
   assert.deepEqual(rows.map((r) => r.kind), ['base', 'stat', 'passive', 'engraving', 'limit']);
-  near(rows[1].value, 0.13);
-  assert.equal(rows[1].parts.find((r) => r.uid === ring.uid).value, 6);
+  near(rows[1].value, 0.145);
+  assert.equal(rows[1].parts.find((r) => r.uid === ring.uid && r.kind === 'gear').value, 6);
+  assert.equal(rows[1].parts.find((r) => r.uid === ring.uid && r.kind === 'rarity').value, 3);
   assert.equal(rows[2].active, true);
   assert.equal(rows[3].uid, first);
   near(m.crit.critMultiplier.value, 1.8);
   near(m.overclock_dodge.dodgeChance.sources[1].value, 0.125);
   s.hp = 41;
   const crit = getStatInspectionData(s, data).byDerived.crit.critChance;
-  near(crit.value, 0.22);
+  near(crit.value, 0.235);
   assert.equal(crit.sources[2].active, false);
   assert.match(crit.sources[2].note, /40 이하 미충족/);
   const second = engrave(ring, 'c_crit_1');
@@ -234,8 +240,14 @@ test('Inspection preserves all 7 stats and 11 metrics across gear, enhancements,
       assert.equal(overclock_dodge.overclockMultiplier.value, multiplier);
       const parts = incoming_ratio.defIncomingRatio.sources[0].parts;
       assert.equal(parts.find((row) => row.kind === 'fracture').value, -3);
-      const armorDef = data.gearsById[armor].stats.def;
-      assert.equal(parts.find((row) => row.kind === 'enhance').value, Math.round(armorDef * 1.7) - armorDef);
+      // +10 adds round(base DEF × 1.7) − base DEF + 10. Grade points stay flat.
+      const [base, grade, enhanced] = {
+        cape_alchemist: [10, 5, 17], coat_cryo: [9, 5, 16], cloak_silence: [12, 7, 18],
+      }[armor];
+      const armorPart = kind => parts.find(row => row.uid === s.inventoryGear[1].uid && row.kind === kind).value;
+      assert.equal(armorPart('gear'), base);
+      assert.equal(armorPart('rarity'), grade);
+      assert.equal(armorPart('enhance'), enhanced);
       assert.equal(parts.find((row) => row.kind === 'passive').value, 6);
     }
   }

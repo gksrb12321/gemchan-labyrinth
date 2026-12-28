@@ -9,18 +9,12 @@ import {
   getActiveCurseCount,
   isCursePenaltyActive,
 } from './state.js';
-import { bestAffixes, scaledStat, getGearTraitBonuses } from './gear.js';
+import { bestAffixes, getEnhanceBonus, getGearTraitBonuses } from './gear.js';
 import { benefit, rankInfo } from './engravingEffects.js';
 import { setsForGear } from './partySets.js';
 import { resolveSkill } from './skillMastery.js';
 
-export function getEnhanceBonus(db, gear) {
-  const bonus = { maxHp: 0, maxMp: 0, atk: 0, calc: 0, agi: 0, def: 0 };
-  for (const [k,v] of Object.entries(db.baseStats || db.stats)) {
-    bonus[k] = scaledStat(v, gear) - scaledStat(v, gear, 0);
-  }
-  return bonus;
-}
+export { getEnhanceBonus };
 
 function defenseRatio(effectiveDef) {
   return 100 / (100 + effectiveDef * 2);

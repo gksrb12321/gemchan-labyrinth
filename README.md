@@ -4,7 +4,7 @@
 
 첫 이동 전에 **의뢰 보기**를 열어 이번 층의 목표를 고른다. 달성 후 바로 받거나 수문장 격파에 두 배를 걸 수 있다. 도시로 돌아오면 **공방 → 세트 제작**에서 층·부위·접두어를 선택한다. 같은 영웅에게 서로 다른 두 부위를 장착하면 세트 효과가 발동한다.
 
-[Stage 12 콘텐츠 전체 목록과 검증 결과](docs/STAGE12_CONTENT.ko.md) · [Stage 11 기록](docs/STAGE11_CONTENT.ko.md)
+[장비 등급과 강화 효과 비교](docs/STAGE12_GROWTH.ko.md) · [Stage 12 콘텐츠 전체 목록과 검증 결과](docs/STAGE12_CONTENT.ko.md) · [Stage 11 기록](docs/STAGE11_CONTENT.ko.md)
 
 ## 실행과 배포
 
