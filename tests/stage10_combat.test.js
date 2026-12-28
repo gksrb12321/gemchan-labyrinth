@@ -257,7 +257,7 @@ test('C08 · EX scaling, fallback elites and contracts apply once without modify
   assert.deepEqual([final.agi,final.threshold,final.shieldBP],[47,190,16000]);
 });
 
-test('All 72 skills preview and execute from their owner, then survive a v10 checkpoint',()=>{
+test('All 88 skills preview and execute from their owner, then survive a v10 checkpoint',()=>{
   for (const sk of d.skills) {
     const s=g.createInitialState(d,{});
     g.startRun(s,d,'B1F',{seed:322});

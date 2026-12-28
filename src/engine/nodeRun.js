@@ -1,3 +1,4 @@
+import { settleJob } from './expeditionJobs.js';
 import { isFloorUnlocked, validateContracts, generateRandomSeed, addProficiencyXp } from './state.js';
 import { changed, fail, memberView, canEdit } from './party.js';
 import { generateNodeGraph, pickMob, derive } from './nodeGraph.js';
@@ -88,6 +89,7 @@ function finish(s,outcome,chest=false) {
   if (!p || p.nodeId!==n.id || r.receipts[p.receiptId]) throw Error('invalid_run');
   r.receipts[p.receiptId]={id:p.receiptId,nodeId:n.id,action:p.choiceId,revision:s.revision+1,outcome};
   r.resolved.push(n.id);
+  if (r.job?.id==='survey' && n.kind==='event' && p.passed && p.roll!==null) r.receipts[p.receiptId].passedCheck=true;
   recordProgress(s,n,p,chest);
   if (n.kind==='boss') {
     const f=s.currentFloor;
@@ -95,11 +97,13 @@ function finish(s,outcome,chest=false) {
     else s[f.toLowerCase()+'Cleared']=true;
     if (f==='B10F' && !s.endingCleared) s.endingCleared=s.pendingEndingModal=true;
     r.phase='floorClear';
+    settleJob(s);
   } else r.phase='chooseNode';
   r.pending=null; r.battle=null;
 }
 
 function goHome(s,d,outcome) {
+  if (outcome==='return') settleJob(s);
   if (outcome==='loss') settleDefeat(s);
   else if (outcome==='flee') {
     const bag=backpack(s);

@@ -48,9 +48,9 @@ function createMockCockpit(panelIds, toggleIds) {
   return { cockpit, panels, buttons, backdrop };
 }
 
-test('Cockpit shows current responses and posture on buttons, complete scaling on all 60 Gemchan skill sheets', () => {
+test('Cockpit shows current responses and posture on buttons, complete scaling on all 68 Gemchan skill sheets', () => {
   const allSkillIds = data.skills.filter(sk=>sk.owner==="gemchan").map((s) => s.id);
-  assert.equal(allSkillIds.length, 60);
+  assert.equal(allSkillIds.length, 68);
 
   for (let i = 0; i < allSkillIds.length; i += 4) {
     const batch = allSkillIds.slice(i, i + 4);

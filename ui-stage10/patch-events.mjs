@@ -6,7 +6,7 @@ export function patchEvents(html) {
     html=html.replace(from,()=>to);
   }
   replace('e.effects.map(i=>i.op==="give"?',
-    'e.effects.map(i=>i.op==="award"?re(S11.awardLabel(n,t,i)):i.op==="give"?');
+    'e.effects.map(i=>i.op==="award"||i.op==="salvage"?re(S11.awardLabel(n,t,i)):i.op==="give"?');
   replace('r.filter(Boolean).join(", ")}var Pl=',
     'e.fight?.win.length&&r.push("승리 시 "+Op({effects:e.fight.win},n,t)),r.filter(Boolean).join(", ")}var Pl=');
   replace('return b(t.label,{})}',`if(Z.includes(t.actor)&&t.check){

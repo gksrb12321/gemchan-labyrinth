@@ -1,4 +1,5 @@
-import { getProficiencyLevel, healingMultiplier, nextUid } from './state.js';
+import { materialName } from './expeditionJobs.js';
+import { getProficiencyLevel, healingMultiplier, nextUid, FLOOR_MATERIAL_KEYS } from './state.js';
 import { getEffectiveStats } from './stats.js';
 import { HEROES, member, fail } from './party.js';
 import { makeNoise, settleSpending } from './expeditionRisk.js';
@@ -23,6 +24,7 @@ function awardEntry(d,e) {
   return db;
 }
 export function awardLabel(s,d,e) {
+  if (e.op==='salvage') return materialName(s.currentFloor)+' +1';
   const db=awardEntry(d,e);
   if (e.kind==='book') return s.skillBooks.includes(e.id) || s.party.some(m=>m.unlockedSkills.includes(e.id))
     ? '중복 도서 · 책갈피 +1' : db.name+' 스킬북';
@@ -36,6 +38,7 @@ function validateEffects(list,{chest=false,paidReward=false,catalog}={}) {
       (nat(e.amount?.base) && nat(e.amount?.perFloor))));
     else if (e.op==='noise') valid(nat(e.n) && e.n>0 && e.n<=3);
     else if (e.op==='evidence') valid(['lever','loot','lore','hazard','buff','relic','ambush'].includes(e.key));
+    else if (e.op==='salvage') valid(paidReward && e.n===1 && Object.keys(e).length===2);
     else if (e.op==='award') {
       valid(paidReward);
       awardEntry(catalog,e);
@@ -136,6 +139,12 @@ export function applyEffects(s,d,actor,list) {
       const n=typeof e.amount==='number'?e.amount:e.amount.base+e.amount.perFloor*d.floorOrder.indexOf(s.currentFloor);
       if (!Number.isSafeInteger(s[e.key]+n)) throw Error('invalid_event');
       s[e.key]+=n;
+    } else if (e.op==='salvage') {
+      const key=FLOOR_MATERIAL_KEYS[s.currentFloor];
+      const amount=s.materials?.[key]??0;
+      valid(key && e.n===1 && Number.isSafeInteger(amount) && amount>=0 && Number.isSafeInteger(amount+1));
+      (s.materials??={})[key]=amount+1;
+      awards.push(awardLabel(s,d,e));
     } else if (e.op==='award') {
       awards.push(awardLabel(s,d,e));
       if (e.kind==='core') s.inventoryGear.push(createGear(nextUid(s,'g'),e.id));

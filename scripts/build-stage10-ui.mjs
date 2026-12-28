@@ -5,6 +5,7 @@ import { bindEngine } from '../ui-stage10/bind-engine.mjs';
 import { patchBooks } from '../ui-stage10/patch-books.mjs';
 import { patchGear } from '../ui-stage10/patch-gear.mjs';
 import { patchEvents } from '../ui-stage10/patch-events.mjs';
+import { patchExpedition } from "../ui-stage10/patch-expedition.mjs";
 import { patchCombat } from '../ui-stage10/patch-combat.mjs';
 import { patchFusion } from '../ui-stage10/patch-fusion.mjs';
 import { patchStats } from '../ui-stage10/patch-stats.mjs';
@@ -28,7 +29,7 @@ const {view, module:engine} = await bindEngine(match[2]);
 const inline = `<script type="module">globalThis.GEMCHAN_DATA = ${json};\n${view}</script>`;
 const base = patchUI(original.replace(moduleTag, () => inline));
 const clarity = patchFusion(patchStats(patchCombat(base)));
-const patched = patchEvents(patchGear(patchBooks(clarity)));
+const patched = patchExpedition(patchEvents(patchGear(patchBooks(clarity))));
 const html = patched.replace(moduleTag, (_,catalog,ui) =>
   `<script type="module">globalThis.GEMCHAN_DATA = ${catalog};\n${engine}${ui}</script>`);
 

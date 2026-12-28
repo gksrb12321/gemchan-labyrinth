@@ -83,17 +83,38 @@ export function quoteAction(s,d,cmd) {
   return {ok:true,cost,skill,target,confirmKey,confirmationRequired:!!confirmKey};
 }
 
+// Apply each recovery once per cast, independently of the hit count. The same
+// helpers run in the draft used by the combat forecast and never revive a KO.
+function restoreMana(s,d,ctx,m,amount) {
+  if (!m?.hp) return;
+  const restored=Math.min(amount,getEffectiveStats(s,d,m.id).maxMp-m.mp);
+  m.mp+=restored;
+  if (restored) ctx.addLog(ctx.combat,d.heroes[m.id].name+' MP +'+restored);
+}
+
+function recoverHp(s,d,ctx,u,m,base) {
+  const mult=recoveryRate(memberView(s,m.id),d)*healingMultiplier(s)*(s.currentFloor==='B7F' ? 0.6:1);
+  const restored=Math.min(getEffectiveStats(s,d,m.id).maxHp-m.hp,Math.round(base*mult));
+  m.hp+=restored;
+  addThreat(u,restored/3);
+  if (restored) ctx.addLog(ctx.combat,d.heroes[m.id].name+' HP +'+restored);
+}
+
 function strike(s,d,b,q,x,combo,clock,preview) {
   const {ctx,combat,st,m,u,fire,hit,hurt}=x, e=b.enemy,sk=q.skill;
   const kind=sk.kind==='magic' && convertsMagic(ctx.state)?'physical':sk.kind;
   const spell=kind==='magic', chant=q.cost.hp>0;
   const mark=b.mark?.kind;
-  const breach=['burst','singularity'].includes(sk.id) && mark==='breach';
-  const arcane=['gp_bash','gp_finish','gp_quake','gp_crush'].includes(sk.id) && mark==='arcane';
+  const breach=(['burst','singularity'].includes(sk.id) || sk.breachMp) && mark==='breach';
+  const arcane=(['gp_bash','gp_finish','gp_quake','gp_crush'].includes(sk.id) || sk.convertMark) && mark==='arcane';
   const opts={baseAp:sk.ap,overclock:clock,element:sk.element};
   const bonus=modifyEngravedHit(ctx,st,opts,{isSpell:spell,isTelegraphed:b.intent.heavy},1);
   let base=st.atk*sk.atkRatio+st.def*(sk.defRatio||0);
   base*=1+(sk.calcScaleBonus||0)*u.gauge/100;
+  if (sk.partnerShieldRatio && s.party[1].hp) base+=b.unit.gptchan.shield*sk.partnerShieldRatio;
+  if (sk.lowHpPct && m.hp*100<=st.maxHp*sk.lowHpPct) base*=1+sk.lowHpBonus;
+  const enemySlot=b.order.find(entry=>entry.id==='enemy');
+  if (sk.pursuitBonus && (enemySlot.index<b.cursor || b.intent.cancelled)) base*=1+sk.pursuitBonus;
   const gaugeMult=clock?st.overclockMultiplier:spell && u.gauge>=50?1.2:1;
   let mult=bonus.mult*Math.min(2.25,gaugeMult*(chant?1.35:1))*(1+(clock?sk.overclockBonusCalcSplash||0:0));
   if (arcane && sk.id==='gp_finish') mult*=1.4;
@@ -153,11 +174,15 @@ function strike(s,d,b,q,x,combo,clock,preview) {
     m.mp=Math.min(st.maxMp,m.mp+3);
   }
   if (arcane && sk.id==='gp_finish' && s.party[0].hp) gain(b.unit.gemchan,15);
-  if (sk.id==='gp_quake') scheduleSpeedEffect(b,'enemy','slow');
-  if (['bolt','chain_mark'].includes(sk.id)) b.mark={kind:'arcane',throughRound:b.round+1};
-  if (sk.id==='gp_bash' || (arcane && ['gp_quake','gp_crush'].includes(sk.id))) {
+  if (sk.partnerMp && m.hp) restoreMana(s,d,ctx,s.party.find(ally=>ally!==m),sk.partnerMp);
+  if (breach && sk.breachMp) for (const ally of s.party) restoreMana(s,d,ctx,ally,sk.breachMp);
+  if (sk.threatOnHit && m.hp) addThreat(u,sk.threatOnHit);
+  if (sk.id==='gp_quake' || sk.slowOnHit) scheduleSpeedEffect(b,'enemy','slow');
+  if (['bolt','chain_mark'].includes(sk.id) || sk.markOnHit) b.mark={kind:sk.markOnHit||'arcane',throughRound:b.round+1};
+  if (sk.id==='gp_bash' || (arcane && (['gp_quake','gp_crush'].includes(sk.id) || sk.convertMark))) {
     b.mark={kind:'breach',throughRound:b.round+1};
   }
+  if (sk.openingPoise && b.cursor<enemySlot.index) return {landed,extra:sk.openingPoise};
   if (arcane && sk.id==='gp_crush') return {landed,extra:14};
   return {landed,extra:breach?12:arcane && sk.id==='gp_bash'?10:0};
 }
@@ -190,13 +215,24 @@ function cast(s,d,b,q,x,preview) {
     const raw=(st.atk*sk.shieldAtkRatio+st.def*sk.shieldDefRatio)*(combo.shield||1)*(l.axiom==='transparent_guard'?1.25:1);
     const charged=sk.id==='charged_veil' && u.gauge>=50;
     const points=gainFromShields(ctx.state,d,Math.round(raw*(charged?1.5:1)));
-    let total=shield(target,getEffectiveStats(s,d,q.target),points);
+    const recipient=member(s,q.target),targetStats=getEffectiveStats(s,d,q.target);
+    const ward=(ally,stats)=>shield(b.unit[ally.id],stats,
+      sk.lowHpPct && ally.hp*100<=stats.maxHp*sk.lowHpPct ? points*(1+sk.lowHpBonus) : points);
+    let total=ward(recipient,targetStats);
+    if (sk.partyWard) for (const ally of s.party) {
+      if (ally.hp && ally!==recipient) total+=ward(ally,getEffectiveStats(s,d,ally.id));
+    }
+    if (sk.healPct && (!sk.healBelowPct || recipient.hp*100<=targetStats.maxHp*sk.healBelowPct)) {
+      recoverHp(s,d,ctx,u,recipient,targetStats.maxHp*sk.healPct/100);
+    }
+    if (sk.partnerMp && recipient!==m) restoreMana(s,d,ctx,recipient,sk.partnerMp);
+    for (const status of sk.cleanse??[]) target.fx[status]=0;
+    if (sk.heavyPoise && i.heavy) extra=sk.heavyPoise;
     if (sk.id==='gp_wall' && m.id!==q.target) total+=shield(u,st,points*.4);
     if (sk.id==='gp_call' || sk.taunt) {addThreat(u,60); i.tauntBy=m.id;}
     if (sk.counterDefRatio) u.legacy.counterSeq=i.seq;
     if (sk.id==='gp_absorb') {
-      const recipient=member(s,q.target);
-      recipient.mp=Math.min(getEffectiveStats(s,d,q.target).maxMp,recipient.mp+Math.min(5,Math.floor(total/5)));
+      recipient.mp=Math.min(targetStats.maxMp,recipient.mp+Math.min(5,Math.floor(total/5)));
     }
     if (sk.id==='gp_regroup') {
       for (const unit of Object.values(b.unit)) Object.assign(unit.fx,{poison:0,burn:0});
