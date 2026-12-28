@@ -1,0 +1,53 @@
+/** Design tokens. One dark surface scale, 1px hairlines, five signal colours and the rarity ladder. */
+:root {
+  color-scheme: dark;
+
+  --bg: #070709;
+  --shell: #0b0b0e;
+  --s1: #121216;
+  --s2: #19191f;
+  --s3: #22222a;
+  --line: #25252e;
+  --line-strong: #373744;
+  --text: #f1f2f6;
+  --text-dim: #9a9dac;
+  --text-muted: #747789;
+
+  /* Signals: crimson = HP and damage, cyan = MP and guard, amber = AP, posture and gold,
+     emerald = good, violet = curse and minion */
+  --crimson: #f43f5e;
+  --crimson-bg: rgba(244, 63, 94, 0.12);
+  --crimson-bd: rgba(244, 63, 94, 0.35);
+  --cyan: #22d3ee;
+  --cyan-bg: rgba(34, 211, 238, 0.12);
+  --cyan-bd: rgba(34, 211, 238, 0.35);
+  --amber: #f59e0b;
+  --amber-bg: rgba(245, 158, 11, 0.13);
+  --amber-bd: rgba(245, 158, 11, 0.35);
+  --emerald: #10b981;
+  --emerald-bg: rgba(16, 185, 129, 0.13);
+  --emerald-bd: rgba(16, 185, 129, 0.35);
+  --violet: #a855f7;
+  --violet-bg: rgba(168, 85, 247, 0.14);
+  --violet-bd: rgba(168, 85, 247, 0.35);
+
+  /* Rarity: text colour, hairline and tint. The game has a sixth tier above legend. */
+  --r-common: #71717a;
+  --r-common-bd: rgba(113, 113, 122, 0.32);
+  --r-uncommon: #34d399;
+  --r-uncommon-bd: rgba(52, 211, 153, 0.36);
+  --r-rare: #38bdf8;
+  --r-rare-bd: rgba(56, 189, 248, 0.4);
+  --r-epic: #c084fc;
+  --r-epic-bd: rgba(192, 132, 252, 0.44);
+  --r-legend: #fbbf24;
+  --r-legend-bd: rgba(251, 191, 36, 0.48);
+  --r-mythic: #fb7185;
+  --r-mythic-bd: rgba(251, 113, 133, 0.52);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --font-sans: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, 'Noto Sans KR', monospace;
+}

@@ -1,7 +1,10 @@
-/** Run after build-stage10-ui.mjs. Read the actual portable game without rebuilding it. */
+/** Verify the three published copies, or pass a candidate HTML path before publishing. */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
+import { build } from 'esbuild';
+import { browserOptions, buildPortableHtml } from './build-portable.mjs';
 import * as source from '../src/engine/stage10.js';
 import { createPartyBattle } from '../src/engine/partyCombat.js';
 import { perform } from '../src/engine/partySkills.js';
@@ -10,21 +13,30 @@ import { fixture, start as arenaStart } from './party-bots.mjs';
 import { arena as depthArena, kits, pool } from './depth-kits.mjs';
 import { gameSnapshot } from '../src/engine/save.js';
 
-const file = new URL('../dist/Gemchan-Stage10-UI.html', import.meta.url);
-const bundle = await readFile(file);
-for (const path of ['index.html', 'dist/index.html']) {
-  const entry = await readFile(new URL('../' + path, import.meta.url));
-  assert.ok(entry.equals(bundle), `${path} differs from dist/Gemchan-Stage10-UI.html. Run npm run build:stage10.`);
+const candidate = process.argv[2];
+const bundle = await readFile(candidate ?? new URL('../dist/Gemchan-Stage10-UI.html', import.meta.url));
+if (!candidate) {
+  for (const path of ['index.html', 'dist/index.html']) {
+    const entry = await readFile(new URL('../' + path, import.meta.url));
+    assert.ok(entry.equals(bundle), `${path} differs from dist/Gemchan-Stage10-UI.html. Run npm run build:stage10.`);
+  }
 }
-const html = bundle.toString('utf8');
-const js = html.match(/<script type="module">([\s\S]+?)<\/script>/)?.[1];
-assert.match(js, /yb\(\);\s*$/, 'Cannot locate Stage 10 UI startup');
-// Keep the compiled catalogue loader and combat code. Replace only the DOM startup call.
-const game = runInNewContext(js.replaceAll('import.meta.url', JSON.stringify(file.href))
-  .replace(/yb\(\);\s*$/, `({ ...S11, loadGameData:Td, createInitialState:sa, startRun:So,
-    createPartyBattle:ss, scaleEnemy:Va, incoming:yt, preview:wr, applyAction:wu,
-    renderCombat:Sg, readIntent:Ep, details:Fp, snapshot:Cl, actionLog:Ap })`),
-  { URL, structuredClone, TextEncoder, TextDecoder }, { filename: file.pathname, timeout: 5000 });
+assert.ok(bundle.equals(Buffer.from(await buildPortableHtml())),
+  'Portable HTML differs from current sources. Run npm run build:stage10.');
+
+// Use the shipping catalogue and compiler settings. Only the entry point changes
+// for headless calls. The mobile QA script exercises the actual browser startup.
+const catalogue = bundle.toString('utf8').match(/<script type="module">globalThis\.GEMCHAN_DATA = (.*);\r?\n/);
+assert.ok(catalogue, 'Missing embedded game data');
+const sandbox = {
+  GEMCHAN_DATA: JSON.parse(catalogue[1]), URL, structuredClone, TextEncoder, TextDecoder,
+};
+const entry = fileURLToPath(new URL('./qa/portable-exports.mjs', import.meta.url));
+const compiled = await build({
+  ...browserOptions, entryPoints: [entry], format: 'iife', globalName: 'PortableVerification',
+});
+runInNewContext(compiled.outputFiles[0].text, sandbox, { filename: entry, timeout: 5000 });
+const game = sandbox.PortableVerification;
 const data = await source.loadGameData();
 const bundled = await game.loadGameData();
 // Copy values across realms so prototype identity doesn't affect comparisons.
@@ -39,7 +51,7 @@ const newMap=game.createInitialState(bundled,{});
 assert.ok(game.startRun(newMap,bundled,'B1F',{seed:85}).ok);
 assert.equal(newMap.run.graph.nodes['B1F/1/2/1'].eventId,'rubble_watch');
 
-// Replay the reported retarget and check the actual HTML, not just the engine.
+// Replay the reported retarget and check the rendered choices, log and details.
 function verifyCombatText() {
   const arena = fixture(data, 'B1F');
   const action = (s, ...args) => {
@@ -143,7 +155,7 @@ function verifyBattle(floor, mobId, kind, opener) {
     for (const id of actor.equippedSkills) {
       const target = data.skillsById[id].target === 'ally' ? actor.id : undefined;
       const cmd = source.commandFor(s, 'cast', id, target);
-      const prediction = game.preview(ui, bundled, cmd);
+      const prediction = game.previewAction(ui, bundled, cmd);
       check(prediction, expectedPreview(s, cmd), label + ' preview ' + id);
       if (prediction.valid) previews++;
     }
@@ -192,7 +204,7 @@ for (const {id,owner,target,name} of titles) {
   assert.ok(markup.includes(name),id+' missing from combat');
   assert.doesNotMatch(markup,/NaN|undefined/);
   const cmd=source.commandFor(s,'cast',id,target==='ally'?'gptchan':undefined);
-  const forecast=game.preview(ui,bundled,cmd);
+  const forecast=game.previewAction(ui,bundled,cmd);
   assert.ok(forecast.valid,id+' '+forecast.reason);
   check(forecast,expectedPreview(s,cmd),id+' preview');
   const result=game.applyAction(ui,bundled,cmd);
@@ -218,7 +230,7 @@ for (const [i,[frontier]] of kits.slice(0,8).entries()) {
         assert.doesNotMatch(game.renderCombat(ui,bundled,{}),/NaN|undefined/,label);
         const actor=s.run.battle.actor;
         const cmd=source.commandFor(s,'cast',actor==='gemchan'?'blade':'gp_bash');
-        const preview=game.preview(ui,bundled,cmd);
+        const preview=game.previewAction(ui,bundled,cmd);
         assert.ok(preview.valid,label);
         check(preview,expectedPreview(s,cmd),label+' forecast');
         check(game.applyAction(ui,bundled,cmd),source.applyAction(s,data,cmd),label+' cast');

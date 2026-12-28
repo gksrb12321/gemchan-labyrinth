@@ -22,7 +22,9 @@ Node.js 24에서 `npm ci`로 준비한다. 모바일 검사는 Python Playwright
 | 진입점 일치, 엔진 예고 및 모바일 화면 검사 | `npm run qa:ui` |
 | 빌드 후 실행 파일과 소스 패키지 생성 | `python3 scripts/package.py` |
 
-GitHub Pages는 `main` 브랜치의 루트 `index.html`을 게시한다. 빌드 결과인 루트 `index.html`은 커밋에 포함한다. `dist/index.html`과 `dist/Gemchan-Stage10-UI.html`은 같은 내용으로 생성된다. 생성된 HTML은 직접 수정하지 않는다. 입력 원본과 UI 보정은 `ui-stage10/`, 전투 보정값은 `data/stage10/enemies.json`에 있다.
+GitHub Pages는 `main` 브랜치의 루트 `index.html`을 게시한다. 빌드 결과인 루트 `index.html`은 커밋에 포함한다. `dist/index.html`과 `dist/Gemchan-Stage10-UI.html`은 같은 내용으로 생성된다. 생성된 HTML은 직접 수정하지 않는다. 2인 파티 화면은 `src/portable/`, 빌더는 `scripts/build-portable.mjs`, 전투 보정값은 `data/stage10/enemies.json`에 있다.
+
+[화면별 소스 위치와 이전 빌드 대조 방법](docs/PORTABLE_UI.ko.md)
 
 [머지 전 검증 기록](docs/STAGE10_PREMERGE_QA.ko.md) · [2인 파티 API](docs/STAGE10_ENGINE_API.ko.md) · [설계서](STAGE10_SPEC.md)
 

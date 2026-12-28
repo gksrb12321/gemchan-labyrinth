@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ui } from './portableFixture.js';
+import { createInitialState, loadGameData } from '../src/engine/stage10.js';
+import { fusionHome, openGearFusion, openEngravingFusion } from '../src/portable/screens/fusion.js';
 
-const db = await ui.load();
+const db = await loadGameData();
 const piece = (uid, id='c_atk_1', rank=1) => ({uid,id,rank,state:'active',progress:0});
 
 function scenario() {
-  const state=ui.start(db,{});
+  const state=createInitialState(db,{});
   Object.assign(state,{gold:10000,shards:10000,catalysts:10,metal:10,uidSeq:100});
   let result;
   const commit=value=>{ result=value; };
@@ -21,8 +22,8 @@ function scenario() {
       assert.ok(choice && !choice.disabled,`${this.title} / ${part}`);
       choice.onSelect();
     },
-    gear() { ui.gear(this,state,db,commit,()=>{}); },
-    engrave(action,dataset={}) { ui.engrave(this,state,db,action,dataset,commit); },
+    gear() { openGearFusion(this,state,db,commit,()=>{}); },
+    engrave(action,dataset={}) { openEngravingFusion(this,state,db,action,dataset,commit); },
     get result() { return result; }
   };
   return {state,modal};
@@ -34,7 +35,7 @@ test('Fusion only offers unprotected spares, cancellation preserves the party an
   const donor={...base,uid:'g41',enhance:3,engravings:[piece('e42')]};
   state.inventoryGear.push(base,donor,{...base,uid:'g43',locked:true},{...base,uid:'g44',fractured:true});
   const snapshot=JSON.stringify(state);
-  assert.match(ui.home(state,db),/본체 후보 2개/);
+  assert.match(fusionHome(state,db),/본체 후보 2개/);
   modal.gear();
   for(const hero of state.party) assert.ok(!modal.choice('#'+hero.equipped.weapon));
   assert.ok(!modal.choice('#g43') && !modal.choice('#g44'));

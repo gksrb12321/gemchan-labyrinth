@@ -14,7 +14,7 @@
     "stress": "node scripts/expansion_stress.mjs",
     "economy": "node scripts/progression.mjs --economy",
     "build": "node scripts/build.mjs",
-    "build:stage10": "node scripts/build-stage10-ui.mjs",
+    "build:stage10": "node scripts/build-portable.mjs",
     "build:legacy": "node scripts/build-legacy.mjs",
     "qa:ui": "npm run build:stage10 && node scripts/verify-stage10-ui.mjs && python3 scripts/qa-stage10-ui.py dist/Gemchan-Stage10-UI.html --from-fixture",
     "check": "node --test --test-isolation=none tests/*.test.js"

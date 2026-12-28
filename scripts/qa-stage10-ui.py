@@ -80,7 +80,7 @@ def require(test, message):
         raise AssertionError(message)
 
 
-def run(browser, html, out, size, from_fixture, swarm_only=False):
+def run(browser, html, out, size, from_fixture, swarm_only=False, trace=False):
     width, height = size
     folder = out / f"{width}x{height}"
     folder.mkdir(parents=True, exist_ok=True)
@@ -88,6 +88,14 @@ def run(browser, html, out, size, from_fixture, swarm_only=False):
                             has_touch=True, locale="ko-KR", service_workers="block")
     page.set_default_timeout(10000)
     page.set_default_navigation_timeout(30000)
+    if trace:
+        # Pin wall time and entropy for comparisons. Timers still run normally.
+        page.clock.set_fixed_time("2026-05-01T10:00:00Z")
+        page.add_init_script("""{
+          let seed = 85
+          Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2**32)
+          crypto.getRandomValues = array => array.fill(85)
+        }""")
     errors, checks, actions, console = [], [], [], []
     result = dict(errors=errors, checks=checks, actions=actions, console=console, battles={}, warnings=[])
 
@@ -127,6 +135,16 @@ def run(browser, html, out, size, from_fixture, swarm_only=False):
         require(save()["run"] == run, f"{name}: map did not restore")
 
     def check(label, screenshot=True, **info):
+        if trace:
+            # Hit feedback clears on a real timer even with reduced motion.
+            # Observe the settled DOM without removing attributes or effects.
+            page.wait_for_function("!document.querySelector('.fx-hit-shake,.fx-hurt-flash')")
+            state = page.evaluate("""() => ({
+              dom: document.querySelector('#app').innerHTML,
+              storage: Object.fromEntries(Object.keys(localStorage).sort().map(k => [k, localStorage[k]]))
+            })""")
+            info["trace"] = {key: sha256(json.dumps(value, ensure_ascii=False).encode()).hexdigest()
+                             for key, value in state.items()}
         if screenshot:
             page.screenshot(path=folder / f"{label}.png", animations="disabled")
         layout = page.evaluate(LAYOUT)
@@ -468,15 +486,19 @@ def main():
     parser.add_argument("--out", type=Path, default=Path("/tmp/qa-stage10-ui"))
     parser.add_argument("--from-fixture", action="store_true", help="sample independent battles from clean map saves")
     parser.add_argument("--swarm-only", action="store_true", help="start at the map before the elite node")
+    parser.add_argument("--trace", action="store_true", help="record deterministic DOM and save fingerprints")
     args = parser.parse_args()
     html = args.html.read_bytes()
     results = {}
     with sync_playwright() as playwright:
-        with playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH") or shutil.which("chromium")) as browser:
+        # A full software repaint keeps rounded edges comparable on trace runs.
+        launch_args = ["--disable-partial-raster", "--disable-gpu-rasterization"] if args.trace else []
+        with playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH") or shutil.which("chromium"),
+                                        args=launch_args) as browser:
             report = dict(file=args.html.name, sha256=sha256(html).hexdigest(), chromium=browser.version,
                           seed=85, fromFixture=args.from_fixture or args.swarm_only, swarmOnly=args.swarm_only, results=results)
             for size in VIEWPORTS:
-                results["%dx%d" % size] = run(browser, html, args.out, size, args.from_fixture, args.swarm_only)
+                results["%dx%d" % size] = run(browser, html, args.out, size, args.from_fixture, args.swarm_only, args.trace)
                 (args.out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(args.out / "report.json")
     return int(any(result["errors"] for result in results.values()))
