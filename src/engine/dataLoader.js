@@ -11,7 +11,7 @@ import { validateAppraiserPools } from './appraiser.js';
 
 import { validateEvents } from './nodeEvents.js';
 
-const DATA_FILES = {
+export const DATA_FILES = {
   party: 'stage10/party.json', signatures: 'stage10/skills.json',
   enemyRules: 'stage10/enemies.json', nodeEvents: 'stage10/events.json',
   stage9Pack: 'stage9-expansion-pack.json',

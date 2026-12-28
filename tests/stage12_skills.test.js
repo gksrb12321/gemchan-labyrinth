@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as game from '../src/engine/stage10.js';
 import { bookInfo, takeBook } from '../src/engine/books.js';
-import { combatFeedback } from '../ui-stage10/patch-combat.mjs';
+import { combatFeedback } from '../src/portable/components/combatFeedback.js';
 
 const data=await game.loadGameData();
 const books=data.skills.filter(sk=>sk.stage===12);

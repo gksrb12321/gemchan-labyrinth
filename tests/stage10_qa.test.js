@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {loadGameData, scaleEnemy, commandFor, applyAction} from '../src/engine/stage10.js';
 import {selectIntent} from '../src/engine/partyEnemy.js';
 import {fixture, floors, fight, start, choose} from '../scripts/party-bots.mjs';
-import {swarmRow} from '../ui-stage10/patch-ui.mjs';
+import {swarmRow} from '../src/portable/screens/combat.js';
 
 const d=await loadGameData();
 const original={...d,enemyRules:{...d.enemyRules,encounters:{}}};
