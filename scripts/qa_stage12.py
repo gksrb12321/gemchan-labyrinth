@@ -96,6 +96,15 @@ def check_expedition(page, key, save, tap, check, require, restore):
     check("sets-sortie")
 
     restore("b1f-85")
+    revisit = save()
+    revisit["b1fCleared"] = True
+    weapon = revisit["party"][0]["equipped"]["weapon"]
+    next(g for g in revisit["inventoryGear"] if g["uid"] == weapon)["enhance"] = 6
+    load(revisit)
+    page.wait_for_selector("#node-map")
+    require("젬쨩 +90%" in page.locator(".order-strip.ready").inner_text(), "revisit bonus missing")
+    check("revisit-map")
+    restore("b1f-85")
     tap('[data-order="pick"]')
     check("orders-menu")
     pick("현장 조사")

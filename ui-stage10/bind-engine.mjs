@@ -135,7 +135,7 @@ export async function bindEngine(js) {
   const hash = createHash('sha256').update(js.replaceAll('\r\n', '\n')).digest('hex');
   const start=js.indexOf('var Br=[["첫 출정",');
   if (hash!==moduleHash || start<0) throw Error('Review engine bindings for the new base UI');
-  const entry=`export {gearStats,gearCombatPreview,activeSets,materialName,jobStatus,jobAction,quoteSetGear,craftSetGear,setCollection,claimCollection,forgePrefixes} from './stage10.js';\n`+
+  const entry=`export {gearStats,gearCombatPreview,activeSets,revisitBonusPct,materialName,jobStatus,jobAction,quoteSetGear,craftSetGear,setCollection,claimCollection,forgePrefixes} from './stage10.js';\n`+
     Object.entries(bindings).map(([mod,names])=>
     `export { ${Object.keys(names).join(',')} } from './${mod}.js';`).join('\n');
   const built=await build({

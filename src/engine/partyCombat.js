@@ -13,7 +13,7 @@ import { waveFor, startWave, finishWaveTurn, wavePower } from './waves.js';
 import { createChaser, beginChaserTurn, afterChaserIntent } from './chasers.js';
 import { enemyDotRates } from './engravingCombat.js';
 import { settleBattle } from './nodeRun.js';
-import { enterCore, startCoreTurn, absorbWithCore } from './partyGear.js';
+import { enterCore, startCoreTurn, absorbWithCore, revisitBonusPct } from './partyGear.js';
 import { reactToGuard } from './partySkillReactions.js';
 export { commandFor, quoteAction, ITEMS } from './partySkills.js';
 export { scaleEnemy, targetsOf, incoming } from './partyEnemy.js';
@@ -39,6 +39,8 @@ function enter(s,d,b) {
   for (const m of s.party) {
     const u=b.unit[m.id],st=getEffectiveStats(s,d,m.id);
     if (m.hp) {
+      const bonus=revisitBonusPct(s,m);
+      if (bonus) b.log.push(`[재탐험] ${d.heroes[m.id].name} 공격 스킬 피해 +${bonus}%`);
       shield(u,st,ward+m.carryShield);
       enterCore(s,d,b,m,st);
       if (m.id==='gemchan') {gain(u,calc+m.carryCalcGauge); u.focusGuard=!!(welcome||focus);}

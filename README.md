@@ -4,7 +4,9 @@
 
 첫 이동 전에 **의뢰 보기**를 열어 이번 층의 목표를 고른다. 달성 후 바로 받거나 수문장 격파에 두 배를 걸 수 있다. 도시로 돌아오면 **공방 → 세트 제작**에서 층·부위·접두어를 선택한다. 같은 영웅에게 서로 다른 두 부위를 장착하면 세트 효과가 발동한다.
 
-[장비 등급과 강화 효과 비교](docs/STAGE12_GROWTH.ko.md) · [Stage 12 콘텐츠 전체 목록과 검증 결과](docs/STAGE12_CONTENT.ko.md) · [Stage 11 기록](docs/STAGE11_CONTENT.ko.md)
+**재탐험**에서 이미 수문장을 쓰러뜨린 B1F~B10F에 다시 들어가면 각 영웅이 착용한 무기와 방어구의 강화 수치를 더해 1당 공격 스킬 피해가 15% 오른다. 최대 90%까지 적용된다. 예를 들어 무기 +2와 방어구 +1을 착용한 영웅은 45%를 받는다. 새 층과 EX에서는 장비 자체 능력치만 적용된다.
+
+[층별 전투 비교와 장비 예시](docs/STAGE12_DEPTH.ko.md) · [장비 등급과 강화 효과 비교](docs/STAGE12_GROWTH.ko.md) · [Stage 12 콘텐츠 전체 목록과 검증 결과](docs/STAGE12_CONTENT.ko.md) · [Stage 11 기록](docs/STAGE11_CONTENT.ko.md)
 
 ## 실행과 배포
 
@@ -15,6 +17,8 @@ Node.js 24에서 `npm ci`로 준비한다. 모바일 검사는 Python Playwright
 | 단일 HTML과 GitHub Pages 진입점 생성 | `npm run build:stage10` 또는 `npm run build` |
 | 전체 회귀 검사 | `npm run check` |
 | B1F~B3F 두 봇 비교 | `npm run sim:party -- --strict --out dist/party.json` |
+| B4F~EX 새 층과 직전 층 비교 | `npm run sim:depth -- --out dist/depth.json` |
+| B4F~EX 연전과 회복샘 검증 | `npm run sim:depth -- --route --out dist/route.json` |
 | 진입점 일치, 엔진 예고 및 모바일 화면 검사 | `npm run qa:ui` |
 | 빌드 후 실행 파일과 소스 패키지 생성 | `python3 scripts/package.py` |
 

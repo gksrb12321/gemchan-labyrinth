@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadGameData, scaleEnemy, commandFor, applyAction} from '../src/engine/stage10.js';
 import {selectIntent} from '../src/engine/partyEnemy.js';
-import {fixture, floors, fight, start, choose, tiers} from '../scripts/party-bots.mjs';
+import {fixture, floors, fight, start, choose} from '../scripts/party-bots.mjs';
 import {swarmRow} from '../ui-stage10/patch-ui.mjs';
 
 const d=await loadGameData();
@@ -32,23 +32,22 @@ test('QA02 · encounter changes are local, grant no extra loot, and do not mutat
   const before=structuredClone(d.monstersById);
   let changed=0;
   for(const floor of d.floorOrder){
-    for(const m of d.floors[floor].monsters){
-      const scaled=scaleEnemy(d,m.id,floor),old=scaleEnemy(original,m.id,floor);
-      if(!floors.includes(floor)) assert.deepEqual(scaled,old);
+    const chaser=d.chasersByFloor[floor];
+    for(const m of [...d.floors[floor].monsters,...(chaser?[chaser]:[])]){
+      const options=m===chaser?{kind:'pursuer'}:{};
+      const scaled=scaleEnemy(d,m.id,floor,options),old=scaleEnemy(original,m.id,floor,options);
+      if(m===chaser && floors.includes(floor)) assert.deepEqual(scaled,old);
       else {
-        changed++;
-        const group=d.enemyRules.encounters[floor][tiers[m.tier]];
+        if(floors.includes(floor)) changed++;
+        const group=d.enemyRules.encounters[floor][old.tier];
         const rule={...group,...group.variants?.[m.id]};
         assert.equal(scaled.flatSPD,rule.spd);
         assert.equal(scaled.threshold,old.threshold+rule.poise);
         assert.ok(Math.abs(scaled.atkFactor/old.atkFactor-rule.atkBP/10000)<1e-10);
-        assert.equal(scaled.maxHp,Math.round(m.maxHp*(rule.hpBP/10000)*d.enemyRules.tiers[scaled.tier].hp/10000));
+        assert.equal(scaled.maxHp,Math.round(m.maxHp*(rule.hpBP/10000)*d.enemyRules.tiers[scaled.tier].hp*old.band.hp/1e8));
         for(const k of ['gold','exp','shards']) assert.equal(scaled[k],old[k]);
       }
     }
-    const chaser=d.chasersByFloor[floor];
-    if(chaser) assert.deepEqual(scaleEnemy(d,chaser.id,floor,{kind:'pursuer'}),
-      scaleEnemy(original,chaser.id,floor,{kind:'pursuer'}));
   }
   assert.equal(changed,24);
   assert.deepEqual(d.monstersById,before);

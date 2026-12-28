@@ -7,6 +7,7 @@ import { createPartyBattle } from '../src/engine/partyCombat.js';
 import { perform } from '../src/engine/partySkills.js';
 import { mobPool } from '../src/engine/nodeGraph.js';
 import { fixture, start as arenaStart } from './party-bots.mjs';
+import { arena as depthArena, kits, pool } from './depth-kits.mjs';
 import { gameSnapshot } from '../src/engine/save.js';
 
 const file = new URL('../dist/Gemchan-Stage10-UI.html', import.meta.url);
@@ -201,3 +202,30 @@ for (const {id,owner,target,name} of titles) {
   check(ui.party,s.party,id+' party');
 }
 console.log('Stage 12 catalogues, map and 28 skill book loadouts, previews and casts verified.');
+
+let depthChecks=0;
+for (const [i,[frontier]] of kits.slice(0,8).entries()) {
+  for (const floor of [frontier,data.floorOrder[i+2]]) {
+    for (const kind of ['battle','elite','pursuer','boss']) {
+      const f=depthArena(data,i,floor,kind);
+      for (const mobId of pool(data,floor,kind)) {
+        const s=structuredClone(f.s),ui=structuredClone(f.s);
+        const settings={mobId,kind,seed:12001,after:{receiptId:'verify'},practice:true};
+        createPartyBattle(s,data,settings);
+        game.createPartyBattle(ui,bundled,settings);
+        const label=[frontier,floor,kind,mobId].join('/');
+        check(ui.run.battle,s.run.battle,label+' opening');
+        assert.doesNotMatch(game.renderCombat(ui,bundled,{}),/NaN|undefined/,label);
+        const actor=s.run.battle.actor;
+        const cmd=source.commandFor(s,'cast',actor==='gemchan'?'blade':'gp_bash');
+        const preview=game.preview(ui,bundled,cmd);
+        assert.ok(preview.valid,label);
+        check(preview,expectedPreview(s,cmd),label+' forecast');
+        check(game.applyAction(ui,bundled,cmd),source.applyAction(s,data,cmd),label+' cast');
+        check(ui.run.battle,s.run.battle,label+' after cast');
+        depthChecks++;
+      }
+    }
+  }
+}
+console.log('Equipped party UI verified for '+depthChecks+' frontier and revisit encounters.');

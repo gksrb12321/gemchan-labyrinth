@@ -10,6 +10,7 @@
     "progression": "node scripts/progression.mjs",
     "sim": "node scripts/simulate_balance.mjs",
     "sim:party": "node scripts/simulate-party.mjs",
+    "sim:depth": "node scripts/simulate-depth.mjs",
     "stress": "node scripts/expansion_stress.mjs",
     "economy": "node scripts/progression.mjs --economy",
     "build": "node scripts/build.mjs",

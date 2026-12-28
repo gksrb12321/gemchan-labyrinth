@@ -39,6 +39,54 @@
       }},
       "elite":{"atkBP":18500,"spd":7,"poise":30,"hpBP":13000,"minPower":39,"variants":{"reactor_overseer":{"atkBP":17000,"minPower":37},"relay_heron":{"hpBP":11800}}},
       "boss":{"atkBP":18000,"spd":5,"poise":20,"hpBP":10000,"minPower":29,"variants":{"boss_dynamo":{"hpBP":9600}}}
+    },
+    "B4F":{
+      "normal":{"atkBP":30800,"spd":7,"poise":61,"hpBP":18100},
+      "elite":{"atkBP":25200,"spd":4,"poise":30,"hpBP":6460},
+      "pursuer":{"atkBP":22000,"spd":5,"poise":56,"hpBP":9680},
+      "boss":{"atkBP":28400,"spd":5,"poise":44,"hpBP":8070,"minPower":32}
+    },
+    "B5F":{
+      "normal":{"atkBP":36500,"spd":10,"poise":90,"hpBP":20200,"variants":{"rift_hound":{"atkBP":31000},"rift_lynx":{"atkBP":31500}}},
+      "elite":{"atkBP":36500,"spd":8,"poise":62,"hpBP":16200},
+      "pursuer":{"atkBP":34500,"spd":8,"poise":58,"hpBP":11600},
+      "boss":{"atkBP":39400,"spd":9,"poise":56,"hpBP":7750,"minPower":37}
+    },
+    "B6F":{
+      "normal":{"atkBP":47300,"spd":13,"poise":104,"hpBP":23800,"variants":{"mirror_wisp":{"atkBP":53000},"mirror_carp":{"atkBP":53000}}},
+      "elite":{"atkBP":64300,"spd":12,"poise":82,"hpBP":20700},
+      "pursuer":{"atkBP":27800,"spd":12,"poise":70,"hpBP":12300},
+      "boss":{"atkBP":52300,"spd":13,"poise":88,"hpBP":8570,"minPower":51}
+    },
+    "B7F":{
+      "normal":{"atkBP":24800,"spd":8,"poise":60,"hpBP":18200},
+      "elite":{"atkBP":21700,"spd":7,"poise":50,"hpBP":11900},
+      "pursuer":{"atkBP":22800,"spd":7,"poise":70,"hpBP":12600},
+      "boss":{"atkBP":17100,"spd":0,"poise":39,"hpBP":9490,"minPower":47}
+    },
+    "B8F":{
+      "normal":{"atkBP":50900,"spd":5,"poise":83,"hpBP":21600},
+      "elite":{"atkBP":50800,"spd":4,"poise":71,"hpBP":18400},
+      "pursuer":{"atkBP":62300,"spd":5,"poise":88,"hpBP":13100},
+      "boss":{"atkBP":52600,"spd":4,"poise":58,"hpBP":9070,"minPower":51}
+    },
+    "B9F":{
+      "normal":{"atkBP":64300,"spd":12,"poise":100,"hpBP":24500},
+      "elite":{"atkBP":83200,"spd":10,"poise":95,"hpBP":10500},
+      "pursuer":{"atkBP":72800,"spd":11,"poise":85,"hpBP":10600},
+      "boss":{"atkBP":81600,"spd":11,"poise":80,"hpBP":6610,"minPower":61}
+    },
+    "B10F":{
+      "normal":{"atkBP":37600,"spd":13,"poise":75,"hpBP":22900},
+      "elite":{"atkBP":44100,"spd":12,"poise":78,"hpBP":19700},
+      "pursuer":{"atkBP":37600,"spd":5,"poise":75,"hpBP":9010},
+      "final":{"atkBP":49800,"spd":0,"poise":55,"hpBP":9250,"minPower":62}
+    },
+    "EX":{
+      "normal":{"atkBP":83100,"spd":17,"poise":99,"hpBP":26700},
+      "elite":{"atkBP":111000,"spd":18,"poise":96,"hpBP":24500},
+      "pursuer":{"atkBP":103500,"spd":14,"poise":66,"hpBP":25800},
+      "boss":{"atkBP":123000,"spd":23,"poise":72,"hpBP":10900,"minPower":65}
     }
   },
   "bands":[
