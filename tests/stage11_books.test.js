@@ -41,7 +41,7 @@ test('S11 books · 8 vanguard and 4 synergy titles, all four rarities, unchanged
     ['bolt','shield','blade','burst'],['gp_bash','gp_wall','gp_call','gp_finish']
   ]);
   for (const [owner,count] of [['gemchan',4],['gptchan',8]]) {
-    const titles=books.filter(sk=>sk.owner===owner);
+    const titles=books.filter(sk=>sk.owner===owner && sk.stage!==12);
     assert.equal(titles.length,count);
     for (const rarity of ['고급','희귀','영웅','전설']) {
       assert.equal(titles.filter(sk=>sk.rarity===rarity).length,count/4);

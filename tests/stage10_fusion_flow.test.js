@@ -1,17 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { runInNewContext } from 'node:vm';
-import { patchFusion } from '../ui-stage10/patch-fusion.mjs';
+import { ui } from './portableFixture.js';
 
-// Drive the portable edition's actual selectors, quotes and actions. No dist or
-// browser dependency, and no test-only crafting implementation.
-const file = new URL('../ui-stage10/Gemchan-Stage10-UI.html', import.meta.url);
-const html = patchFusion(await readFile(file, 'utf8'));
-const js = html.match(/<script type="module">([\s\S]+?)<\/script>/)[1];
-const ui = runInNewContext(js.replaceAll('import.meta.url', JSON.stringify(file.href))
-  .replace(/yb\(\);\s*$/, '({load:Td,start:sa,home:zy,gear:ju,engrave:Gu})'),
-  { URL, structuredClone, TextEncoder, TextDecoder }, {timeout:5000});
 const db = await ui.load();
 const piece = (uid, id='c_atk_1', rank=1) => ({uid,id,rank,state:'active',progress:0});
 
@@ -51,6 +41,7 @@ test('Fusion only offers unprotected spares, cancellation preserves the party an
   modal.choose('#g40');
   modal.choose('#g41');
   modal.choose('강화 계승');
+  assert.match(modal.body,/출력<\/span><b>4 → 8<\/b>/);
   assert.match(modal.body,/반환.*각인 1개/s);
   assert.match(modal.body,/#g40.*소모.*#g41/s);
   modal.choose('이전 단계');
@@ -62,6 +53,21 @@ test('Fusion only offers unprotected spares, cancellation preserves the party an
   assert.ok(!state.inventoryGear.includes(donor));
   assert.equal(state.engravingsBag.at(-1).uid,'e42');
   assert.equal(JSON.stringify(state.party),JSON.stringify(JSON.parse(snapshot).party));
+});
+
+test('Set weapon inheritance previews rarity, the +5 milestone and the retained prefix exactly once',()=>{
+  const {state,modal}=scenario();
+  const base={...state.inventoryGear[0],id:'exp_sentry_weapon',uid:'g40',affixId:'sharp'};
+  state.inventoryGear.push(base,{...base,uid:'g41',affixId:null,enhance:5});
+  modal.gear();
+  for(const label of ['#g40','#g41','강화 계승']) modal.choose(label);
+  // Base 6, rarity 4 and prefix 2. At +5, add 2 rounded, 5 flat and 2 milestone.
+  assert.match(modal.body,/출력<\/span><b>12 → 21<\/b>/);
+  assert.match(modal.body,/민첩<\/span><b>2 → 3<\/b>/);
+  assert.equal(base.enhance,0);
+  modal.choose('합성 확정');
+  assert.equal(modal.result.ok,true);
+  assert.equal(base.enhance,5);
 });
 
 test('Insufficient funds still allow inspection, never consumption',()=>{

@@ -9,17 +9,12 @@ import {
   getActiveCurseCount,
   isCursePenaltyActive,
 } from './state.js';
-import { bestAffixes, scaledStat, getGearTraitBonuses } from './gear.js';
+import { bestAffixes, getEnhanceBonus, getGearTraitBonuses } from './gear.js';
 import { benefit, rankInfo } from './engravingEffects.js';
+import { setsForGear } from './partySets.js';
 import { resolveSkill } from './skillMastery.js';
 
-export function getEnhanceBonus(db, gear) {
-  const bonus = { maxHp: 0, maxMp: 0, atk: 0, calc: 0, agi: 0, def: 0 };
-  for (const [k,v] of Object.entries(db.baseStats || db.stats)) {
-    bonus[k] = scaledStat(v, gear) - scaledStat(v, gear, 0);
-  }
-  return bonus;
-}
+export { getEnhanceBonus };
 
 function defenseRatio(effectiveDef) {
   return 100 / (100 + effectiveDef * 2);
@@ -37,6 +32,7 @@ const AGI_FLOOR = 0;
 const RING_CRIT = 0.25;
 const GEAR_STATS = ['maxHp', 'maxMp', 'atk', 'calc', 'agi', 'def'];
 const STAT_NAMES = { calc: '연산력', agi: '민첩', def: '내구' };
+const SET_STATS = { ...STAT_NAMES, atk: '출력', maxHp: '최대 HP', maxMp: '최대 MP' };
 
 function source(kind, id, label, value, options = {}) {
   return { kind, id, uid: null, label, op: 'add', value, active: true, note: '', parts: [], ...options };
@@ -154,6 +150,18 @@ function computeBreakdown(state, data, trace = null) {
         gearBonus[key] += bonus;
         trace?.[key]?.push(itemSource('passive', gear, db, bonus, { note: `극복·변이 ${overcomeCount}개 × 3` }));
       }
+    }
+  }
+
+  // Flat set totals are already included in gearBonus. Apply them once,
+  // outside individual level, quality, enhancement and affix multipliers.
+  const sets = setsForGear(equipped, data);
+  const setBonus = {};
+  for (const set of sets) {
+    for (const [key, value] of Object.entries(set.bonus)) {
+      setBonus[key] = (setBonus[key] ?? 0) + value;
+      gearBonus[key] += value;
+      trace?.[key]?.push(source('set', set.id, set.name + ' 2부위', value));
     }
   }
 
@@ -279,6 +287,8 @@ function computeBreakdown(state, data, trace = null) {
     base,
     growth,
     gearBonus,
+    sets,
+    setBonus,
     engBonus,
     final: {
       maxHp,
@@ -549,6 +559,12 @@ export function getStatInspectionData(state, data, hero) {
     derived('incoming_ratio', 'defIncomingRatio', `유효 DEF ${trace.effectiveDef} · 방어 적용 피격률 ${percent(d.defIncomingRatio)}`),
     derived('incoming_ratio', 'effectiveIncomingRatio', `최종 피격률 ${percent(d.effectiveIncomingRatio)}`)
   );
+
+  for (const set of breakdown.sets) {
+    for (const [key, value] of Object.entries(set.bonus)) {
+      byStat[key].impacts.push(resource(`${set.name} 2부위 · ${SET_STATS[key]} +${value}`));
+    }
+  }
 
   (state.equippedSkills || []).slice(0, 4).forEach((id, slotIndex) => {
     const skill = resolveSkill(state, data.skillsById[id]);

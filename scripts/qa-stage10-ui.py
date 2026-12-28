@@ -16,6 +16,7 @@ import shutil
 from playwright.sync_api import sync_playwright
 from qa_stage11_books import check_books
 from qa_stage11_gear import check_gear
+from qa_stage12 import check_expedition
 
 
 VIEWPORTS = [(360, 800), (390, 844), (412, 915)]
@@ -385,8 +386,10 @@ def run(browser, html, out, size, from_fixture, swarm_only=False):
         equipment("inventory")
         tap("#nav-town")
         if from_fixture:
+            check_expedition(page, SAVE, save, tap, check, require, restore)
             check_gear(page, SAVE, save, tap, check, require)
             check_books(page, SAVE, save, tap, check, require)
+            check_books(page, SAVE, save, tap, check, require, stage=12)
             crafting()
             retarget()
             restore("b1f-85")

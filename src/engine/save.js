@@ -1,3 +1,4 @@
+import { validateJob } from './expeditionJobs.js';
 /** P1 is the only writable format. The R1 reader always gets the original catalogue. */
 import { normalizeInventoryLists } from './inventory.js';
 import { CURRENT_SAVE_VERSION, FLOOR_IDS, validateContracts, EQUIP_SLOT_ORDER, validId, validPresetName } from './state.js';
@@ -42,10 +43,15 @@ function validateRun(s,d) {
     if (!i) continue;
     const node=g.nodes[id], action=receipt?.action;
     const event=d.nodeEvents.byId[node.eventId];
+    if (receipt?.passedCheck!==undefined) {
+      assert(r.job?.id==='survey' && node.kind==='event' && receipt.passedCheck===true &&
+        event?.choices.some(c=>c.id===action && c.check));
+    }
     assert(receipt?.nodeId===id && receipt.id===r.id+'/'+id && nat(receipt.revision) && receipt.revision<=s.revision &&
       ['win','success','failure','chest'].includes(receipt.outcome) &&
       (event?.choices.some(c=>c.id===action) || (node.kind==='battle' && d.nodeEvents.byId.node_pursuer.choices.some(c=>c.id===action))));
   }
+  assert(validateJob(s));
   if (!p) return;
   const n=g.nodes[r.current];
   assert(p.receiptId===r.id+'/'+n.id && p.nodeId===n.id && !r.receipts[p.receiptId] &&
@@ -88,6 +94,9 @@ export function validateSave(s,d) {
     && Array.isArray(s.party) && s.party.length===2 && Array.isArray(s.presets) && Array.isArray(s.quarantine)
     && FLOOR_IDS.includes(s.currentFloor) && s.codex?.nodeTasks && s.codex.nodeBest && s.codex.nodeTotals
     && !validateContracts(s,s.currentFloor,s.activeContracts));
+  const claims=s.codex.setClaims;
+  if (claims!==undefined) requireThat(Array.isArray(claims) && new Set(claims).size===claims.length &&
+    claims.every(id=>typeof id==='string' && d.expeditionSetsById[id]?.id===id));
   for (const preset of s.presets) {
     if (preset===null) continue;
     requireThat(validPresetName(preset?.name));

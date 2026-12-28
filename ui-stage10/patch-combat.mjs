@@ -52,6 +52,11 @@ export function combatFeedback({name, stats, icon, pill}) {
       `${battle.intent.tauntBy ? '도발 고정' : '표적 유지'} · ${name(targets[0])}`;
     const threat = allies[actor].threat - battle.unit[actor].threat;
     const extra = actor !== id && gained(actor) > 0 ? ` · ${name(actor)} +${gained(actor)}` : '';
+    const recipient=state.party.find(hero=>hero.id===id);
+    const hp=allies[id].hp-recipient.hp, mp=allies[id].mp-recipient.mp;
+    const recovery=[hp>0 && 'HP +'+hp,mp>0 && 'MP +'+mp].filter(Boolean).join(' · ');
+    const shieldNote=recovery?`${capped?'한도 ':''}${allies[id].shield}/${cap}`:
+      `${capped?'한도 도달 ':'방어막 '}${allies[id].shield}/${cap}`;
     const notes = targets.map(victim=>{
       const hit = incoming[victim];
       const {absorbed, excess, bypass} = packets(hit);
@@ -61,7 +66,7 @@ export function combatFeedback({name, stats, icon, pill}) {
     }).join('');
     return `<button type="button" class="ally-card is-pick guard-choice${changed?' switches-target':''}" data-hero="${id}" data-action="battle-target" data-target="${id}">
       <span class="ally-head"><b>${name(id)}</b>${pill(label,'info')}</span>
-      <span class="guard-note mono">${capped?'한도 도달 ':'방어막 '}${allies[id].shield}/${cap}${extra}</span>
+      <span class="guard-note mono">${shieldNote}${extra}${recovery?`<b class="num-emerald">${recovery}</b>`:''}</span>
       <b class="guard-outcome ${changed?'num-amber':''}">${targetText}</b>
       ${notes}
       <span class="guard-note">${name(actor)} 위협 ${battle.unit[actor].threat}${threat?' → '+allies[actor].threat:''}</span>

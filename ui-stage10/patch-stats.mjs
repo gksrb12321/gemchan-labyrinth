@@ -9,6 +9,44 @@ function gearDelta({stats}, {format = Ih} = {}) {
   return `<span class="delta-line">${rows.join('') || '<span class="delta-none">기본 능력치 동일</span>'}</span>`;
 }
 
+function growthRow(label,from,to,loss=false) {
+  const diff=to-from;
+  const tone=(loss?diff<0:diff>0)?'num-emerald':'num-crimson';
+  return `<div class="growth-row"><span>${label}</span>
+    <span class="mono">${from} → <b>${to}</b> <strong class="${tone}">${ve(diff)}</strong></span></div>`;
+}
+
+function combatChange(state,data,item,slot,upgrade=false) {
+  const q=S11.gearCombatPreview(state,data,Je(state),slot,item,upgrade);
+  if (!q.rows.length) return '';
+  const label=upgrade?(q.worn?'강화 후':'착용 가정'):q.worn?'해제 시 → 현재':'현재 → 장착 후';
+  const lines=q.rows.map(row=>growthRow(row.label,row.before,row.after,row.kind==='loss'));
+  return `<section class="growth-combat">
+    <div class="growth-row"><span>${D(q.hero)} · 기본 위력</span><span>${label}</span></div>
+    ${lines.join('')}
+    <small>공격은 적 방어 적용 전 · 방벽은 자신 기준</small>
+  </section>`;
+}
+
+function upgradeChange(item,state,data,quote) {
+  const db=data.gearsById[item.id];
+  const current=S11.gearStats(db,item);
+  const next=S11.gearStats(db,{...item,enhance:quote.targetLevel});
+  const stats=Ry.filter(([k])=>current[k]!==next[k]).map(([k,label])=>
+    growthRow(k==='maxHp'||k==='maxMp'?'최대 '+label:label,current[k],next[k]));
+  const milestone=Math.ceil(quote.targetLevel/5)*5;
+  const bonus=db.growth.milestone;
+  const milestoneText=milestone===quote.targetLevel?'이번 강화에 포함':'추가';
+  const slot=fl(state,db,state.selectedEquippedSlot).eqKey;
+  return `<div class="growth-panel">
+    <div class="growth-row"><b class="mono">+${quote.currentLevel} → +${quote.targetLevel}</b>
+      <span>장비 자체 수치 · 수식어 제외</span></div>
+    ${stats.join('')}
+    ${milestone<=20?`<div class="growth-boost">+${milestone} 달성 · ${Xl(bonus)} ${milestoneText}</div>`:''}
+    ${combatChange(state,data,item,slot,true)}
+  </div>`;
+}
+
 function gearOutcomes(before, after, worn) {
   // Use final values, including engravings, the active hero's passives, speed
   // rounding and caps. No separate extrapolation of the gain from AGI or CALC.
@@ -67,6 +105,15 @@ export function patchStats(html) {
   }
   const css = readFileSync(new URL('./stats.css', import.meta.url), 'utf8');
   replace('</head>', '<style>\n' + css + '\n</style>\n</head>');
+  const growth=[growthRow,combatChange,upgradeChange].map(fn=>fn.toString()).join('\n');
+  replace('function Ah(e,n,t,o,r,i){',growth+'\nfunction Ah(e,n,t,o,r,i){');
+  replace('${l?Rh(e,n,r,l):""}', '${l?Rh(e,n,r,l):""}${combatChange(e,n,t,r.eqKey)}');
+  replace('<div class="item-row work-main"><span class="mono">+${r.currentLevel}',
+    '${upgradeChange(e,n,t,r)}\n    ', '<div class="bar-group">\n      <div class="bar-meta"><span class="bar-label">강화 성공 확률');
+  replace('Wp=Object.freeze({base:"기본"', 'Wp=Object.freeze({set:"세트",rarity:"등급",base:"기본"');
+  replace('y=f-m-v-k-g-h-b,x=[m&&`기본 ${ve(m)}`,',
+    'grade=c.rarity[u]||0,y=f-m-v-k-g-h-b-grade,x=[m&&`기본 ${ve(m)}`,grade&&`등급 ${ve(grade)}`,');
+  replace('y&&`각인·패시브 ${ve(y)}`', 'y&&`세트·각인·패시브 ${ve(y)}`');
   // Only primary stats belong in the compact inventory row and summary.
   replace(',Ph=Object.freeze([', ';', 'function cl(e,n,t,o)');
   replace('var us=e=>', gearOutcomes.toString() + '\n', 'function Nu(e,n,t,o,r)');

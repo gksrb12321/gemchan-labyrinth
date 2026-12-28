@@ -129,8 +129,8 @@ function ju(modal,state,data,finish,openRelic) {
     if (!applied.ok) return sheet('다시 선택해 주세요',note('재료나 비용이 바뀌었어요.'),[],start);
     const result = sim.inventoryGear.find(x=>x.uid===base.uid);
     function direct(item) {
-      const gear = db(item), extra = jr(gear.slot,item,data).affix;
-      return zu.map(([key])=>Oo((gear.baseStats||gear.stats)?.[key]||0,item)+(extra[key]||0));
+      const gear = db(item), stats = S11.gearStats(gear,item), extra = jr(gear.slot,item,data).affix;
+      return zu.map(([key])=>(stats[key]||0)+(extra[key]||0));
     }
     const before=direct(base),after=direct(result);
     const changes = zu.map(([,label],i)=>before[i]===after[i]?'':row(label,before[i]+' → '+after[i],before[i]<after[i]?'gain':'loss')).join('');

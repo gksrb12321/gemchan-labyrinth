@@ -17,3 +17,9 @@ export { getFloorSurvey, getFloorExplorationStats, getCodexExplorationSummary, c
 export { commandFor, applyAction, quoteAction, preview, cancelConfirmation, nextOrder, ITEMS,
   scaleEnemy, targetsOf, incoming } from './partyCombat.js';
 export { backpack } from './expeditionRisk.js';
+
+export { activeSets } from './partySets.js';
+export { gearStats } from './gear.js';
+export { gearCombatPreview } from './gearPreview.js';
+export { materialName, jobStatus, jobAction } from './expeditionJobs.js';
+export { quoteSetGear, craftSetGear, setCollection, claimCollection, forgePrefixes } from './expeditionForge.js';

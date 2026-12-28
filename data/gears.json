@@ -1253,5 +1253,766 @@
       "passiveId": null,
       "passive": ""
     }
+  ],
+  "expeditionSets": [
+    {
+      "id": "exp_sentry",
+      "name": "황동 척후대",
+      "unlockFloor": "B1F",
+      "bonus": {
+        "agi": 2
+      }
+    },
+    {
+      "id": "exp_graft",
+      "name": "접목 온실",
+      "unlockFloor": "B2F",
+      "bonus": {
+        "maxHp": 10
+      }
+    },
+    {
+      "id": "exp_coil",
+      "name": "유도 코일",
+      "unlockFloor": "B3F",
+      "bonus": {
+        "calc": 4,
+        "maxMp": 4
+      }
+    },
+    {
+      "id": "exp_frost",
+      "name": "빙하 파수대",
+      "unlockFloor": "B4F",
+      "bonus": {
+        "def": 3,
+        "maxHp": 6
+      }
+    },
+    {
+      "id": "exp_orbit",
+      "name": "편심 궤도",
+      "unlockFloor": "B5F",
+      "bonus": {
+        "atk": 3,
+        "agi": 2
+      }
+    },
+    {
+      "id": "exp_tide",
+      "name": "숨은 조류",
+      "unlockFloor": "B6F",
+      "bonus": {
+        "maxMp": 12,
+        "calc": 4
+      }
+    },
+    {
+      "id": "exp_kiln",
+      "name": "잔불 대장간",
+      "unlockFloor": "B7F",
+      "bonus": {
+        "atk": 3,
+        "def": 3
+      }
+    },
+    {
+      "id": "exp_hush",
+      "name": "무음 순찰대",
+      "unlockFloor": "B8F",
+      "bonus": {
+        "agi": 5,
+        "maxMp": 6
+      }
+    },
+    {
+      "id": "exp_verdict",
+      "name": "금빛 심판관",
+      "unlockFloor": "B9F",
+      "bonus": {
+        "atk": 4,
+        "calc": 5
+      }
+    },
+    {
+      "id": "exp_origin",
+      "name": "원점 복원",
+      "unlockFloor": "B10F",
+      "bonus": {
+        "def": 5,
+        "maxHp": 16
+      }
+    },
+    {
+      "id": "exp_loop",
+      "name": "무한 나선",
+      "unlockFloor": "EX",
+      "bonus": {
+        "atk": 5,
+        "agi": 4
+      }
+    }
+  ],
+  "expeditionGears": [
+    {
+      "stage": 12,
+      "id": "exp_sentry_weapon",
+      "name": "초소의 쌍검",
+      "slot": "weapon",
+      "rarity": "고급",
+      "unlockFloor": "B1F",
+      "stats": {
+        "atk": 6,
+        "calc": 0,
+        "agi": 2,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_sentry"
+    },
+    {
+      "stage": 12,
+      "id": "exp_sentry_armor",
+      "name": "척후병의 조끼",
+      "slot": "armor",
+      "rarity": "고급",
+      "unlockFloor": "B1F",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 2,
+        "def": 5,
+        "maxHp": 6,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_sentry"
+    },
+    {
+      "stage": 12,
+      "id": "exp_sentry_acc",
+      "name": "황동 호각",
+      "slot": "acc",
+      "rarity": "고급",
+      "unlockFloor": "B1F",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 2,
+        "def": 0,
+        "maxHp": 5,
+        "maxMp": 3
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_sentry"
+    },
+    {
+      "stage": 12,
+      "id": "exp_graft_weapon",
+      "name": "접목 낫",
+      "slot": "weapon",
+      "rarity": "고급",
+      "unlockFloor": "B2F",
+      "stats": {
+        "atk": 6,
+        "calc": 0,
+        "agi": 0,
+        "def": 2,
+        "maxHp": 3,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_graft"
+    },
+    {
+      "stage": 12,
+      "id": "exp_graft_armor",
+      "name": "코르크 흉갑",
+      "slot": "armor",
+      "rarity": "고급",
+      "unlockFloor": "B2F",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 7,
+        "maxHp": 11,
+        "maxMp": 0
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_graft"
+    },
+    {
+      "stage": 12,
+      "id": "exp_graft_acc",
+      "name": "수액 목걸이",
+      "slot": "acc",
+      "rarity": "고급",
+      "unlockFloor": "B2F",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 2,
+        "maxHp": 8,
+        "maxMp": 3
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_graft"
+    },
+    {
+      "stage": 12,
+      "id": "exp_coil_weapon",
+      "name": "방전 지팡이",
+      "slot": "weapon",
+      "rarity": "희귀",
+      "unlockFloor": "B3F",
+      "stats": {
+        "atk": 9,
+        "calc": 8,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 5
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_coil"
+    },
+    {
+      "stage": 12,
+      "id": "exp_coil_armor",
+      "name": "절연 외투",
+      "slot": "armor",
+      "rarity": "희귀",
+      "unlockFloor": "B3F",
+      "stats": {
+        "atk": 0,
+        "calc": 4,
+        "agi": 0,
+        "def": 8,
+        "maxHp": 8,
+        "maxMp": 5
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_coil"
+    },
+    {
+      "stage": 12,
+      "id": "exp_coil_acc",
+      "name": "권선 팔찌",
+      "slot": "acc",
+      "rarity": "희귀",
+      "unlockFloor": "B3F",
+      "stats": {
+        "atk": 0,
+        "calc": 6,
+        "agi": 2,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 5
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_coil"
+    },
+    {
+      "stage": 12,
+      "id": "exp_frost_weapon",
+      "name": "빙벽 쇄빙추",
+      "slot": "weapon",
+      "rarity": "희귀",
+      "unlockFloor": "B4F",
+      "stats": {
+        "atk": 9,
+        "calc": 0,
+        "agi": 0,
+        "def": 5,
+        "maxHp": 5,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_frost"
+    },
+    {
+      "stage": 12,
+      "id": "exp_frost_armor",
+      "name": "동결 판갑",
+      "slot": "armor",
+      "rarity": "희귀",
+      "unlockFloor": "B4F",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 10,
+        "maxHp": 16,
+        "maxMp": 3
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_frost"
+    },
+    {
+      "stage": 12,
+      "id": "exp_frost_acc",
+      "name": "만년빙 인장",
+      "slot": "acc",
+      "rarity": "희귀",
+      "unlockFloor": "B4F",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 0,
+        "def": 4,
+        "maxHp": 6,
+        "maxMp": 5
+      },
+      "slots": 1,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_frost"
+    },
+    {
+      "stage": 12,
+      "id": "exp_orbit_weapon",
+      "name": "궤도 절단검",
+      "slot": "weapon",
+      "rarity": "영웅",
+      "unlockFloor": "B5F",
+      "stats": {
+        "atk": 13,
+        "calc": 4,
+        "agi": 7,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_orbit"
+    },
+    {
+      "stage": 12,
+      "id": "exp_orbit_armor",
+      "name": "경량 성운갑",
+      "slot": "armor",
+      "rarity": "영웅",
+      "unlockFloor": "B5F",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 7,
+        "def": 10,
+        "maxHp": 14,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_orbit"
+    },
+    {
+      "stage": 12,
+      "id": "exp_orbit_acc",
+      "name": "자전 고리",
+      "slot": "acc",
+      "rarity": "영웅",
+      "unlockFloor": "B5F",
+      "stats": {
+        "atk": 4,
+        "calc": 0,
+        "agi": 5,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 5
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_orbit"
+    },
+    {
+      "stage": 12,
+      "id": "exp_tide_weapon",
+      "name": "기억의 작살",
+      "slot": "weapon",
+      "rarity": "영웅",
+      "unlockFloor": "B6F",
+      "stats": {
+        "atk": 12,
+        "calc": 10,
+        "agi": 0,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 7
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_tide"
+    },
+    {
+      "stage": 12,
+      "id": "exp_tide_armor",
+      "name": "물비늘 옷",
+      "slot": "armor",
+      "rarity": "영웅",
+      "unlockFloor": "B6F",
+      "stats": {
+        "atk": 0,
+        "calc": 6,
+        "agi": 0,
+        "def": 10,
+        "maxHp": 16,
+        "maxMp": 9
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_tide"
+    },
+    {
+      "stage": 12,
+      "id": "exp_tide_acc",
+      "name": "밀물 귀걸이",
+      "slot": "acc",
+      "rarity": "영웅",
+      "unlockFloor": "B6F",
+      "stats": {
+        "atk": 0,
+        "calc": 8,
+        "agi": 0,
+        "def": 2,
+        "maxHp": 0,
+        "maxMp": 9
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_tide"
+    },
+    {
+      "stage": 12,
+      "id": "exp_kiln_weapon",
+      "name": "불씨 쇠망치",
+      "slot": "weapon",
+      "rarity": "영웅",
+      "unlockFloor": "B7F",
+      "stats": {
+        "atk": 13,
+        "calc": 0,
+        "agi": 0,
+        "def": 6,
+        "maxHp": 6,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_kiln"
+    },
+    {
+      "stage": 12,
+      "id": "exp_kiln_armor",
+      "name": "쇳물 중갑",
+      "slot": "armor",
+      "rarity": "영웅",
+      "unlockFloor": "B7F",
+      "stats": {
+        "atk": 3,
+        "calc": 0,
+        "agi": 0,
+        "def": 13,
+        "maxHp": 20,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_kiln"
+    },
+    {
+      "stage": 12,
+      "id": "exp_kiln_acc",
+      "name": "잿빛 부적",
+      "slot": "acc",
+      "rarity": "영웅",
+      "unlockFloor": "B7F",
+      "stats": {
+        "atk": 4,
+        "calc": 0,
+        "agi": 0,
+        "def": 3,
+        "maxHp": 8,
+        "maxMp": 0
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_kiln"
+    },
+    {
+      "stage": 12,
+      "id": "exp_hush_weapon",
+      "name": "침묵의 장궁",
+      "slot": "weapon",
+      "rarity": "전설",
+      "unlockFloor": "B8F",
+      "stats": {
+        "atk": 16,
+        "calc": 6,
+        "agi": 11,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 4
+      },
+      "slots": 3,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_hush"
+    },
+    {
+      "stage": 12,
+      "id": "exp_hush_armor",
+      "name": "발소리 없는 망토",
+      "slot": "armor",
+      "rarity": "전설",
+      "unlockFloor": "B8F",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 12,
+        "def": 12,
+        "maxHp": 25,
+        "maxMp": 6
+      },
+      "slots": 3,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_hush"
+    },
+    {
+      "stage": 12,
+      "id": "exp_hush_acc",
+      "name": "무향 방울",
+      "slot": "acc",
+      "rarity": "전설",
+      "unlockFloor": "B8F",
+      "stats": {
+        "atk": 6,
+        "calc": 0,
+        "agi": 8,
+        "def": 0,
+        "maxHp": 8,
+        "maxMp": 5
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_hush"
+    },
+    {
+      "stage": 12,
+      "id": "exp_verdict_weapon",
+      "name": "천칭 대검",
+      "slot": "weapon",
+      "rarity": "전설",
+      "unlockFloor": "B9F",
+      "stats": {
+        "atk": 17,
+        "calc": 7,
+        "agi": 0,
+        "def": 7,
+        "maxHp": 8,
+        "maxMp": 0
+      },
+      "slots": 3,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_verdict"
+    },
+    {
+      "stage": 12,
+      "id": "exp_verdict_armor",
+      "name": "재판관의 예복",
+      "slot": "armor",
+      "rarity": "전설",
+      "unlockFloor": "B9F",
+      "stats": {
+        "atk": 0,
+        "calc": 12,
+        "agi": 0,
+        "def": 14,
+        "maxHp": 21,
+        "maxMp": 11
+      },
+      "slots": 3,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_verdict"
+    },
+    {
+      "stage": 12,
+      "id": "exp_verdict_acc",
+      "name": "판결 문장",
+      "slot": "acc",
+      "rarity": "전설",
+      "unlockFloor": "B9F",
+      "stats": {
+        "atk": 0,
+        "calc": 10,
+        "agi": 0,
+        "def": 5,
+        "maxHp": 10,
+        "maxMp": 8
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_verdict"
+    },
+    {
+      "stage": 12,
+      "id": "exp_origin_weapon",
+      "name": "원점의 방패창",
+      "slot": "weapon",
+      "rarity": "신화",
+      "unlockFloor": "B10F",
+      "stats": {
+        "atk": 19,
+        "calc": 0,
+        "agi": 4,
+        "def": 10,
+        "maxHp": 13,
+        "maxMp": 5
+      },
+      "slots": 3,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_origin"
+    },
+    {
+      "stage": 12,
+      "id": "exp_origin_armor",
+      "name": "근원 방호복",
+      "slot": "armor",
+      "rarity": "신화",
+      "unlockFloor": "B10F",
+      "stats": {
+        "atk": 0,
+        "calc": 7,
+        "agi": 0,
+        "def": 18,
+        "maxHp": 33,
+        "maxMp": 13
+      },
+      "slots": 3,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_origin"
+    },
+    {
+      "stage": 12,
+      "id": "exp_origin_acc",
+      "name": "영점 나침반",
+      "slot": "acc",
+      "rarity": "신화",
+      "unlockFloor": "B10F",
+      "stats": {
+        "atk": 0,
+        "calc": 0,
+        "agi": 4,
+        "def": 7,
+        "maxHp": 15,
+        "maxMp": 8
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_origin"
+    },
+    {
+      "stage": 12,
+      "id": "exp_loop_weapon",
+      "name": "회귀의 쌍월도",
+      "slot": "weapon",
+      "rarity": "신화",
+      "unlockFloor": "EX",
+      "stats": {
+        "atk": 20,
+        "calc": 14,
+        "agi": 10,
+        "def": 0,
+        "maxHp": 0,
+        "maxMp": 7
+      },
+      "slots": 3,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_loop"
+    },
+    {
+      "stage": 12,
+      "id": "exp_loop_armor",
+      "name": "나선의 전투복",
+      "slot": "armor",
+      "rarity": "신화",
+      "unlockFloor": "EX",
+      "stats": {
+        "atk": 0,
+        "calc": 11,
+        "agi": 9,
+        "def": 15,
+        "maxHp": 30,
+        "maxMp": 9
+      },
+      "slots": 3,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_loop"
+    },
+    {
+      "stage": 12,
+      "id": "exp_loop_acc",
+      "name": "뫼비우스 매듭",
+      "slot": "acc",
+      "rarity": "신화",
+      "unlockFloor": "EX",
+      "stats": {
+        "atk": 8,
+        "calc": 9,
+        "agi": 7,
+        "def": 0,
+        "maxHp": 6,
+        "maxMp": 9
+      },
+      "slots": 2,
+      "passiveId": null,
+      "passive": "",
+      "setId": "exp_loop"
+    }
   ]
 }

@@ -1,19 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { runInNewContext } from 'node:vm';
+import { ui } from './portableFixture.js';
 import { createInitialState, getEffectiveStats, loadGameData } from '../src/engine/stage10.js';
-import { patchStats } from '../ui-stage10/patch-stats.mjs';
 
-// Run the actual inventory renderers, without DOM startup or a dist dependency.
-const source = new URL('../ui-stage10/Gemchan-Stage10-UI.html', import.meta.url);
-const html = patchStats(await readFile(source, 'utf8'));
-const js = html.match(/<script type="module">([\s\S]+?)<\/script>/)[1];
-const ui = runInNewContext(js.replaceAll('import.meta.url', JSON.stringify(source.href))
-  .replace(/yb\(\);\s*$/, '({row:Uu,inspect:Ku,statPage:ky,breakdown:ni,hero:ye})'),
-  {URL, structuredClone, TextEncoder, TextDecoder}, {timeout:5000});
 const data = await loadGameData();
 const text = markup => markup.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
+
+test('Workshop compares item totals with the next step, including milestones and the actual wearer',()=>{
+  const s=createInitialState(data,{});
+  const staff=s.inventoryGear[0],armor=s.inventoryGear.find(i=>i.uid===s.party[1].equipped.armor);
+  staff.enhance=4;
+  const before=structuredClone(s);
+  const offer=text(ui.enhance(staff,s,data,false));
+  assert.match(offer,/출력 9 → 12 \+3/);
+  assert.match(offer,/마력탄 27 → 30 \+3/);
+  assert.match(offer,/출력\+2 이번 강화에 포함/);
+  const other=text(ui.enhance(armor,s,data,false));
+  assert.match(other,/지피쨩 · 기본 위력/);
+  assert.match(other,/위력 100 피격 74 → 72 −2/);
+  assert.deepEqual(s,before);
+});
 
 test('Bag and gear summary show only primary deltas. Details use the selected hero’s actual values.', () => {
   for (const id of ['gemchan','gptchan']) {

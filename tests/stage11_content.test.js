@@ -18,7 +18,7 @@ const events=[...common,...local].map(id=>byId[id]);
 const floorsFor=id=>d.floorOrder.filter(f=>pools[f].includes(id));
 
 test('Stage 11 · 15 common stories and five more local stories, paid actions and a safe exit',()=>{
-  assert.equal(Object.keys(byId).filter(id=>floorsFor(id).length>1).length,15);
+  assert.equal(Object.keys(byId).filter(id=>byId[id].stage!==12 && floorsFor(id).length>1).length,15);
   for (const id of common) assert.ok(floorsFor(id).length>1);
   local.forEach((id,i)=>assert.deepEqual(floorsFor(id),[d.floorOrder[i]]));
   for (const event of events) {

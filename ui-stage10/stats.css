@@ -22,3 +22,37 @@
   font-size: 11px;
   word-break: keep-all;
 }
+
+.growth-panel {
+  background:var(--shell);
+  border:1px solid var(--line);
+  border-radius:var(--radius-sm);
+  padding:8px 10px;
+  display:grid;
+  gap:3px;
+}
+.growth-combat {
+  border-top:1px solid var(--line);
+  padding-top:6px;
+  display:grid;
+  gap:2px;
+}
+.growth-panel .growth-combat { margin-top:3px; }
+.growth-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:2px 6px;
+  flex-wrap:wrap;
+  font-size:12px;
+  line-height:1.5;
+  color:var(--text);
+}
+.growth-row:first-child,.growth-combat small {
+  color:var(--text-dim);
+  font-size:11px;
+  word-break:keep-all;
+}
+.growth-panel > .growth-row:first-child b { font-size:13px; color:var(--cyan); }
+.growth-row strong { display:inline-block; min-width:27px; text-align:right; }
+.growth-boost { color:var(--amber); font-size:11px; line-height:1.6; }

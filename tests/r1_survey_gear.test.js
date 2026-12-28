@@ -181,13 +181,15 @@ test('Two active affixes, legendary reserve, same-tier merges, no duplicate pass
   const lesser=createGear('other','ring_silver_atk',{affixId:'sharp'});
   s.inventoryGear.push(lesser);
   s.equipped.acc1='other';
-  assert.equal(getEffectiveStats(s,data).atk,two.atk+4);
+  // The silver ring contributes base 4 and uncommon 2. Its weaker sharp
+  // prefix takes effect only after the higher tier moves into reserve.
+  assert.equal(getEffectiveStats(s,data).atk,two.atk+4+2);
   s=reload(s);
   assert.ok(singleGearAction(s,data,'g1','swap').ok);
   const after=s.inventoryGear[0];
   assert.equal(after.affixes.reserve.id,'sharp');
   assert.equal(getGearTraitBonuses('weapon',after,data).affix.calc,2);
-  assert.equal(getEffectiveStats(s,data).atk,two.atk+4-3+2);
+  assert.equal(getEffectiveStats(s,data).atk,two.atk+4+2-3+2);
   after.id='staff_novice';
   assert.equal(affixSlots(after,data).reserve,undefined);
   assert.equal(singleGearAction(s,data,'g1','swap').ok,false);

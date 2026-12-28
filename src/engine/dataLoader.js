@@ -1,5 +1,6 @@
 /** Shared catalogue for the browser, portable build and Node tests. */
 import { configureTown } from './town.js';
+import { withGearGrowth } from './gear.js';
 import { installChasers } from './chasers.js';
 import { installEngravings } from './engravingEffects.js';
 import { baseSkillMastery } from './skillMastery.js';
@@ -186,10 +187,12 @@ export async function loadGameData(baseUrl) {
   const extendedSkills = data.skills.map(s => ({...s, owner:'gemchan', ...signatures[s.id]}))
     .concat(raw.signatures.filter(s => !data.skillsById[s.id])
       .map(s => s.requiresSkillBook ? {...s, mastery:s.mastery ?? baseSkillMastery(s)} : s));
-  const extendedGear = [...data.gears,...raw.gears.partyGears,
-    ...raw.party.gears.map(g => ({...g,slots:0,reqLv:1,partyOnly:true}))];
+  const {expeditionSets=[],expeditionGears=[]}=raw.gears;
+  const extendedGear = [...data.gears,...raw.gears.partyGears,...expeditionGears,
+    ...raw.party.gears.map(g => ({...g,slots:0,reqLv:1,partyOnly:true}))].map(withGearGrowth);
   const shopItems=[...data.shopItems,...raw.shop.partyShopItems];
   const catalog = { ...data, legacy, heroes, signatures, enemyRules:raw.enemyRules,
+    expeditionSets, expeditionSetsById:indexById(expeditionSets),
     shopItems, shopById:indexById(shopItems),
     statsConfig:{...data.statsConfig,saveVersion:10},
     skills:extendedSkills, skillsById:indexById(extendedSkills),

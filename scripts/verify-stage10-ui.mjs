@@ -30,7 +30,7 @@ const bundled = await game.loadGameData();
 const check = (actual, expected, label) => assert.deepEqual(structuredClone(actual), expected, label);
 check(bundled.enemyRules, data.enemyRules, 'enemy rules');
 check(bundled.skillsById, data.skillsById, 'skill catalogue');
-for (const key of ['gearsById','engravingsById','mutationRecipes','nodeEvents','heroes']) {
+for (const key of ['gearsById','expeditionSets','engravingsById','mutationRecipes','nodeEvents','heroes']) {
   check(bundled[key], data[key], 'catalogue '+key);
 }
 check(bundled.shopItems.filter(item=>item.kind==='gear'),data.shopItems.filter(item=>item.kind==='gear'),'party shop');
@@ -172,7 +172,7 @@ console.log(`Stage 10 UI verified: ${scaled} scaled enemies, ${battles} B1–B3 
 // Read and equip each non-starter on its actual owner using the portable API.
 // Compare the same command before and after advancing the initiative queue.
 const titles=Object.values(data.signatures).filter(sk=>sk.requiresSkillBook);
-assert.equal(titles.length,12);
+assert.equal(titles.length,28);
 for (const {id,owner,target,name} of titles) {
   const makeState=(engine,db)=>{
     const s=engine.createInitialState(db,{});
@@ -200,4 +200,4 @@ for (const {id,owner,target,name} of titles) {
   check(ui.run,s.run,id+' turn');
   check(ui.party,s.party,id+' party');
 }
-console.log('Stage 11 catalogues, map and 12 skill book loadouts, previews and casts verified.');
+console.log('Stage 12 catalogues, map and 28 skill book loadouts, previews and casts verified.');
